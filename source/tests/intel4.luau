@@ -70,14 +70,10 @@ local record={}
 w.rng=100
 local safe,untouched=copy(w,true),table.freeze({})
 for _=1,5 do
-    local chance,reason,_,which=S.questionChance(safe,safe.bases[source].head,family,"Officer","locate",100,untouched)
-    assert(chance>0 and not reason and which==site and safe.rng==100 and safe.seek==target)
+    local which,reason=S.knows(safe,safe.bases[source].head,family,"locate",untouched)
+    assert(which==site and not reason and safe.rng==100 and safe.seek==target)
 end
-local declined=copy(w)
-local refused={}
-assert(not S.question(declined,declined.bases[source].head,family,"Officer","locate",0,refused))
-assert(declined.seek==target and declined.rng==100 and not S.informed(declined,site))
-local i,text,kind=S.question(w,witness,family,"Officer","locate",100,record)
+local i,text,kind=S.tell(w,witness,family,"locate",record)
 assert(i==site and kind=="name" and text:find(w.bases[site].head.name,1,true))
 assert(text:find(C.sites[site].label,1,true) and record.answer:find(C.sites[site].label,1,true))
 assert(not w.seek and S.informed(w,site) and w.bases[site].tipUid==target)
@@ -85,7 +81,7 @@ assert(S.findLead(w,family,uid(source))==rival)
 assert(not S.located(w,source) and not S.informed(w,rival))
 visible(w,site,"Intel",true)
 local seed=w.rng
-local _,_,again=S.question(w,witness,family,"Officer","locate",100,record)
+local _,_,again=S.tell(w,witness,family,"locate",record)
 assert(again=="told" and w.rng==seed)
 -- Force the compact save path with populated rosters. The pin belongs
 -- to this site and UID even if the witness's journal isn't loaded.
@@ -112,7 +108,7 @@ visible(w,site,"Operation",false)
 w.seek=uid(site)
 assert(S.findLead(w,family,uid(source))==site)
 w.rng=100
-assert(S.question(w,w.bases[source].head,family,"Officer","locate",100,{})==site)
+assert(S.tell(w,w.bases[source].head,family,"locate",{})==site)
 visible(w,site,"Intel",true)
 assert(S.change(w,site,C.player,uid(site),"Dispute"))
 assert(not S.informed(w,site) and not S.findLead(w,C.player))
@@ -135,6 +131,6 @@ w.job=nil
 visible(w,site,"Operation",false)
 for _,n in ipairs(order) do w.bases[n].tipUid=uid(n) end
 assert(not S.findLead(w,family,uid(source)))
-local chance,reason=S.questionChance(w,w.bases[source].head,family,"Officer","locate",100,{})
-assert(chance==0 and reason=="noLead")
+local chance,reason=S.knows(w,w.bases[source].head,family,"locate",{})
+assert(not chance and reason=="noLead")
 print("PASS officer selection, immutable preview, earned map pins, compact reload, succession, crew and contract visibility")

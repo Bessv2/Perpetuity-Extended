@@ -11,7 +11,7 @@ local function run(modern,easy)
     local S={informed=function(_,i) return i==3 end,located=function() return true end,
         displayName=function(p) return p.name end}
     local state={x=810,y=920,z=8,label="Foxtail Park",radius=240}
-    local job={site=1,uid=1,name="Luca Reed",owner="M7",active=true,hunt=state}
+    local job={site=1,uid=1,name="Luca Reed",fee=1250,owner="M7",active=true,hunt=state}
     w.job=job
     w.war={site=2,ends=120}
     local nav={COLORS={RED=5,YELLOW=6}}
@@ -110,7 +110,7 @@ local function run(modern,easy)
         job.active=false
         job.flags=table.freeze({identify=true})
         for _=1,8 do tick(actor,899,925,5) end
-        assert(not map.destination(w) and not at(810) and not at(810,240) and not at(899))
+        assert(not map.destination(w) and text(at(810))=="Job offer - Luca Reed / $1,250" and not at(810,240) and not at(899))
         job.active=true
         tick()
         local pin,kind=map.destination(w)

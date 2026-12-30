@@ -6,14 +6,17 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     local Incident,Ownership=personnel.encounters,personnel.ownership
     S.storyApi=vise.story
     Display.useGroups(C.groups)
-    local function log(text) vise.log("[Perpetuity] "..tostring(text)) end
+    local function log(text) vise.log("[Perpetuity Extended] "..tostring(text)) end
     local function handle(h) return type(h)=="string" and #h==16 and h~=string.rep("\0",16) end
     local errors={}
     local function call(name,sig,...)
         if name=="PED::GET_CURRENT_TARGET_FOR_PED" or name=="PED::GET_MELEE_TARGET_FOR_PED" then
             if errors[name] or not services.targetReady(call,errors,...) then return nil end
         end
+        local t=vise.perf and vise.perf.now_ms()
         local ok,a,b,c=pcall(vise.native.call,name,sig,...)
+        t=t and vise.perf.now_ms()-t
+        if t and t>=100 then log(string.format("Slow GTA call %.0f ms / %s",t,name)) end
         if ok then return a,b,c end
         if not errors[name] then errors[name]=true log(name.." unavailable: "..tostring(a)) end
         return nil
@@ -36,15 +39,17 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         return if d>999 then string.format("%.1f km",d/1000) else tostring(math.floor(d)).." m"
     end
     local w,journal,people,storage
-    local slot,loadNumber,detected,highWater=nil,0,nil,0
+    local slot,loadNumber,highWater=nil,0,0
+    local campaigns=guide.campaigns(vise)
     local recovering
     local retry,wait=0,0
-    local filters={"All","Gang","Civilian","Animal","Dead","Rivals"}
+    local filters={"All","Gang","Civilian","Animal","Dead","Rivals","Leads"}
     local ui={choice=0,mail=1,filter=1,order=1,family=1,rank=1,person=1,open=false,tab=1,option=1,fam=1,feed=1,gamepad=false}
-    ui.updates=components.options.updates(vise)
     local defaults=table.clone(ui)
     local blockGame,guardKeys=ControlPass(vise,log)
-    local padInput=Controller(vise.input,cfg,call,log,vise.events)
+    local menuKey=guide.menuKey(cfg)
+    local padInput=Controller(vise.input,cfg,call,log)
+    padInput.choose=menuKey.choose
     local operations={}
     for i,p in ipairs(C.sites) do if not p.retired then table.insert(operations,i) end end
     local order,owners={},{}
@@ -78,7 +83,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         ui.sorted=true
     end
     GameKit.install({hooks={},busy=function() return ui.open end})
-    local map=MapMarkers(vise,Nav,C,log,S,cfg)
+    -- Real Florida Overhaul's names, when it is running. Only for the screen.
+    local names=guide.names(vise,guide.original,log,{personnel.venues,personnel.districts})
+    Display.show=names.show
+    local map=MapMarkers(vise,Nav,C,log,S,cfg,names.show)
     local rt={marks=Nav.BlipTracker.new(),
         actors={}, dirtyAt=0, savedSeq=-1, lastCredit=-100, alertSeq=-1,
         infoAt=0, elapsed=0, attempts=0, checkAt=0}
@@ -98,9 +106,12 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             if (offer and (offer~=w.job or offer.active)) or (event and event~=w.war and event~=w.plan) then table.remove(list,i) end
         end
         if not list[1] or ui.open or ui.talk then return end
+        Notices.phone(list,dt,w.options.messages,Notices.send)
+        if not list[1] then return end
         -- Only visible cards age. Stagger simultaneous expirations so each one
         -- gets a turn at the bottom. Keep the outgoing space for the slide.
-        for i=1,math.min(#list,Display.noticeCount) do
+        for i=1,math.min(#list,Display.noticeFit or Display.noticeCount) do
+            if list[i].phone then continue end
             list[i].remaining-=dt
             list[i].arrival=math.min(1,(list[i].arrival or 0)+dt/.21)
         end
@@ -128,6 +139,12 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if rt.blocked or not w then return false end
         rt.extra=nil
         local ok,done=pcall(function() return storage.set(cfg.saveKey,Mail.storage(w)) end)
+        -- Passers-by give up their place before a campaign or a payment waits.
+        for _=1,3 do
+            if not ok or done==true or not journal or not journal:tight() or journal:shrink(250)==0 then break end
+            journal:save(3)
+            ok,done=pcall(function() return storage.set(cfg.saveKey,Mail.storage(w)) end)
+        end
         rt.noSave=not (ok and done==true)
         rt.dirtyAt=w.t+ (if rt.noSave then 5 else 15)
         if not rt.noSave then
@@ -139,6 +156,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     local function crewLabel()
         local name=personnel.crewName.clean(w.crewName)
         C.groups[CREW].label=if name=="" then "Your crew" else name
+        names.keep(C.groups[CREW].label)
         if journal then journal.families=nil journal.search=nil end
         Display.useGroups(C.groups)
     end
@@ -146,7 +164,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         local ok,value=pcall(storage.get,cfg.saveKey)
         if ok and value~=nil then ok=pcall(Mail.restore,value) end
         if not ok or (value==nil and recovering==slot) or (value~=nil and not S.valid(value)) then
-            rt.blocked="Cannot read this campaign. Check your InPerpetuity.json backup."
+            rt.blocked="Cannot read this campaign. Check your PerpetuityExtended.json backup."
             log(rt.blocked)
             return false
         end
@@ -155,6 +173,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if value then S.retireSites(w) end
         rt.takes=nil rt.arrivals=nil
         crewLabel()
+        journal.protect=function()
+            local keep=S.mentioned(w)
+            for uid,yes in pairs(journal.rivalIds or {}) do if yes then keep[uid]=true end end
+            return keep
+        end
         w.recordFrom=w.recordFrom or w.world
         journal:cleanSightings(w)
         S.bindNames(w,journal)
@@ -187,6 +210,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end
         S.upgradeMembers(w,journal.index)
         components.options.load(w,padInput,C)
+        for _,r in ipairs(S.crew.list(w)) do S.gear.check(r.person) end
         w.requestNo=math.max(w.requestNo or 0,highWater)
         highWater=w.requestNo
         rt.alertSeq=w.seq
@@ -195,69 +219,27 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         w.fire=math.min(w.fire,cfg.fireMax)
         if type(w.nextClash)=="number" then w.nextClash=math.min(w.nextClash,w.t+cfg.clashGap) end
         if recovering==slot then
-            notify("Perpetuity restarted","Resumed your saved campaign.",4)
+            notify("Perpetuity Extended restarted","Resumed your saved campaign.",4)
             log("Restart complete / "..slot)
         elseif w.options.alerts then
-            notify("Perpetuity loaded",padInput.openHint(),7)
+            notify("Perpetuity Extended loaded",padInput.openHint(),7)
         end
         recovering=nil
         if w.transfer then notify("Transfer on hold","Check the payment in Contracts.",15) end
         log(slot.." / "..(if value then "resumed" else "new").." campaign / "..w.jobs.." jobs")
     end
-    -- C++ results are delivered via the VISE bus. Process storage on the next script tick.
-    local events=vise.events
-    if events and events.on and events.emit then
-        events.on("inperpetuity.slots.current",function(r)
-            if type(r)=="table" and r.generation==loadNumber and loadNumber>0 and type(r.slot)=="string"
-                and r.slot:match("^SARC%d%d%d%d$") then detected=r.slot end
-        end)
-        events.on("inperpetuity.bank.ready",function(msg)
-            if type(msg)=="table" and msg.version==1 then rt.bankReady=true end
-        end)
-        rt.bankListener=events.on("inperpetuity.bank.result",function(r)
-            if rt.awaiting and type(r)=="table" and r.id==rt.awaiting and not rt.answer then rt.answer=r end
-        end)
-    end
     local function holdPayment()
-        rt.awaiting=nil rt.answer=nil
         S.say(w,"Ledger","Payment unconfirmed. Check BuckMe before reviewing it in Contracts.")
         log("Bank outcome uncertain. No automatic retry.")
         save()
     end
     local function transfer()
-        if rt.bankListener and not rt.bankReady and w.t>=(rt.pingAt or 0) then
-            rt.pingAt=w.t+12
-            pcall(events.emit,"inperpetuity.bank.ping",{version=1})
-        end
-        if rt.bankReady and not rt.loggedReady then
-            log("Bank companion ready.")
-            rt.loggedReady=true
-        end
-        if rt.awaiting then
-            if rt.answer then
-                local r=rt.answer
-                local state=S.paymentResult(w,r)
-                rt.awaiting=nil rt.answer=nil
-                if state=="uncertain" or state=="ignored" then holdPayment() return end
-                if state=="paid" then
-                    log("Bank request "..r.id.." confirmed +$"..r.amount..". Pending $"..w.pending)
-                    rt.bankStatus=nil
-                elseif state~=rt.bankStatus then
-                    rt.bankStatus=state
-                    S.say(w,"Ledger",if state=="full" then "Checking is full. Earnings roll over to the next payday."
-                        else "BuckMe unavailable. Earnings roll over to the next payday.")
-                    log("Bank response: "..state..". Earnings retained.")
-                end
-                save()
-            elseif w.t-rt.lastCredit>=15 then holdPayment() end
-            return
-        end
         if not cfg.bank or w.pending<=0 or w.transfer or rt.noSave or rt.noClock or w.t<rt.lastCredit+12 or S.payable(w)<=0 then return end
         rt.lastCredit=w.t
         local quote=services.quote(vise,call,rt.me)
-        if not quote and (not rt.bankReady or not rt.bankListener) then
+        if not quote then
             if not rt.noBridge then
-                log("Bank companion unavailable. Earnings queued.")
+                log("This VISE has no bank functions. Earnings queued.")
                 S.say(w,"Ledger","Waiting for the bank. Your earnings are queued.")
                 rt.noBridge=true
             end
@@ -266,27 +248,18 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         local req=S.requestPayment(w,save,quote)
         if not req then return end
         highWater=req.id
-        rt.awaiting=req.id rt.answer=nil
-        if quote then
-            local function current()
-                local ok,gen=pcall(vise.gameui.save_get,"InPerpetuitySlot")
-                return ok and gen==loadNumber and loadNumber>0 and detected==slot
-            end
-            local r=services.deposit(quote,req,call,current)
-            rt.awaiting=nil
-            local state=S.paymentResult(w,r)
-            log("BuckMe / "..req.id.." / "..state.." / $"..r.amount)
-            if state=="uncertain" or state=="ignored" then holdPayment() return end
-            if state~="paid" then
-                S.say(w,"Ledger",if state=="full" then "Checking is full. Earnings roll over to the next payday."
-                    else "BuckMe unavailable. Earnings roll over to the next payday.")
-            end
-            save()
-            return
+        local r=services.deposit(quote,req,call,function()
+            local gen,tag=campaigns.read()
+            return gen==loadNumber and loadNumber>0 and (tag==slot or campaigns.shared()==slot)
+        end)
+        local state=S.paymentResult(w,r)
+        log("BuckMe / "..req.id.." / "..state.." / $"..r.amount)
+        if state=="uncertain" or state=="ignored" then holdPayment() return end
+        if state~="paid" then
+            S.say(w,"Ledger",if state=="full" then "Checking is full. Earnings roll over to the next payday."
+                else "BuckMe unavailable. Earnings roll over to the next payday.")
         end
-        log("Bank request "..req.id.." for $"..req.amount)
-        local ok=pcall(events.emit,"inperpetuity.bank.request",req)
-        if not ok then holdPayment() end
+        save()
     end
     -- We only keep a single streamed location alive. Markers and actor handles
     -- belong to this session and are never read from an earlier game load.
@@ -363,12 +336,74 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         rt.failed=nil
         rt.focus=nil
     end
+    local steps=guide.steps(vise,log,names.show)
+    local compat=guide.compat(vise,"__EXTENDED_VERSION__")
+    local phone=guide.phone(vise,log,{name=cfg.broker,steps=steps,lines=Lines,show=names.show,enabled=enabled,
+        answer=function(j,accept)
+            if w.job~=j or j.active then return false end
+            if accept then
+                if not S.accept(w) then return false end
+                rt.requestAt=nil
+                if not j.hunt then rt.pin=nil end
+            else S.pass(w) end
+            ui.cancel=nil
+            return true
+        end,work=function() return S.askWork(w) end,
+        luring=function() return search.lureable(w) end,lure=function() return search.lure(w) end})
+    -- Everything Extended adds around the jobs. One local, because this function is near Luau's limit.
+    Notices.send=function(n) return phone.notice(n.title,n.body,n.pay) end
+    local own=Own.extras({store=vise.storage,dollars=steps.dollars,step=steps.step,call=call,dead=dead,exists=exists,notify=notify,
+        lead=function(j) return (search.lead(j)) end,sites=C.sites,exitRange=cfg.exitRange,player=CREW,
+        navigate=function(j,request) return map.navigate(j,request) end,
+        stats=function() local ok,s=pcall(vise.perf.stats) return if ok then s else nil end,
+        version=function() local ok,s=pcall(vise.version) return if ok then s else nil end})
+    -- What John may bring up in his texts, and when he should keep quiet.
+    phone.know({about=function(j) return S.hunts.about(j) end,sites=C.sites,groups=C.groups,player=CREW,
+        wars=function(d) return enabled(d,"wars") end,raidTime=S.raidTime,raidWait=S.raidWait,land=function(d) return #S.land(d,CREW) end,
+        runs=function(d) return if own.runs and enabled(d,"runs") then own.runs else nil end,
+        gps=function(i)
+            if not map.siteGPS(w,i) then return false end
+            if not w.options.sites then rt.pin=i rt.leadPin=nil end
+            return true
+        end,
+        quiet=function(d,u)
+            return u.open or u.talk~=nil or u.app~=nil or d.claim~=nil or (rt.scene~=nil and rt.scene.battle~=nil) or own.tours.running()
+                or (call("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",rt.me) or 0)>0
+        end})
+    Display.arrange=own.arrange
+    own.lines=Lines
+    own.addons=Own.addons({vise=vise,S=S,sites=C.sites,version="__EXTENDED_VERSION__",log=log,state=function() return if rt.blocked then nil else w end})
+    own.tours=Tours({product=function(d) return own.runs and enabled(d,"runs") and own.runs.product(d) end,store=vise.storage,call=call,log=log,notify=notify,sites=C.sites,player=CREW,hash=vise.joaat and vise.joaat("DEFAULT_SCRIPTED_CAMERA"),
+        keys=function() return "H or D-pad Left" end,tab=function() own.tab() end})
+    -- What the Options pages need besides the campaign.
+    local function optionPages()
+        local checks
+        return {shared=function() return campaigns.shared()==slot end,
+            share=function()
+                local all=campaigns.shared()==slot
+                if not campaigns.share(if all then nil else slot) then notify("Campaign not changed","VISE refused to save it. Try again.",6) end
+            end,arrange=own.arrange,theme=own.theme,operations=operations,campaign="Campaign "..tonumber(slot:match("%d+$")),tours=own.tours,
+            play=function(id) return own.tours.start(id,w,rt,ui) end,
+            checks=function()
+                -- Asking VISE for its scripts is not free. Once a second is plenty.
+                if not rt.checks or w.t>=rt.checks.at then
+                    rt.checks={at=w.t+1,rows=own.checks({key=w.options.menuKey,pad=padInput.padChoice,padText=padInput.padLabel(),stuck=rt.noSave,used=own.used(vise.storage),
+                        addons=own.addons.status(),original=guide.original(vise),overhaul=guide.original(vise,"real_apps")})}
+                end
+                return rt.checks.rows
+            end}
+    end
     local function stop()
+        steps.clear()
+        compat.menu(false)
+        phone.reset(ui)
+        own.tours.reset()
+        if own.field then own.field.reset() end
+        if own.talks then own.talks.reset() end
         services.silence(vise,rt)
         if S.guard then S.guard.clear() end
         rt.localNews=nil
         rt.raidLocals=nil
-        padInput.listen(false)
         padInput.reset()
         rt.gpsSite=nil
         rt.gpsJob=nil
@@ -897,7 +932,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     local survey=content.sight(call,rt,closest,exists,dead,pos,GameKit,log)
     local function updateLabels(fresh)
         local v=rt.view
-        if not v or not rt.ready or ui.open or ui.talk then rt.labelMode=nil return end
+        if not v or not rt.ready or ui.open or ui.talk or own.tours.running() then rt.labelMode=nil return end
         local o=w.options
         local focus=false
         if o.names~=1 then
@@ -1096,6 +1131,16 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if call("MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD","v3,buf,buf->b",x,y,z,ground,normal)
             and buffer.readf32(normal,8)>=.85 then return buffer.readf32(ground,0) end
     end
+    own.floor=function(x,y,z)
+        local ground,normal=buffer.create(4),buffer.create(16)
+        if call("MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD","v3,buf,buf->b",x,y,z,ground,normal)==true then return buffer.readf32(ground,0) end
+    end
+    -- The nearest place GTA lets people walk, looked up from the ground and not from z.
+    own.street=function(x,y)
+        local buf=buffer.create(16)
+        if call("PATH::GET_SAFE_COORD_FOR_PED","v3,b,buf,i32->b",x,y,-201,true,buf,0)==true
+            and (buffer.readf32(buf,0)-x)^2+(buffer.readf32(buf,4)-y)^2<=60^2 then return buffer.readf32(buf,8),buffer.readf32(buf,0),buffer.readf32(buf,4) end
+    end
     local function walkable(x,y,z,site,source,allowInside)
         local p
         local crewPost=site and rt.scene and rt.scene.center==site and rt.scene.owner==CREW and not rt.scene.battle
@@ -1206,6 +1251,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             -- street. Only a verified interior may have a roof overhead.
             local top=surface(p.x,p.y,p.z+18)
             if not top or math.abs(top-p.z)>.6 then return nil,"covered" end
+            if Footing.roof(p,own.floor,own.street) then return nil,"roof" end
         end
         if not site then
             for _,op in ipairs(C.sites) do if not op.retired and distance(p.x,p.y,p.z,op)<cfg.radius+28 then return nil end end
@@ -1213,11 +1259,31 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         return p
     end
     local function openSearch()
-        return content.search(S,rt,content.huntParty(C,NPC,rt,call,exists,dead,pos,walkable,log),
-            call,exists,dead,pos,hit,responsible,engage,spots,inCombat,sample)
+        return content.search(S,rt,content.huntParty(C,NPC,rt,call,exists,dead,pos,walkable,log,function() return components.features.on(w,"tough") end),
+            call,exists,dead,pos,hit,responsible,engage,spots,inCombat,sample,
+            content.departure({call=call,exists=exists,dead=dead,pos=pos,street=own.street,wander=function(h) NPC.set_ambient_wander(h) end}),
+            content.natural({call=call,exists=exists,dead=dead,pos=pos,street=own.street,spots=spots,say=function(...) S.say(...) end,
+                wander=function(h,where) NPC.set_ambient_wander(h,where) end,
+                pose=function(h,name,ms) return NPC.set_scenario(h,name,{duration_ms=ms,keep_blocking=true})==true end}))
     end
     search=openSearch()
     local raid,accompany,standDown,residents=content.raid(C,NPC,rt,walkable,register,exists,dead,log,call)
+    own.runs=Runs({sites=C.sites,places=personnel.venues,player=CREW,groups=C.groups,
+        on=function(d) return enabled(d,"runs") end,say=function(d,...) S.say(d,...) end,name=function(p) return S.displayName and S.displayName(p) or p.name end})
+    own.runs.busy=function(uid) return S.guard~=nil and S.guard.active()==uid end
+    own.field=RunField({runs=own.runs,groups=C.groups,NPC=NPC,call=call,exists=exists,dead=dead,pos=pos,engage=engage,walkable=walkable,log=log,save=save,dollars=steps.dollars,
+        hit=function(a,b) return hit(a,b) end,harden=function(...) return people.harden(...) end,keepBody=function(...) rt.keepBody(...) end,
+        nearby=function(x,y,z,r) return rt.candidates and rt.candidates(x,y,z,r) or {closest(x,y,z,r)} end,
+        notify=function(title,text,seconds,pay) notify(title,text,seconds,nil,pay) end,on=function(d) return enabled(d,"runs") end,
+        mark=function(d,x) map.run(d,x) end,navigate=function(d,manual) return (map.runRoute(d,manual)) end})
+    own.talks=TalkField({call=call,native=vise.native.call,S=S,search=search,people=setmetatable({},{__index=function(_,k) return people[k] end}),exists=exists,dead=dead,pos=pos,
+        wander=function(h,where) if NPC.set_ambient_wander then NPC.set_ambient_wander(h,where) end end,notify=notify,log=log,dollars=steps.dollars,broker=cfg.broker,
+        groups=C.groups,state=function() return rt end,busy=function() return rt.scene and rt.scene.battle or w.claim~=nil end,
+        hash=vise.joaat and vise.joaat("DEFAULT_SCRIPTED_CAMERA")})
+    own.focus=FocusTalk({call=call,log=log,pad=function() return padInput.down("LT") end,
+        key=function() local ok,on=pcall(vise.input.is_down,"RMB") return ok and on==true end})
+    own.menu=RunsMenu({runs=own.runs,field=own.field,groups=C.groups,save=save,dollars=steps.dollars,on=function() return enabled(w,"runs") end,
+        name=function(p) return S.displayName and S.displayName(p) or p.name end})
     -- Named VISE venue coordinates. These are probes, never unchecked spawn positions.
     local shacks={{-4488.2,-4440.7,2},{-4504.7,-4432.5,4.4},{-4509.9,-4430.2,4.3}}
     -- Most sites already have a cast. Give those actors first refusal. If an
@@ -1680,6 +1746,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         elseif memory.status(person.uid)=="Truce" then cue("Truce",name.." let you walk away in peace.") end
         v.outcome=if allied then "alliance" elseif memory.status(person.uid)=="Truce" then "truce" else "parted peacefully"
     end
+    -- The visit ends with its leader, and so does the scouts' report.
+    local function scoutsDown(v)
+        if dead(v.lead)==true and S.tactics.stopped(w,S,v.e) then log("Scouts stopped / "..v.e.owner) rt.dirtyAt=w.t end
+    end
     local nearbyKinds={Patrol="Patrol",Walk="On the move",Hangout="Gathering",Skirmish="Shootout",DriveBy="Drive-by"}
     local function passing()
         return rt.car and (call("ENTITY::GET_ENTITY_SPEED","h->f32",rt.car) or 0)>8
@@ -1705,7 +1775,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if v and v.phase=="waiting" then walk(v) end
         if v and w.options.alerts and nearbyKinds[e.kind] then
             local family=C.groups[e.owner].label
-            notify(nearbyKinds[e.kind],if e.rival then family.." vs "..C.groups[e.rival].label else family.." nearby",6)
+            if e.scout and w.plan then notify("Scouts",family.." are watching "..C.sites[w.plan.site].label..". Take out their leader to delay the raid.",8)
+            else notify(nearbyKinds[e.kind],if e.rival then family.." vs "..C.groups[e.rival].label else family.." nearby",6) end
         end
         if v and v.phase=="scene" then
             Incident.approach(context(),v)
@@ -1729,6 +1800,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if w.t>=e.ends then endVisit("expired") return end
         local limit=if e.field then 180 elseif v.commit and not (v.drive and v.drive.waiting) then 115 else 240
         local range=distance(rt.x,rt.y,rt.z,e)
+        if e.scout and e.approached and not e.stopped and v.phase~="gather" then scoutsDown(v) end
         if e.approached and not e.field and exists(v.lead) then
             local x,y,z=pos(v.lead)
             if z then range=distance(x,y,z,rt) end
@@ -2174,13 +2246,15 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 end
             end
         elseif ui.tab==7 then
-            components.options.apply(ui,w,S,cfg,map,save,padInput,rt)
+            components.options.apply(ui,w,S,cfg,map,save,padInput,rt,optionPages())
         end
     end
     -- Navigation follows the visible rows. Horizontal input only changes tabs on the tab bar.
     local function selectTab(delta)
         ui.restartConfirm=nil ui.restartError=nil ui.features=nil ui.featureError=nil
         ui.raidOrder=nil ui.team=nil ui.naming=nil ui.atlas=nil ui.legend=nil ui.siteAction=nil ui.filterCursor=nil ui.setting=nil
+        ui.runs=nil
+        ui.page=nil if ui.lookDraft then components.options.back(ui,optionPages()) end
         ui.inspect=nil ui.angle=.38
         ui.findCol=nil ui.pick=nil
         if journal then journal.search=nil end
@@ -2194,6 +2268,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         ui.secondary=false ui.tabs=true ui.choice=0 ui.mail=1
         if ui.tab==3 then ui.team=Team.open(w,S,C,journal) end
     end
+    own.tab=function() selectTab(0) end
     -- Both panes use the live ownership table. Store IDs, so a takeover can't
     -- silently redirect the player to a different officer or operation.
     local function atlasInput(dx,dy,enter)
@@ -2240,6 +2315,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         elseif ui.tab==4 then ui.atlas="owners"
         end
     end
+    own.enter=enterTab
     local function controls(dt)
         local input=vise.input
         local function pressed(k,b)
@@ -2248,41 +2324,74 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             return false
         end
         local toggle=padInput.keyPressed()
+        if own.tours.running() then
+            if pressed("BACKSPACE","B") or toggle then own.tours.stop("closed") ui.changed=true padInput.gate()
+            elseif pressed("ENTER","A") then own.tours.next(w,rt,ui) ui.changed=true padInput.gate() end
+            return
+        end
+        if ui.app then
+            -- The page over GTA's phone. No directions: they move the phone's own selection.
+            local function shut() phone.app.close(w,ui) ui.changed=true padInput.gate() end
+            -- The press that opened the page can still be down. It answers nothing.
+            if ui.app.fresh then ui.app.fresh=nil ui.changed=true padInput.gate() return end
+            if toggle or pressed("BACKSPACE","B") or input.just_pressed("ESC") or input.pad_just_pressed("START") or not phone.app.valid(ui) then shut() return end
+            local b=if pressed("1","A") or pressed("ENTER") then "A" elseif pressed("2","X") then "X" elseif pressed("3","Y") then "Y" else nil
+            local e=b and phone.app.press(w,rt,ui,b)
+            if e then
+                Notices.cue(vise,w,rt,"talkmove")
+                if e.gps or (e.taken and ui.app.from=="map") then rt.gpsJob=w.job rt.gpsFrom=w.t+4 end
+                if e.taken then save() end
+                if e.letter then
+                    shut()
+                    ui.open=true ui.tab=1 Notices.menu(vise,w,rt) ui.option=1 ui.person=1 ui.feed=1
+                    selectTab(0) enterTab(true) rt.answerCard=nil
+                end
+                padInput.gate()
+            end
+            return
+        end
         if ui.talk then
             local t=ui.talk
-            if not people.validTalk(t) or toggle then
+            -- Held with the mouse, W, S and E are free to choose with. Only the
+            -- keyboard counts then, so an echo as a controller can't answer twice.
+            local mouse=t.hold=="RMB"
+            -- The controller shortcut lands mid hold. It keeps the talk open.
+            if t.hold=="LT" and padInput.pressed("DPAD_RIGHT") then t.hold=nil end
+            if own.focus.released(t,dt) then
+                own.focus.pause(w,t)
+                Notices.cue(vise,w,rt,"talkclose")
                 ui.talk=nil ui.changed=true padInput.gate()
                 return
             end
-            if pressed("BACKSPACE","B") then
-                if t.sub then t.sub=nil else ui.talk=nil end
+            if toggle or not own.talks.valid(w,rt,t) or own.talks.interrupted(rt)
+                or (not mouse and (pressed("W") or pressed("A") or pressed("S") or pressed("D"))) then
+                ui.talk=nil ui.changed=true padInput.gate()
+                return
+            end
+            if pressed("BACKSPACE",if mouse then nil else "B") then
+                Notices.cue(vise,w,rt,"talkclose")
+                ui.talk=nil
                 ui.changed=true padInput.gate()
                 return
             end
-            people.refresh(t)
-            if pressed("ENTER","A") then
-                if t.items[t.row].leave then ui.talk=nil
-                elseif not t.sub and t.items[t.row].mercy then
-                    if not people.canSpare(t) then t.confirmMercy=nil
-                    elseif not t.confirmMercy or w.t>t.confirmMercy then t.confirmMercy=w.t+5
-                    elseif S.spare(w,t.uid) then
-                        people.spared(t)
-                        ui.talk=nil ui.changed=true
-                        rt.pin=nil rt.gpsJob=nil
-                        save()
-                    end
-                else
-                    local site=people.reply(t,ui.gamepad)
-                    if site and not S.informed(w,site) then rt.pin=site rt.leadPin=nil end
-                    if not t.sub then save() end
-                end
+            own.talks.refresh(w,t)
+            if pressed("ENTER",if mouse then nil else "A") or (mouse and pressed("E")) then
+                local e=own.talks.choose(w,rt,t,ui.gamepad)
+                Notices.cue(vise,w,rt,own.talks.cue(e))
+                ui.changed=true
+                if e.site and not S.informed(w,e.site) then rt.pin=e.site rt.leadPin=nil end
+                if e.act=="mercy" and not e.refused then rt.pin=nil rt.gpsJob=nil end
+                if e.over then ui.talk=nil end
+                if e.keep then save() end
                 padInput.gate()
             else
-                local _,dy=padInput.move(dt,false,true)
+                local dy=0
+                if not mouse then local _ _,dy=padInput.move(dt,false,true) end
                 if dy~=0 then ui.gamepad=true ui.changed=true
-                elseif pressed("UP") then dy=-1 elseif pressed("DOWN") then dy=1 end
-                if dy~=0 or (t.confirmMercy and w.t>t.confirmMercy) then t.confirmMercy=nil end
-                if t.sub then t.sub=math.clamp(t.sub+dy,1,#t.approaches) else t.row=math.clamp(t.row+dy,1,#t.items) end
+                elseif pressed("UP") or (mouse and pressed("W")) then dy=-1
+                elseif pressed("DOWN") or (mouse and pressed("S")) then dy=1 end
+                local row=math.clamp(t.row+dy,1,#t.items)
+                if row~=t.row then t.row=row Notices.cue(vise,w,rt,"talkmove") end
             end
             return
         end
@@ -2297,22 +2406,39 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             ui.tab=1
             if ui.open then Notices.menu(vise,w,rt) ui.option=1 ui.person=1 ui.feed=1 end
             selectTab(0)
+            enterTab()
             rt.answerCard=nil
             return
         end
         if not ui.open then
-            if w.event and w.event.approached and not rt.car and (pressed("H") or padInput.help()) then
-                rt.helpUntil=w.t+.25
+            if w.event and w.event.approached and not rt.car then
+                if pressed("H") or padInput.help() then rt.helpUntil=w.t+.25 end
+            elseif own.tours.offered() and (pressed("H") or padInput.help()) then
+                if own.tours.accept(w,rt,ui) then ui.changed=true return end
             end
             if not enabled(w,"questions") then return end
+            local hold=own.focus.tick(w,rt,dt)
+            if hold then
+                local t=own.focus.resume(w,rt.talker)
+                if t and not own.talks.valid(w,rt,t) then t=nil end
+                t=t or own.talks.begin(w,rt) or people.question()
+                if t and t.h==rt.talker then
+                    t.hold=hold rt.pendingAsk=nil
+                    ui.talk=t ui.gamepad=hold=="LT" ui.changed=true padInput.reset() padInput.gate()
+                    Notices.cue(vise,w,rt,"talkopen")
+                    log("Hold to talk / "..hold)
+                    return
+                end
+            end
             local pad=padInput.question()
-            local tap=pad or pressed(cfg.intelKey)
+            local tap=pad or pressed(cfg.intelKey) or own.talks.pressed()
             local retry=if tap then nil else rt.pendingAsk
             if retry and (w.t>retry.untilTime or vise.perf.now_ms()>retry.expires or pressed("BACKSPACE","B")) then
                 rt.pendingAsk=nil return
             end
             if tap or (retry and w.t>=retry.at) then
-                local t,reason,waiting=people.question(retry)
+                local t,reason,waiting=if retry then nil else own.talks.begin(w,rt)
+                if not t then t,reason,waiting=people.question(retry) end
                 rt.pendingAsk=nil
                 -- Preserve one early press while this exact rival settles.
                 -- No input capture or campaign entry until validation succeeds.
@@ -2335,6 +2461,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 end
                 if t then
                     ui.talk=t ui.gamepad=pad ui.changed=true padInput.reset() padInput.gate()
+                    Notices.cue(vise,w,rt,"talkopen")
                 else
                     if prior then
                         prior.body=reason prior.remaining=5 prior.slide=nil
@@ -2342,6 +2469,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     log("Questioning: "..reason)
                 end
             end
+            return
+        end
+        if own.arrange.editing then
+            Arranging(own.arrange,input,padInput,pressed,dt)
+            ui.changed=true
             return
         end
         if ui.raidOrder then
@@ -2379,8 +2511,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if pressed("BACKSPACE","B") then
             padInput.gate()
             if ui.features then ui.features=nil ui.featureError=nil
-            elseif ui.setting then ui.setting=nil
-            elseif ui.restartConfirm then ui.restartConfirm=nil
+            elseif ui.legend then ui.legend=nil
+            elseif ui.tab==7 and components.options.back(ui,optionPages()) then
             elseif ui.returnStory then
                 ui.feed=table.find(rt.stories,ui.returnStory) or ui.feed
                 ui.returnStory=nil
@@ -2388,13 +2520,12 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 if not components.funds.back(ui.team) and not Team.back(ui.team) then
                     if ui.team.operation then ui.team=nil ui.siteAction=4 else ui.tabs=true end
                 end
-            elseif ui.legend then
-                ui.legend=nil
             elseif ui.fam then leaveFamily()
             elseif ui.atlas=="sites" then ui.atlas="owners"
             elseif ui.atlas then ui.atlas=nil ui.tabs=true
             elseif ui.timeline then ui.timeline=nil
             elseif ui.siteAction then ui.siteAction=nil
+            elseif ui.tab==2 and not ui.tabs and own.menu.back(ui) then
             elseif ui.tab==4 and not ui.tabs then
                 ui.atlas="sites" ui.owner=w.bases[operations[ui.ops]].owner ui.routeWarning=nil
             elseif ui.inspect then
@@ -2415,8 +2546,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end
         local cycle=if pressed("Q","LB") then -1 elseif pressed("E","RB") then 1 else 0
         if cycle~=0 then
+            -- A new page is ready to use at once. Up from its first row goes back to the rail.
             selectTab(cycle)
-            if ui.gamepad and ui.tab~=4 then enterTab() end
+            enterTab()
             padInput.gate()
             return
         end
@@ -2426,19 +2558,19 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if enter then
             dx=0 dy=0 padInput.gate()
         elseif dx==0 and dy==0 then
-            dx,dy=padInput.move(dt,ui.tabs or ui.inspect~=nil or ui.atlas~=nil or ui.fam~=nil,not ui.tabs)
+            dx,dy=padInput.move(dt,ui.inspect~=nil or ui.atlas~=nil or ui.fam~=nil,true)
             if dx~=0 or dy~=0 then ui.gamepad=true ui.changed=true end
         end
         if ui.features then
-            if dy~=0 then
-                ui.features=components.features.move(ui.features,dy)
+            if dy~=0 or dx~=0 then
+                ui.features=if dx~=0 then components.features.jump(ui.features,dx) else components.features.move(ui.features,dy)
                 ui.featureError=nil
             elseif enter then
                 local sites=enabled(w,"sites")
                 local ok,reason=components.features.change(w,ui.features,cfg,save,CREW)
                 ui.featureError=reason
                 if not ok then return end
-                if not enabled(w,"questions") then rt.pendingAsk=nil rt.ask=nil end
+                if not enabled(w,"questions") then rt.pendingAsk=nil rt.ask=nil own.talks.prompt(w) end
                 if not enabled(w,"street") then
                     -- Let each director release its own cast. A combined visit
                     -- can also contain the live hunt, which must keep its handles.
@@ -2470,7 +2602,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 padInput.gate()
             end
             if ui.money then
-                if w.transfer~=ui.money or rt.awaiting then
+                if w.transfer~=ui.money then
                     ui.money=nil ui.reviewing=nil ui.confirm=nil ui.secondary=false
                 elseif not ui.reviewing then
                     if enter then ui.reviewing=true
@@ -2485,7 +2617,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     else ui.confirm=paid ui.untilTime=w.t+5 end
                 end
                 return
-            elseif dy>0 and w.transfer and not rt.awaiting and (pane=="actions" or pane=="tools"
+            elseif dy>0 and w.transfer and (pane=="actions" or pane=="tools"
                 or (not live and pane=="text" and scroll.at>=scroll.last) or (pane=="list" and ui.mail>=count)) then
                 ui.money=w.transfer ui.secondary=false ui.cancel=nil ui.confirm=nil padInput.gate()
                 return
@@ -2505,7 +2637,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     ui.retryNote=if ok then "Checking the ground for a new spot." else reason or "Waiting for a safe spot."
                 elseif enter then action(ui.choice==0) end
             elseif pane=="list" then
-                if dy<0 and ui.mail==1 then ui.tabs=true
+                if (dy<0 and ui.mail==1) or dx<0 then ui.tabs=true padInput.gate()
                 elseif dy>0 and ui.mail>=count then return
                 elseif dy~=0 then ui.mail+=dy ui.scroll=nil
                 elseif dx>0 or enter then focus(if live then "actions" else "text") end
@@ -2523,12 +2655,19 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             end
             return
         end
-        if ui.tabs then
-            if dx~=0 then selectTab(dx)
-            elseif dy>0 or enter then enterTab(dy>0) padInput.gate() end
+        if ui.tab==2 and enabled(w,"runs") and pressed("H") then
+            local ok,reason=own.tours.start("runs",w,rt,ui)
+            if not ok then ui.open=false notify("Walkthrough",reason,5) end
             return
         end
-        if ui.tab==3 then
+        if ui.tabs then
+            if dy~=0 then selectTab(dy)
+            elseif dx>0 or enter then enterTab(dx>0) padInput.gate() end
+            return
+        end
+        if ui.tab==2 then
+            own.menu.input(ui,w,rt,dx,dy,enter)
+        elseif ui.tab==3 then
             local opening=ui.team.cursor and (enter or (dy>0 and dx==0))
             if opening then padInput.gate() end
             if ui.team.tab==5 and not ui.team.cursor and (dx==0 or ui.team.funds) then
@@ -2571,7 +2710,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 if enter then rt.gpsSite=operations[ui.ops] end
             elseif enter or dx>0 then ui.siteAction=1 ui.routeWarning=nil padInput.gate() end
         elseif ui.tab==7 then
-            components.options.input(ui,dy,dx,enter,padInput,C,action)
+            components.options.input(ui,w,S,cfg,dy,dx,enter,padInput,C,action,optionPages())
         elseif ui.tab==5 then
             if ui.inspect then
                 local frames=ui.inspect.report and ui.inspect.report.frames
@@ -2603,6 +2742,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     ui.findCol=nil ui.tabs=true
                     padInput.gate()
                 end
+            elseif ui.filter==7 then
+                ui.findCol=nil ui.pick=nil
+                if dy<0 and ui.person<=1 then ui.filterCursor=ui.filter padInput.gate()
+                else ui.person=math.clamp(ui.person+dy,1,math.max(1,LeadView.count(w))) end
             elseif ui.findCol then
                 local col=ui.findCol
                 local controls=journal:filters(C,S.teams,ui)
@@ -2639,13 +2782,13 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     ui.feed=link
                 end
             elseif dy~=0 then ui.returnStory=nil end
-            if dy<0 and ui.feed==1 then ui.tabs=true
+            if (dy<0 and ui.feed==1) or dx<0 then ui.tabs=true padInput.gate()
             else ui.feed=math.clamp(ui.feed+dy,1,math.max(1,ui.total or 0)) end
         end
     end
 
-    local menuKeys={cfg.key,cfg.intelKey,"ENTER","BACKSPACE","DELETE","SPACE","UP","DOWN","LEFT","RIGHT","Q","E"}
-    local menuButtons={"A","B","X","Y","LB","RB","RS","DPAD_DOWN","DPAD_UP","DPAD_LEFT","DPAD_RIGHT"}
+    local menuKeys={cfg.key,cfg.intelKey,"ENTER","BACKSPACE","DELETE","SPACE","TAB","H","R","UP","DOWN","LEFT","RIGHT","Q","E"}
+    local menuButtons={"A","B","X","Y","LB","RB","LT","RS","DPAD_DOWN","DPAD_UP","DPAD_LEFT","DPAD_RIGHT"}
     -- Only the buttons held on the closing frame can keep the release guard
     -- alive. Starting a different gameplay action must not extend capture.
     local function closingKeys(previous)
@@ -2662,39 +2805,53 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         return if next(keys) then keys else false
     end
     local function handleInput(dt)
-        local previousTalk=ui.talk
-        local wasOpen=ui.open or ui.talk~=nil
+        local wasOpen=ui.open or ui.talk~=nil or ui.app~=nil or own.tours.running()
+        -- Another mod asked everyone to put the game back.
+        if compat.restore() and wasOpen then
+            own.tours.reset()
+            ui.open=false ui.talk=nil ui.releasing=true ui.naming=nil phone.app.close(w,ui)
+            compat.menu(false)
+            padInput.reset()
+            log("Menu closed / another mod asked for a reset")
+            return true
+        end
         -- Input can be available even if VISE skips the DX12 overlay.
         -- A hidden menu must not keep steering or movement captured.
         if wasOpen and rt.hudTime and (not rt.hudSeen or rt.hudTime-rt.hudSeen>400) then
             rt.blind=(rt.blind or 0)+math.clamp(dt,0,.15)
             if rt.blind>=1.5 then
-                rt.blind=nil ui.open=false ui.talk=nil ui.releasing=false ui.naming=nil
-                if previousTalk then people.talking(nil) end
-                padInput.listen(false) padInput.reset()
+                own.tours.reset()
+                rt.blind=nil ui.open=false ui.talk=nil ui.releasing=false ui.naming=nil phone.app.close(w,ui)
+                padInput.reset()
                 log("Menu closed / no HUD callback. Check VISE frame_gen_compat and DX12.")
                 if vise.subtitle and vise.subtitle.show then
-                    pcall(vise.subtitle.show,"Perpetuity released controls. Check the VISE overlay.",4200)
+                    pcall(vise.subtitle.show,"Perpetuity Extended released controls. Check the VISE overlay.",4200)
                 end
                 return true
             end
         else rt.blind=nil end
         ui.changed=false
         padInput.sample(wasOpen or ui.releasing==true or type(ui.releasing)=="table",rt.car,dt,rt.ask)
-        if ui.releasing then ui.releasing=closingKeys(ui.releasing) end
+        -- Give the controls back even if a button never reads as let go.
+        if ui.releasing then
+            ui.heldFor=(ui.heldFor or 0)+math.clamp(dt,0,.5)
+            ui.releasing=closingKeys(ui.releasing)
+            if ui.releasing and ui.heldFor>=1.5 then ui.releasing=false log("Controls returned / a button still reads as held") end
+        else ui.heldFor=nil end
         if not ui.releasing then controls(math.clamp(dt,0,.5)) end
-        if previousTalk~=ui.talk then people.talking(ui.talk) end
-        if not wasOpen and (ui.open or ui.talk) then
+        if not wasOpen and (ui.open or ui.talk or ui.app or own.tours.running()) then
             padInput.sample(true)
             padInput.gate()
         end
-        local capturing=ui.open or ui.talk or wasOpen or ui.releasing
+        local live=ui.open or ui.talk~=nil or ui.app~=nil or own.tours.running()
+        compat.menu(live)
+        local capturing=live or wasOpen or ui.releasing
         guardKeys(capturing,dt)
         if capturing then
-            blockGame()
-            if wasOpen and not ui.open and not ui.talk then ui.releasing=closingKeys() end
+            blockGame(ui.app~=nil and not ui.open)
+            if wasOpen and not live then ui.releasing=closingKeys() end
         end
-        return ui.changed or (ui.open and ui.tab==7 and ui.updates.refresh())
+        return ui.changed
     end
 
     local function timeLeft(deadline)
@@ -2703,9 +2860,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if m>=1440 then return string.format("%dd %02dh in game",math.floor(m/1440),math.floor(m/60)%24) end
         return string.format("%dh %02dm in game",math.floor(m/60),m%60)
     end
-    local function buildView()
+    own.page=function()
         local v={open=ui.open,tab=ui.tab,kicker="",title="",lines={},foot="",hint="",toast=nil}
-        if rt.blocked then v.toast={title="Perpetuity paused",body=rt.blocked} return v end
+        if rt.blocked then v.toast={title="Perpetuity Extended paused",body=rt.blocked} return v end
         if not w or not rt.ready then return v end
         local j,a,cl=w.job,w.war,w.claim
         local labels=ui.setting or w.options
@@ -2718,6 +2875,15 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         v.tabs=ui.tabs v.secondarySelected=ui.secondary
         v.previous=ui.previous v.slide=ui.slide
         v.pad=pad
+        if ui.app and not ui.open then
+            v.app=phone.app.view(ui,w,rt)
+            v.app.back=if pad then v.buttons.back else "Backspace"
+            for _,a in ipairs(v.app.actions) do
+                a.key=if pad then (if a.button=="A" then v.buttons.accept elseif a.button=="X" then v.buttons.mode else v.buttons.hide)
+                    elseif a.button=="A" then "1" elseif a.button=="X" then "2" else "3"
+            end
+            return v
+        end
         if ui.talk then v.talk=ui.talk return v end
         v.back=if ui.fam then "Owners" else "Close"
         if (ui.cancel and ui.cancel>w.t) or (ui.confirm~=nil and ui.untilTime>w.t) then v.back="Cancel" end
@@ -2727,9 +2893,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 return "Pending   /   +$"..job.reward.." on clean exit"
             end
             if k=="clean" and job.flags.clean and not job.hunt and job==j and not (w.event and w.event.field and w.event.person==job.uid) then
-                return "+$"..job.reward.."  Harm nobody else until exit"
+                return "+"..steps.dollars(job.reward).."  Harm nobody else until exit"
             end
-            return (if job.flags[k] then "+$"..job.reward.."  " else "Lost   /   ")..S.titles[k]
+            return (if job.flags[k] then "+"..steps.dollars(job.reward).."  " else "Lost   /   ")..S.titles[k]
         end
         if rt.noSave then v.toast={title="Storage unavailable",body="Payments paused. Check vise.log."}
         elseif rt.notices and rt.notices[1] then v.notices=rt.notices end
@@ -2748,10 +2914,14 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     end
                 end
             end
-            v.tags=rt.tags v.contact=rt.contact
-            v.ask=rt.ask
+            v.tags=rt.tags v.contact=rt.contact v.messages=w.options.messages
+            v.ask=not own.talks.prompting() and rt.ask
+            own.view(v)
+            if not ui.talk then search.view(v) end
+            if not ui.talk then own.field.view(v,w) end
             return v
         end
+        if own.arrange.editing then v.arranging,v.arrange=true,own.arrange return v end
         v.broker=cfg.broker
         if ui.tab==1 and not ui.tabs and w.echoPending then
             for i=1,Mail.rows(w) do
@@ -2794,36 +2964,50 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 local key,closed=Mail.thread(w,i)
                 local chapter=math.ceil(key/2)
                 local row={num=string.format("%02d",chapter)}
-                if key>100 then
+                if key==0 then
+                    -- Another mod's job. It closes with a summary, not a second letter.
+                    row.hunt,row.name,row.num=j.hunt,j.name,"+"
+                    row.status=if paused then "Paused" elseif j.active then "Active" else "Offer"
+                    row.pay=steps.dollars(j.fee)
+                    if i==ui.mail then job=j v.broker=j.added.client end
+                elseif key>100 then
                     row.num="--" row.name="Earlier correspondence" row.status="Archive"
                 elseif closed then
                     local site,amount,n,street,name=Mail.details(w,chapter)
                     row.hunt=S.hunts.archive(site)
-                    row.site=if row.hunt then nil else site row.name=name row.status="Completed"
+                    row.site=if row.hunt then nil else site row.name=name
+                    local gone=Known.free(w,chapter)
+                    row.status=if gone then "Let go" else "Completed"
+                    row.pay=tonumber(amount) and steps.dollars(tonumber(amount))
                     if i==ui.mail then
                         v.amount=amount v.count=n v.street=street
                         v.closing=Mail.read(key+1)
+                        if gone then v.closing={Lines.freed(gone=="paid",chapter),"","",v.closing[4]} end
+                        if gone then v.outcome=if gone=="paid" then "Took their money   /   "..steps.dollars(tonumber(amount)) else "No fee" end
                         v.aside=(w.dogNotes or ""):match("~"..chapter.."|([^~]+)")
                         if w.clean and w.clean.chapter==chapter then
-                            v.pending="Pending   /   +$"..w.clean.reward.." on clean exit"
-                        elseif n and (chapter<=30 or chapter==50) then
+                            v.pending="Pending   /   +"..steps.dollars(w.clean.reward).." on clean exit"
+                        elseif n and not gone and (chapter<=30 or chapter==50) then
                             v.assessment=Mail.assessment(chapter,tonumber(n))
                         end
                         if w.reply and w.reply.chapter==chapter and w.reply.bonuses then job=w.reply end
                     end
                 else
-                    local r=j or w.retired
+                    local own=if j and not j.added then j else nil
+                    local r=own or (w.added and w.added.john) or (w.retired and not w.retired.added and w.retired) or nil
                     row.hunt=r and r.hunt
                     row.site=r and not row.hunt and r.site row.name=r and S.displayName(r)
-                    row.status=if paused then "Paused" elseif j then (if j.active then "Active" else "Offer") else (r and r.status or "Pending")
-                    if i==ui.mail then job=j v.aside=r and r.aside end
+                    row.status=if paused then "Paused" elseif own then (if own.active then "Active" else "Offer") else (r and r.status or "Pending")
+                    if own then row.pay=steps.dollars(own.fee or own.base or 0) end
+                    if i==ui.mail then job=own v.aside=r and r.aside end
                 end
                 row.name=row.name or "Contract "..row.num
                 if row.hunt then row.place=row.hunt.label elseif row.site then row.place=C.sites[row.site].label end
                 if i==ui.mail then
-                    v.row=row v.opening=Mail.read(key)
-                    if row.hunt then v.enclosure=S.hunts.brief(row.hunt,chapter) end
-                    v.subject=if key>100 then "Earlier correspondence" else "Contract "..row.num.."    /    "..row.status
+                    local extra=if key==0 then j else nil
+                    v.row=row v.opening=if extra then S.hunts.guests.letter(extra) else Mail.read(key)
+                    if row.hunt then v.enclosure=S.hunts.brief(row.hunt,chapter,extra) end
+                    v.subject=if extra then "Passed on by "..cfg.broker.."   /   "..extra.added.mod elseif key>100 then "Earlier correspondence" else "Contract "..row.num.."    /    "..row.status
                 end
                 table.insert(v.inbox,row)
             end
@@ -2835,7 +3019,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 v.contract={owner=job.owner,name=(if job==j and not h then (j.rank or S.rank(w,j.site)).." " else "")..S.displayName(job),
                     group=if h then h.guards.." guards" else C.groups[job.owner].label,site=if moving then (if dest.handle then "Live target" elseif dest.approximate then p.label else "Last known") else (p.storefront or p.label),
                     distance=if moving then range(distance(rt.x,rt.y,rt.z,dest)) elseif h then range(distance(rt.x,rt.y,rt.z,h)) else dist(job.site),
-                    base="$"..(job.fee or job.base),total="$"..(job.amount or S.value(job,true)),
+                    base=steps.dollars(job.fee or job.base),total=steps.dollars(job.amount or (S.value(job,true))),
                     extras={bonus(job,job.bonuses[1]),bonus(job,job.bonuses[2])}}
                 if job==j and not paused then
                     local head=if h then j else w.bases[j.site].head
@@ -2843,9 +3027,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     v.contract.tier=S.targetTier(j,head)
                     if journal.rivalIds[j.uid] then v.subject..="    /    Rival" end
                     if r then v.contract.memory=r.tag.."   /   "..r.cue end
-                    v.primary=if not j.active then "YES" elseif not kind then "Close" elseif moving then "GPS target" elseif h then "GPS area" else "GPS site"
-                    v.secondary=if ui.cancel and ui.cancel>w.t then "Confirm abandon" elseif j.active then "Abandon" else "NO"
-                    v.jobHint=if not j.active then "No deadline. Choose NO to defer for two game hours." elseif h then S.contracts.hint(w,j) elseif moving then "On foot   /   Pay only"
+                    v.primary=if not j.active then "Take the job" elseif not kind then "Close" elseif moving then "GPS target" elseif h then "GPS area" else "GPS site"
+                    v.secondary=if ui.cancel and ui.cancel>w.t then "Confirm abandon" elseif j.active then "Abandon" else "Not now"
+                    v.jobHint=if not j.active then "No deadline. Not now puts it off for two game hours." elseif h then S.contracts.hint(w,j) elseif moving then "On foot   /   Pay only"
                         elseif rt.focus and rt.scene and rt.scene.i==j.site then "Nearby   /   Use Focus"
                         elseif rt.scene and rt.scene.i==j.site and rt.scene.noSpace then "Checking nearby ground"
                         elseif rt.scene and rt.scene.i==j.site and rt.scene.guest then "Locating target"
@@ -2854,7 +3038,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                         v.jobHint=S.contracts.hint(w,j) or v.jobHint
                     end
                     if h and j.active and w.options.easy and not h.found then
-                        v.jobHint="Identify the target with Focus or binoculars."
+                        v.jobHint="Get close and look at the target, or use Focus, binoculars, a camera or a rifle scope."
                     end
                     if h and j.active then
                         v.retrySpawn=true
@@ -2866,6 +3050,12 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                                 else "Try another spot nearby. Your contract and bonuses stay intact."
                         end
                     end
+                    v.answer=v.answer or steps.card(w,rt,ui)
+                    -- What each button does, said on the button.
+                    v.tell={if not j.active then (if w.options.route~=false then "Sets your GPS to the search area." else "Adds it to your jobs.")
+                        elseif not kind then "Go back to the game." else "Sets the route and closes the menu.",
+                        "Look for a better spot nearby.",
+                        if not j.active then "John checks back in two hours." elseif v.secondary=="Confirm abandon" then "Press again to drop the job." else "Drop the job. You earn nothing."}
                 end
             end
             if paused then
@@ -2884,10 +3074,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             v.choice=ui.choice
             v.empty=if paused then v.jobHint elseif not cfg.hunts and w.options.discovered then "Visit a gang operation to discover contract sites." else "Waiting for the next offer."
             v.record=w.jobs.." completed    /    Reputation "..w.rep
-            v.ledger="BuckMe  $"..w.pending.." pending   /   "..(if rt.noClock then "Waiting for clock" else S.payTime(w))
-            v.credit="$"..w.banked.." paid"
+            v.ledger="BuckMe  "..steps.dollars(w.pending).." pending   /   "..(if rt.noClock then "Waiting for clock" else S.payTime(w))
+            v.credit=steps.dollars(w.banked).." paid"
             if w.options.receipts and w.receipt then v.credit..="   /   Last credit  +$"..w.receipt.amount end
-            if w.transfer and not rt.awaiting then
+            if w.transfer then
                 v.review="Review  $"..w.transfer.amount
                 if ui.money==w.transfer and not ui.reviewing then
                     v.pane="payment" v.back="Contracts"
@@ -2909,6 +3099,14 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 return v
             end
             local q=journal:preview(ui)
+            if q.filter==7 then
+                v.leads=LeadView.view(w,q.person)
+                v.people={} v.filter=7 v.total=v.leads.total
+                v.filterFrom,v.filterSlide,v.filterCursor=ui.filterFrom,ui.filterSlide,ui.filterCursor
+                v.nav=if ui.filterCursor then "Category" else "Lead"
+                if ui.filterCursor then v.primary="Select" end
+                return v
+            end
             local first=math.max(1,q.person-5)
             local rows,total,loading=journal:find(C,S.teams,q,first,6)
             v.find=journal:filters(C,S.teams,q) v.find.loading=loading
@@ -2956,13 +3154,15 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 v.nav=if ui.pick then "Choose" elseif v.find.enabled then "Field" else "Category / Results"
                 v.primary=if ui.pick then "Apply" else "Choose"
             end
+        elseif v.tab==2 then
+            own.menu.view(v,ui,w,rt)
         elseif v.tab==7 then
             if ui.legend then
                 v.legend=S.city.overview(w)
                 v.tabs=false v.back="Options" v.primary="Done"
                 return v
             end
-            components.options.view(v,w,S,cfg,ui,slot,operations,padInput)
+            components.options.view(v,w,S,cfg,ui,padInput,optionPages())
         elseif ui.raidOrder then
             components.orders.view(v,ui.raidOrder,w,S,C,rt,dist)
         elseif v.tab==4 and not ui.fam then
@@ -3108,12 +3308,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             end
         else
             v.nav="Story"
-            if rt.newest~=w.news[1] or not rt.stories then
-                local held=rt.stories and ui.feed>1 and rt.stories[ui.feed]
-                rt.stories=S.stories(w) rt.newest=w.news[1]
-                if held then ui.feed=table.find(rt.stories,held) or ui.feed end
-            end
-            local list=rt.stories
+            local list=own.about.stories(w)
             ui.feed=math.clamp(ui.feed,1,math.max(1,#list))
             local first=math.max(1,ui.feed-5)
             v.first=first v.total=#list ui.total=#list
@@ -3134,6 +3329,29 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     headline=e.headline or e.place or e.who,context=e.context,place=e.place,topic=S.topic(e)})
             end
             v.foot=if #list==0 then "No activity" else "Recent activity    "..ui.feed.." / "..#list
+        end
+        return v
+    end
+    own.about={crew=CREW,hired=function(c) return #S.crew.list(c) end,limit=S.crew.limit or 12,sites=C.siteCount or #operations,enabled=enabled,dollars=steps.dollars,payTime=S.payTime,clock=clock,
+        raidTime=function(c) local s=S.raidWait(c,true):gsub("^In ","") return if s=="" then "!" else s end,
+        stories=function(c)
+            if rt.newest~=c.news[1] or not rt.stories then
+                local held=rt.stories and ui.feed>1 and rt.stories[ui.feed]
+                rt.stories=S.stories(c) rt.newest=c.news[1]
+                if held then ui.feed=table.find(rt.stories,held) or ui.feed end
+            end
+            return rt.stories
+        end,
+        product=function(c) return if c.runs then own.runs.lines(c) else {} end,heat=function(c) return own.runs.heat(c) end,
+        -- Asking the rules would already pick a lender, so only check whether one could be there.
+        supplier=function(c,r) return c.runs and r.x and not own.runs.product(c) and c.t>=(c.runs.creditAt or 0) end,
+        features=components.features.count}
+    local function buildView()
+        local v=own.page()
+        if v.open and w and rt.ready and not v.arranging then
+            local o=own.about
+            o.w,o.rt,o.people=w,rt,if journal then journal.total else 0
+            guide.menuInfo(v,o)
         end
         return v
     end
@@ -3230,7 +3448,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if visit and visit.hunt then visit=visit.roaming end
         rt.huntZone=nil
         if not rt.scene and d>cfg.spawnRange and search.near(w) then
-            search.tick(w,people,dt,ui.open or ui.talk)
+            search.tick(w,people,dt,ui.open or ui.talk,ui.talk)
             hunt=rt.visit
             rt.visit=visit
             rt.huntZone=hunt and hunt.center
@@ -3318,11 +3536,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     end
 
     local function clearSession()
-        local listener=rt.bankListener
+        own.reset()
         rt=table.clone(initial)
         services.population(rt,call,exists,closest,log)
         rt.marks=Nav.BlipTracker.new()
-        rt.actors={} rt.bankListener=listener
+        rt.actors={}
         -- Both directors close over the runtime that owns the active cast.
         search=openSearch()
         raid,accompany,standDown,residents=content.raid(C,NPC,rt,walkable,register,exists,dead,log,call)
@@ -3334,38 +3552,44 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         S.warning=nil S.companion=nil S.trackRival=nil S.hired=nil S.onCrew=nil S.hostile=nil
         S.rivalRead=nil S.contractChoice=nil S.grievanceAt=nil rt.alertJob=nil
     end
-    -- The game supplies a load generation but not the slot name. Match it to the
-    -- exact read in this runner's log before allowing any campaign or bank work.
+    -- Each story save carries its campaign's tag. Never start a campaign or pay
+    -- out until this load's tag is known.
     local function bindSlot(dt)
-        local ok,gen=pcall(vise.gameui and vise.gameui.save_get,"InPerpetuitySlot")
-        if not ok or type(gen)~="number" then gen=0 end
+        local gen,_,why=campaigns.read()
         if rt.blocked and gen==0 then return false end
         if gen~=loadNumber then
             if slot then
-                if w and rt.answer and not rt.blocked then S.paymentResult(w,rt.answer) end
                 if w and not rt.blocked then save() end
                 if not rt.stopped then stop() end
                 clearSession()
                 storage=nil
             end
-            slot,detected,loadNumber,retry,wait=nil,nil,gen,0,0
+            slot,loadNumber,retry,wait=nil,gen,0,0
             rt.waiting=nil
         end
-        if slot then return true end
         retry-=dt
-        if gen>0 and retry<=0 and not detected then
-            retry=1
-            if events and events.emit then pcall(events.emit,"inperpetuity.slots.query",{generation=gen}) end
+        if slot then
+            if retry<=0 then retry=1 campaigns.saved() end
+            return true
         end
-        if not detected then
-            wait+=dt
-            if gen>0 and wait>4 and not rt.waiting then
-                rt.waiting="Waiting for a story slot. Check InPerpetuity.asi and the VISE log."
-                log(rt.waiting)
-            end
+        rt.twinIn=(rt.twinIn or 0)-dt
+        if rt.twinIn<=0 then
+            rt.twinIn=1
+            local twin=guide.original(vise)
+            if twin and not rt.twin then log("The original Perpetuity is running. Move scripts/InPerpetuity.luau to scripts/.disabled to play Extended.") end
+            if twin~=(rt.twin==true) then rt.waiting=if twin then "The original Perpetuity is on. Turn it off to play Extended." else nil end
+            rt.twin=twin
+        end
+        if rt.twin or (gen==0 and not why) then return false end
+        wait+=dt
+        if retry>0 then return false end
+        retry=1
+        slot,why=campaigns.find()
+        if not slot then
+            local text=campaigns.message(why)
+            if wait>4 and rt.waiting~=text then rt.waiting=text log(text) end
             return false
         end
-        slot=detected
         rt.waiting=nil
         local prefix=slot.."."
         storage={
@@ -3385,10 +3609,6 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     -- and discard their old references before reading the last committed state.
     local function restart()
         if not rt.blocked then
-            if rt.awaiting then
-                ui.restartError="Waiting for a bank reply. Try again when the payment settles."
-                return false
-            end
             if not save() or journal.dirty or journal.reportsDirty or (w.news[1] and rt.newsWritten~=w.news[1]) then
                 ui.restartError="Could not finish saving. The mod is still running."
                 return false
@@ -3400,11 +3620,16 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         ui.releasing=true
         return true
     end
+    -- A walkthrough's card belongs to every view. Without it, the card blinks.
+    function own.look()
+        rt.view=buildView()
+        own.tours.view(rt.view)
+    end
     local function update(dt)
         errors.camera=nil
         errors.clock=rt.tick or 0
         if not vise.native.available() then services.waitFor(rt,log,"VISE natives unavailable") return end
-        if not bindSlot(dt) then services.waitFor(rt,log,"story slot pending") return end
+        if not bindSlot(dt) then services.waitFor(rt,log,"story save pending") return end
         if journal and journal.loading and not rt.blocked then journal:loadNext() return end
         if rt.extra and not rt.blocked then
             local part=rt.extra
@@ -3418,7 +3643,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if hidden then
             services.waitFor(rt,log,"pause or map screen")
             if not rt.hidden then
-                padInput.listen(false) padInput.reset()
+                padInput.reset()
                 if rt.ready and w then map.refreshTimers(w,rt.pin) end
             end
             rt.hidden=true rt.labelMode=nil
@@ -3434,13 +3659,14 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         -- Menu input and control suppression must run even when the game timer repeats.
         if ui.open and ui.tab==5 and not ui.inspect then ui.angle=((ui.angle or .38)+math.min(dt,.1)*.32)%(2*math.pi) end
         if ui.open and ui.slide and ui.slide<1 then
-            ui.slide=math.min(1,ui.slide+dt/.16)
+            ui.slide=math.min(1,ui.slide+dt/.2)
             if rt.view then rt.view.slide=ui.slide end
         end
         if ui.open and ui.filterSlide and ui.filterSlide<1 then
             ui.filterSlide=math.min(1,ui.filterSlide+dt/.16)
             if rt.view then rt.view.filterSlide=ui.filterSlide end
         end
+        if own.tours and rt.ready then own.tours.frame(dt) own.talks.frame(w,rt,ui,dt) end
         if rt.blocked then
             if rt.canResume then
                 local keyboard=padInput.keyPressed()
@@ -3457,7 +3683,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 ui.restart=nil
                 if restart() then return end
             end
-            rt.view=buildView()
+            own.look()
             if w.seq~=rt.savedSeq and not rt.noSave then save() end
         end
         if tick~=nil then
@@ -3478,7 +3704,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             return
         end
         if rt.ready and people and me==rt.me and not ui.open and not ui.talk then people.sampleTarget() end
-        if rt.elapsed<0.1 then updateLabels(false) return end
+        if rt.elapsed<(if w and w.options and w.options.light then .2 else .1) then updateLabels(false) return end
         local delta=rt.elapsed
         rt.elapsed=0
         if dead(me)==true then
@@ -3490,6 +3716,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 if i and w.bases[i].owner~=CREW and not w.bases[i].vacantUntil then S.fail(w,i,"Job lost. Stand by.",victor) end
                 w.encounterAt=math.max(w.encounterAt,w.t+cfg.respawnQuiet)
                 w.event=nil
+                own.died(w)
+                own.field.died(w)
                 save()
                 stop()
             end
@@ -3509,6 +3737,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         -- contact reconciliation and the first world scan on separate ticks.
         if not w then
             loadCampaign((tick or 0)+math.floor(x*41+y*119))
+            if w and not rt.blocked then own.addons.ready() end
             return
         end
         if not people then
@@ -3593,7 +3822,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         rt.bootPhase=math.min(phase+1,3)
         if phase>=2 then people.scan(raised(rt.me,vise.perf.now_ms())) end
         if rt.guard and (not rt.scene or (rt.scene.battle and rt.scene.owner~=CREW) or w.claim) then people.protect(rt.scene,engage) end
-        rt.ask=not ui.open and not ui.talk and enabled(w,"questions") and people.hint() and cfg.intelKey
+        local who=not ui.open and not ui.talk and not ui.app and not own.tours.running() and enabled(w,"questions") and (own.talks.near(w,rt) or people.hint())
+        own.talks.prompt(w,who or nil)
+        rt.talkable=own.talks.open(w)
+        rt.ask=who and cfg.intelKey
+        rt.talker=who or nil
         local t3=now and now()
         updateLeader()
         if rt.leadPin then
@@ -3614,27 +3847,39 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             else ui.routeWarning=msg end
         end
         local lead,tx,ty,tz=search.lead(w)
-        if phase>=3 or ui.open then map.update(w,rt.pin,rt.x,rt.y,lead,tx,ty,tz,not ui.open and padInput.down("DPAD_DOWN")) end
+        map.offers=enabled(w,"contracts")
+        if phase>=3 or ui.open or ui.app then map.update(w,rt.pin,rt.x,rt.y,lead,tx,ty,tz,not ui.open and padInput.down("DPAD_DOWN")) end
         for index,owner in ipairs(C.rivals) do
             local memorial,place=S.memorial(w,owner,nil,nil,true)
             map.memorial(w,memorial,place,index)
         end
         local request=rt.gpsJob
         rt.gpsJob=nil
-        if request and not (ui.open and ui.tab==1 and ui.mail==1 and not ui.tabs and ui.choice==0) then request=nil end
+        local app=rt.gpsFrom rt.gpsFrom=nil
+        if request and not app and not (ui.open and ui.tab==1 and ui.mail==1 and not ui.tabs and ui.choice==0) then request=nil end
         local routed,why=map.navigate(w,request)
         if request then
             if routed then
-                ui.open=false ui.releasing=true ui.cancel=nil rt.answerCard=nil
+                ui.open=false ui.releasing=true ui.cancel=nil rt.answerCard=nil phone.app.close(w,ui)
                 local _,kind=map.destination(w)
                 local p=C.sites[request.site]
                 if w.options.alerts then
                     notify("GPS requested",if kind=="Search" then "Search near "..request.hunt.label elseif kind=="Target" then S.displayName(request).."   /   Target"
                         else p.label..(if p.storefront then "   /   "..p.storefront else ""),4)
                 end
+            elseif app and w.t<app and w.job==request then rt.gpsJob,rt.gpsFrom=request,app -- the new icon is on its way
+            elseif app then phone.app.say(ui,why or "Select the contract icon on the map.") ui.changed=true
             else
                 rt.answerCard={title="GPS",body=why or "Select the contract icon on the map.",untilTime=w.t+6}
             end
+        end
+        -- Scripts keep running behind the pause map. Wait until the player has
+        -- moved, so a press meant for the map can never answer the job.
+        local picked,still=map.offered(w)
+        if picked then own.picked={x=rt.x,y=rt.y} elseif not still then own.picked=nil end
+        if own.picked and (rt.x-own.picked.x)^2+(rt.y-own.picked.y)^2>.25 and not (ui.open or ui.talk or ui.app or ui.releasing or own.tours.running()) then
+            own.picked=nil
+            phone.app.open(w,ui,"map") ui.changed=true
         end
         rt.marks:tick()
         local t4=now and now()
@@ -3649,7 +3894,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 if e.letter=="offer" then
                     local j=w.job
                     if not j or j.active then continue end
-                    local pay="$"..j.fee.." base   /   Up to $"..(j.reward*#j.bonuses).." in bonuses"
+                    -- GTA's own text alert replaces the popup when it can.
+                    if phone.offer(w,rt,ui) then continue end
+                    local pay=steps.dollars(j.fee).." base   /   Up to "..steps.dollars(j.reward*#j.bonuses).." in bonuses"
                     notify("New message from "..cfg.broker,if j.hunt then j.name.."   /   "..j.hunt.label else j.rank.." "..S.displayName(j).."   /   "..C.sites[j.site].label,12,padInput.opener(),pay,j)
                 elseif e.letter=="reply" then
                     notify("New message from "..cfg.broker,e.text,6,padInput.opener())
@@ -3661,14 +3908,24 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 elseif e.signal=="Planned" and w.plan then
                     notify("Raid tip  /  "..e.who,C.groups[w.plan.attacker].label.." are moving on "..C.sites[w.plan.site].label,8,nil,nil,nil,"Planned")
                 else
-                    notify(if e.who=="Vacant" then "Handoff" else e.who,e.text,6)
+                    local words=e.voice and own.lines.crew(e.voice[1],w.seq)
+                    notify(if words then e.voice[2] elseif e.who=="Vacant" then "Handoff" else e.who,e.text,if words then 8 else 6,nil,words and '"'..words..'"')
                 end
             end
         end
         Notices.tick(vise,w,rt,ui,notify)
         transfer()
+        if not rt.scene and journal.total>journal.limit and w.t>=(rt.tidyAt or 0) then rt.tidyAt=w.t+1 journal:tidy() end
         if w.t>=rt.dirtyAt or (not rt.noSave and w.seq~=rt.savedSeq) then save(true) end
-        rt.view=buildView()
+        names.tick(delta)
+        steps.tick(w,rt,ui)
+        own.tick(w,rt,ui)
+        own.addons.flush()
+        own.runs.tick(w,delta,rt)
+        own.field.tick(w,rt,ui,delta)
+        phone.tick(w,rt,ui)
+        own.tours.tick(w,rt,ui,delta)
+        own.look()
         updateLabels(true)
         if not rt.started then
             rt.started=true
@@ -3705,11 +3962,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             log(reason)
             local active=w~=nil and slot~=nil and rt.ready
             rt.blocked="Restart the game to resume. See vise.log for details."
-            rt.ready=false ui.open=false ui.talk=nil
+            rt.ready=false ui.open=false ui.talk=nil ui.app=nil
             rt.stopped=pcall(stop)
             if active and rt.stopped then
                 rt.canResume=true
-                rt.blocked="Press "..padInput.keyName.." or R3 + D-pad Down to restart from the last mod save."
+                rt.blocked="Press "..padInput.either().." to restart from the last mod save."
             end
         end
     end)
@@ -3717,7 +3974,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         rt.hudSeen=rt.hudTime
         -- Rendering may continue after the frontend suspends all game ticks.
         if rt.hidden or (rt.hudTime and vise.perf.now_ms()-rt.hudTime>160) then return end
-        if rt.waiting then Display.draw(vise.ui,{toast={title="Perpetuity",body=rt.waiting}})
+        Display.pace(vise.perf.now_ms,not w or not w.options or w.options.motion~=false)
+        if rt.waiting then Display.draw(vise.ui,{toast={title="Perpetuity Extended",body=rt.waiting}})
         elseif rt.blocked then Display.draw(vise.ui,buildView())
         elseif rt.ready and rt.view then Display.draw(vise.ui,rt.view,ui.angle) end
     end)
@@ -3727,7 +3985,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             stop()
         end
     end)
-    log("Loading __PERPETUITY_VERSION__. Waiting for free roam.")
+    log("Loading __EXTENDED_VERSION__, based on Perpetuity __PERPETUITY_VERSION__. Waiting for free roam.")
 end
 return launch
 

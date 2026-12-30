@@ -1,6 +1,6 @@
 -- Run against the compiled placement decoder and affinity code, using the
 -- uncompressed tables as the independent source of expected positions.
-local LocalSpawns=require("../release/Perpetuity/scripts/lib/inperpetuity_people").localSpawns
+local LocalSpawns=require("../release/Extended/scripts/lib/perpetuityextended_people").localSpawns
 local C=require("../src/catalog")
 local residents=require("../src/residents")
 local workers=require("../src/workers")

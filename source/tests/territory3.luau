@@ -1,5 +1,5 @@
 -- Standalone Luau CLI. Run node build.cjs first to exercise the shipped module.
-local L=require("../release/Perpetuity/scripts/lib/inperpetuity_people").localSpawns
+local L=require("../release/Extended/scripts/lib/perpetuityextended_people").localSpawns
 local C=require("../src/catalog")
 local posts=require("../src/residents")
 local crew,s4s=0x4FC29B0A,0x35ABD691

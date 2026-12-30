@@ -15,7 +15,10 @@ local Config = {
     territoryStep = 2, territoryCap = 15,
     alone = 15, clashChance = 18, clashGap = 360, patrolChance = 12,
     idleWeight = 35, passingWeight = 25, aheadWeight = 15, travelThreshold = 50,
-    wars = true, encounters = true, bank = true, key = "F3", padOpen = true,
+    wars = true, encounters = true, bank = true, key = "Page Down", padOpen = true,
+    -- Held with the right stick button. Driver's HUD uses Down.
+    menuPads = {"Up","Left","Right","Down","Off"},
+    menuKeys = {"Page Down","Page Up","Home","End","Insert","F1","F2","F3","F4","F5","F6","F7","F8","F9","F10","F11"},
     spawnRange = 170, leaveRange = 215, radius = 62, saveKey = "campaign",
     tensionRise = 30, afterEvent = 40, fireMin = 50, fireMax = 55,
     respawnQuiet = 20, clashLine = -25, warLine = -35,

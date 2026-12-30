@@ -1,14 +1,16 @@
+local Theme=Theme or require("./theme")
 -- The ticker owns only presentation. A loaded slot's news and grudges are
 -- the baseline, and none of this queue, audio state or timing is persisted.
 local N={}
-local sounds={menu=.3,contract=.68,promotion=.82,death=.15,betrayal=.65,revenge=.68,event=.5}
+local sounds={menu=.3,contract=.68,promotion=.82,death=.15,betrayal=.65,revenge=.68,event=.5,
+    talkopen=.3,talkmove=.045,talkpick=.13,talkclose=.22,talklead=.52,talkdeal=.6,talkno=.2}
 local priority={contract=7,betrayal=6,revenge=5,death=4,promotion=3,event=2}
 local function play(vise,w,s,key)
     if not vise.audio or not vise.audio.play or w.options.sounds==false then return end
     -- VISE replaces the current voice. Never truncate a previous cue.
     if w.t<(s.free or 0) then return end
-    local ok,started=pcall(vise.audio.play,"InPerpetuityAudio/"..key..".wav")
-    if ok and started then s.free=w.t+sounds[key] end
+    local ok,started=pcall(vise.audio.play,"PerpetuityExtendedAudio/"..key..".wav")
+    if ok and started then s.free,s.last=w.t+sounds[key],key end
 end
 local function relationships(w,s,post)
     s.nextLinks=w.t+.5
@@ -37,6 +39,14 @@ end
 function N.menu(vise,w,rt)
     if not rt.bulletins then N.reset(w,rt) end
     play(vise,w,rt.bulletins,"menu")
+end
+-- A sound for something you just did in a conversation.
+function N.cue(vise,w,rt,key)
+    if not rt.bulletins then N.reset(w,rt) end
+    local s=rt.bulletins
+    -- An answer may cut off an earlier one. Moving between lines never does.
+    if key~="talkmove" and s.last and s.last:sub(1,4)=="talk" then s.free=0 end
+    play(vise,w,s,key)
 end
 
 local multiple={promotion="promotions",death="deaths",betrayal="betrayals",revenge="grudges"}
@@ -168,11 +178,26 @@ function N.tick(vise,w,rt,ui,notify)
     end
 end
 
+-- With the phone style, messages leave the list as GTA notifications. A hint
+-- that answers a button stays on screen, and so does anything GTA refuses.
+function N.phone(list,dt,style,send)
+    for i=#list,1,-1 do
+        local n=list[i]
+        if style~="phone" then n.phone=nil
+        elseif not n.arrival and not n.kept then
+            if n.title=="Questioning" or n.title:sub(1,12)=="Walkthrough:" then n.kept=true continue end
+            -- Wait a moment, so the sound for this kind of news is chosen first.
+            n.phone=(n.phone or 0)+dt
+            if n.phone>=.3 then
+                n.phone=nil
+                if send(n) then table.remove(list,i) else n.kept=true end
+            end
+        end
+    end
+end
 -- Small hand-drawn marks keep the event legible without relying on
 -- platform-specific font glyphs or new textures.
-local ink={.063,.071,.096}
-local text={.98,.985,1}
-local detail={.84,.858,.904}
+local ink,text,detail=Theme.colors.ink,Theme.colors.white,Theme.colors.body
 local mint={.42,.9,.73}
 local accent={promotion=mint,death={.79,.81,.92},betrayal={1,.69,.35},
     revenge={1,.46,.46},event={.48,.75,1},contract={1,.82,.48}}
@@ -214,10 +239,12 @@ local function symbol(k,rect,line)
     end
 end
 
-function N.draw(notices,count,bottom,face,width:(string,any)->number,rect,line,label,paragraph,badge,anchor)
+function N.draw(notices,count,bottom,face,width:(string,any)->number,rect,line,label,paragraph,badge,anchor,limit:number?):number
     local title,font,hint=face(20,true),face(18),face(18,true)
+    local shown=0
     for i=1,math.min(count,#notices) do
         local t=notices[i]
+        if t.phone then continue end -- on its way to GTA's own notification
         local badgeName=t.signal or (if t.shortcut then "Contract" else nil)
         local x=if t.motif or badgeName then 58 else 16
         local summary=t.body
@@ -229,6 +256,9 @@ function N.draw(notices,count,bottom,face,width:(string,any)->number,rect,line,l
             if t.shortcut then width(t.shortcut,hint) else 0),239,if t.motif and not badgeName then 372 else 456)
         local h=68+(if n>span then 22 else 0)+(if t.pay then 22 else 0)+(if t.shortcut then 23 else 0)
         local w=x+span+16
+        -- The rest wait their turn, below the edge of the screen's free part.
+        if limit and shown>0 and bottom+h>limit then return shown end
+        shown+=1
         local a=1-(1-(t.arrival or 1))^3
         local exit=t.slide or 0
         local collapse=math.max(0,exit*2-1)
@@ -253,5 +283,6 @@ function N.draw(notices,count,bottom,face,width:(string,any)->number,rect,line,l
         if t.shortcut then label(t.shortcut,x,y+1,span,accent.event,hint) end
         bottom+=(h+8)*visible
     end
+    return count
 end
 return N

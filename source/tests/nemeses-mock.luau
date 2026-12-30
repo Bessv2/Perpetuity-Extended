@@ -1,4 +1,4 @@
-local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local function getLibs(vise)
 local nav=(function()
 --!strict
@@ -2576,10 +2576,11 @@ cfg.firstText=0.2
 cfg.wars=false
 cfg.encounters=false
 local S=Systems(World,cfg)
+cfg.key="F3" -- these tests press F3
 local w=S.new(645)
 local store=w
 local otherKeys={}
-local loadNumber,loadedSlot,slotReplies=1,"SARC0015",true
+local loadNumber,loadedSlot,unread=1,"CAMP0015",nil
 local extraSlots={}
 local target
 local tick,render,unload,logs,key
@@ -2592,7 +2593,7 @@ if not w.job then
     S.offer(w,site.x,site.y)
     w.options=nil w.seenSites=nil
 end
-local player={x=site.x+500,y=site.y,z=site.z}
+local player={x=site.x+500,y=site.y,z=site.z,model="0X6B13B6B43F959856"}
 local entities={[p]=player}
 local markers,credits,tasked=0,0,0
 local routes,pinX,pinY=0,nil,nil
@@ -2606,23 +2607,14 @@ local prompts={}
 local gameButtons,gameAxes={},{}
 local focus,visible,meter=false,true,100
 local pausedGame,frontEnd,realTime,screenX=false,false,0,.55
-local listeners,result={},nil
-local padWatch=false
-local function emit(name,q)
-    if name=="inperpetuity.pad.watch" then padWatch=q.active return 0 end
-    if name=="inperpetuity.slots.query" then
-        if slotReplies then listeners["inperpetuity.slots.current"]({generation=loadNumber,slot=loadedSlot}) end
-        return 1
-    end
-    if name=="inperpetuity.bank.ping" then listeners["inperpetuity.bank.ready"]({version=1}) return 0 end
-    local ledger=if loadedSlot=="SARC0015" then store else extraSlots[loadedSlot..".campaign"]
-    assert(name=="inperpetuity.bank.request" and ledger.transfer.id==q.id and ledger.transfer.amount==q.amount)
-    assert(not result and q.id>0)
-    local n=math.min(2000000-bank,q.amount)
-    result={id=q.id,status=if n==0 then "full" else "paid",amount=n,before=bank,after=bank+n}
+local function emit(name) error("Extended needs only VISE, but asked a plugin for "..name) end
+local function credit(n)
+    local ledger=if loadedSlot=="CAMP0015" then store else extraSlots[loadedSlot..".campaign"]
+    assert(ledger.transfer.id>0 and ledger.transfer.amount==n)
+    n=math.min(2000000-bank,n)
     bank+=n
     if n>0 then credits+=1 end
-    return 0 -- VISE only counts Luau listeners
+    return n
 end
 local labelNames,blips,styles,looks={},{},{},{}
 local labelSeq=100
@@ -2663,7 +2655,7 @@ local function native(name,sig,...)
         if sig~="i32,u32->" or select("#",...)~=2 or a~=0 or type(b)~="number" then
             badPad=name return
         end
-        exclusive[b]=true
+        badPad=name.." must not reserve buttons"
         return
     end
     if name=="CAMERA::IS_GAMEPLAY_CAM_RENDERING" or name=="PLAYER::IS_PLAYER_CONTROL_ON" then return true end
@@ -2681,6 +2673,10 @@ local function native(name,sig,...)
     if name=="MISC::_GET_PAUSE_STATE_FLAGS" then return pausedGame end
     if name=="GRAPHICS::_IS_ANIMPOSTFX_STACKHASH_PLAYING" then return frontEnd end
     if name=="PLAYER::PLAYER_PED_ID" then return p end
+    if name=="VISE::_GET_BANK_BALANCE" then return bank end
+    if name=="VISE::_BANK_ROOM" then return 2000000-bank end
+    if name=="VISE::_BANK_CREDIT" then return credit(a) end
+    if name=="VISE::_STORY_SAVE_WRITE_COUNT" then return "0" end
     if name=="PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY" then
         if target then buffer.writestring(b,0,target,16) return true end
         return false
@@ -2844,26 +2840,37 @@ end
 local fake={
     perf={now_ms=function() return realTime end},
     storage={get=function(k)
-        local key=k:match("^SARC0015%.(.+)$")
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then return extraSlots[k] end
         return if key==cfg.saveKey then store else otherKeys[key]
-    end,set=function(k,v)
-        local key=k:match("^SARC0015%.(.+)$")
+    end,set=function(k,v) require("./lib/vise-storage").check(k,v)
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then extraSlots[k]=v
         elseif key==cfg.saveKey then store=v else otherKeys[key]=v end
         return true
     end},
     native={resolve=function() return 1 end,call=native,available=function() return true end},
-    ui={on_hud=function(fn)render=fn end,viewport_size=function() return sw,sh end,
+    ui={on_hud=function(fn)
+        -- Look at a page once its fade is over. The clock has to move for that.
+        render=function() fn() realTime+=150 drawn={} fn() end
+    end,viewport_size=function() return sw,sh end,
         load_font=function(path,size) return size end,
         draw_rect=bounds,draw_line=function(x,y,u,v) bounds(x,y,0,0) bounds(u,v,0,0) end,
         measure_text=measure,draw_text=function(x,y,s,r,g,b,a,id)
             bounds(x,y,measure(s,id))
             table.insert(drawn,s)
         end},
-    events={on=function(name,f) listeners[name]=f return 1 end,emit=emit},
+    events={on=emit,emit=emit},
     gameui={
-        save_get=function() return loadNumber,nil end,
+        save_get=function(name)
+            assert(name=="Perpetuity Extended")
+            return loadNumber,if unread then nil else loadedSlot,unread
+        end,
+        save_set=function(_,gen,tag)
+            if gen~=loadNumber or unread then return false,"not_found" end
+            loadedSlot=tag
+            return true
+        end,
         text_key=function(s) labelSeq+=1 labelNames[labelSeq]=s return labelSeq end,
         text_key_release=function(i) labelNames[i]=nil return true end,
         map={style_add=function(name,v)
@@ -2883,7 +2890,6 @@ local function advance(n,k)
     key=k
     for _=1,n do
         if not repeated then time+=125 end
-        if result then local msg=result result=nil listeners["inperpetuity.bank.result"](msg) end
         table.clear(controls)
         table.clear(prompts)
         table.clear(exclusive)
@@ -2892,7 +2898,7 @@ local function advance(n,k)
         drawn={}
         render()
         key=nil
-        assert(not table.find(drawn,"Perpetuity paused"),tostring(logs))
+        assert(not table.find(drawn,"Perpetuity Extended paused"),tostring(logs))
     end
 end
 local function sees(label)
@@ -2921,7 +2927,7 @@ local function checkCapture()
         assert(controls[h] and prompts[h],string.format("Button leaked on gameplay or frontend %08X",h))
     end
     for _,h in ipairs({0x080B8809,0xAC4BD4F1,0xD0842EDF,0xF78D7337,0x9469BE68}) do
-        assert(prompts[h] and controls[h] and exclusive[h],"Selection action not captured")
+        assert(prompts[h] and controls[h],"Selection action not captured")
     end
     -- Both movement axes, arrow keys, camera, driving, context and HUD.
     for _,h in ipairs({0x4D8FB4C1,0xFDA83190,0x8FD015D8,0x7065027D,0xA987235F,0xD2047988,
@@ -3105,42 +3111,39 @@ local view,draw=nil,Interface.draw
 Interface.draw=function(ui,v) view=v draw(ui,v) end
 advance(15)
 advance(1,"U")
-sees("Press for an answer")
 local t=assert(view.talk)
 assert(t.uid==boss.uid and t.down and t.remembered==1)
-assert(t.items[#t.items].leave and t.items[#t.items-1].mercy)
-local trust=t.trust
-advance(1,"DOWN") advance(1,"DOWN") advance(1,"ENTER")
-assert(table.concat(drawn," "):find("Recognized",1,true))
-advance(1,"BACKSPACE")
-assert(row.tactic==1 and not t.press)
-advance(1,"ENTER") advance(1,"ENTER")
-assert(t.press and t.actor.cooperation==-8 and not t.actor.pressure)
-assert(t.cooperation==trust-8)
-advance(1,"BACKSPACE")
-visible=false advance(5) advance(1,"U")
-assert(not table.find(drawn,"Leave"))
-print("PASS same officer recognizes a repeated approach, visible cost, no learning on preview, mercy gated by presence")
-
-local function confirmOnce()
-    visible=true advance(6) advance(1,"U")
-    local talk=assert(view.talk)
-    assert(not talk.confirmMercy)
-    for _=1,4 do advance(1,"DOWN") end
-    assert(talk.items[talk.row].mercy)
-    advance(1,"ENTER")
-    assert(talk.confirmMercy and w.job and not S.peaceful(boss.uid))
+local function at(test)
+    for n,x in ipairs(view.talk.items) do if test(x.choice) then return n end end
 end
-confirmOnce()
+local function say(test)
+    local n=assert(at(test),"that line was not on offer")
+    while view.talk.row<n do advance(1,"DOWN") end
+    while view.talk.row>n do advance(1,"UP") end
+    advance(1,"ENTER")
+end
+assert(at(function(c) return c.act=="mercy" end) and at(function(c) return c.act=="leave" end))
+-- Pressure worked on them once. They are ready for it, and that way is closed.
+say(function(c) return c.way==1 end)
+assert(view.talk==t and t.node=="stale" and t.prompt:find("same thing last time",1,true))
+assert(not at(function(c) return c.way==1 end) and at(function(c) return c.way==2 end) and row.tactic==1)
+advance(1,"BACKSPACE")
+assert(not view.talk)
+visible=false advance(5) advance(1,"U")
+assert(not view.talk,"talked through a wall")
+print("PASS same officer recognizes a repeated approach, other ways stay open, mercy gated by presence")
+
+visible=true advance(6) advance(1,"U")
+assert(view.talk and w.job)
 visible=false advance(2)
-assert(w.job and not view.talk)
-confirmOnce()
+assert(w.job and not view.talk and not S.peaceful(boss.uid))
+visible=true advance(6) advance(1,"U")
 local paid,jobs,tier,grudge=w.pending,w.jobs,boss.tier,boss.grudge
-advance(1,"ENTER") advance(8)
+say(function(c) return c.act=="mercy" end) advance(8)
 assert(not w.job and w.retired.status=="Spared" and S.peaceful(boss.uid)=="Truce")
 assert(not w.claim and w.pending==paid and w.jobs==jobs and w.bases[i].head==boss)
 player.x=site.x+500 target=nil
 advance(12)
 assert(boss.tier==tier and not boss.escaped and boss.grudge==math.max(0,grudge-1))
 assert(S.peaceful(boss.uid)=="Truce" and S.rivalRead(boss.uid).spared==jobs)
-print("PASS interrupted confirmation, deliberate on-site mercy, no cash, no takeover and no stale injury credit")
+print("PASS interrupted talk, deliberate on-site mercy, no cash, no takeover and no stale injury credit")

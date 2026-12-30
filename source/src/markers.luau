@@ -17,7 +17,9 @@ local personLabel=allowance(68)
 local guardLabel=allowance(12)
 local intelLabel=allowance(48)
 local searchLabel=allowance(48)
-local function mapMarkers(vise,Nav,C,log,S,cfg)
+local Incognito=Incognito or require("./incognito")
+local function mapMarkers(vise,Nav,C,log,S,cfg,show)
+    show=show or function(s) return s end
     local m={}
     local tracker=Nav.BlipTracker.new()
     local bridge=vise.gameui or {}
@@ -35,6 +37,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
     local looks={
         Contract={warehouse,0x15242E,0xFFC94A,1.18},
         Search={unknown,0x15242E,0xFFC94A,1.18},
+        Offer={unknown,0x15242E,0xFFFFFF,1.18},
         Target={npcTarget,0xFFFFFF,0xD3303E,1.32},
         War={unknown,0xFFFFFF,scarlet,1.25},
         Planned={unknown,0xFFFFFF,scarlet,1.18},
@@ -46,7 +49,8 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
         Objectives={unknown,0x191928,0xFF913D,1.04},
         Bodyguard={hideout,colors.Crew,0x15242E,1.0},
         Aid={hideout,0xFFC94A,0x15242E,1.12},
-        Encounter={unknown,0x101926,0xFFFFFF,1.12}
+        Encounter={unknown,0x101926,0xFFFFFF,1.12},
+        Run={unknown,0x15242E,0xFFB04D,1.2}
     }
     local styles,sites,warnings={},{},{}
     local cursor,live,tracked=0,nil,nil
@@ -56,9 +60,9 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
     end
     local api=bridge.map or {}
     local rows,sprites={},{}
-    local groups={Contract="Contracts",Search="Contracts",Target="Contracts",Objectives="Contracts",Encounter="People",
+    local groups={Contract="Contracts",Search="Contracts",Offer="Contracts",Target="Contracts",Objectives="Contracts",Encounter="People",
         Bodyguard="People",Aid="People",
-        Takeover="Crew",Crew="Crew",Home="Crew",War="Disputes",Planned="Disputes",Pinned="Tracked"}
+        Takeover="Crew",Crew="Crew",Home="Crew",War="Disputes",Planned="Disputes",Pinned="Tracked",Run="Runs"}
     local function acquire(f,name,opts)
         local ok,id=pcall(f,name,opts)
         if ok and type(id)=="number" and id>0 then return id end
@@ -69,8 +73,8 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
     local function category(id)
         if not api.style_remove or not api.row_add or not api.row_remove then return nil end
         if rows.root==nil then
-            rows.root=acquire(api.row_add,"territory",{label="Perpetuity"})
-            if not rows.root then warn("row","Perpetuity filter unavailable. Keeping normal map icons.") end
+            rows.root=acquire(api.row_add,"territory",{label="Perpetuity Extended"})
+            if not rows.root then warn("row","Perpetuity Extended filter unavailable. Keeping normal map icons.") end
         end
         if not rows.root then return nil end
         local name=groups[id] or (if id:sub(1,7)=="Leader_" then "People" else "Territory")
@@ -104,7 +108,17 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
         if id=="Aid" or id=="Encounter" then return objective end
         return if crests[id] and id~="Planned" and id~="War" then property else objective
     end
+    -- John's picture for his jobs. The ring says which: white waits, gold is yours.
+    local function portrait(id)
+        if sprites[id]~=nil then return sprites[id] or nil end
+        if not api.style_remove or not api.sprite_add or not api.sprite_remove then return nil end
+        sprites[id]=acquire(api.sprite_add,"operation_"..id,{shape="circle",fit="cover",width=64,height=64,
+            rgba=buffer.tostring(Incognito.pixels(64)),rim=9,rim_color=looks[id][3],ground=0x381D48})
+        if not sprites[id] then warn("glyph","Custom map icons unavailable. Using tinted stock symbols.") end
+        return sprites[id] or nil
+    end
     local function artwork(id)
+        if id=="Offer" or id=="Search" then return portrait(id) end
         local art=crests[id]
         if not art or not api.style_remove or not api.sprite_add or not api.sprite_remove then return nil end
         if sprites[id]~=nil then return sprites[id] or nil end
@@ -295,7 +309,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
             end
             local key=fixed[n]
             if key then
-                local ok,set=pcall(bridge.text_set,key,detail or title)
+                local ok,set=pcall(bridge.text_set,key,show(detail or title))
                 if ok and set==true then
                     if pcall(vise.native.call,"MAP::_BLIP_SET_TEXT_BY_HASH","i32,u32->",row.id,key) then
                         row.key,row.fixed,row.title,row.detail=key,true,title,detail
@@ -310,11 +324,11 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
         end
         -- Swap the text lease in place. Recreating a blip loses map focus and GPS.
         if type(bridge.text_key)=="function" and type(bridge.text_key_release)=="function" then
-            local ok,key,reason=pcall(bridge.text_key,title)
+            local ok,key,reason=pcall(bridge.text_key,show(title))
             if ok and reason=="out_of_memory" then
                 warn("slots","VISE map text slots full. Check Operations for live timers until GTA restarts.")
                 -- A previously registered operation title can still resolve in a full session.
-                if fallback then ok,key=pcall(bridge.text_key,fallback) end
+                if fallback then ok,key=pcall(bridge.text_key,show(fallback)) end
             end
             if ok and type(key)=="number" and key~=0 then
                 local done=pcall(vise.native.call,"MAP::_BLIP_SET_TEXT_BY_HASH","i32,u32->",row.id,key)
@@ -706,6 +720,28 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
         end
         contract.source,contract.radius,contract.handle,contract.approximate=source,r,actor,approximate
     end
+    -- A job John has offered. It has no search area until it is taken.
+    local waiting
+    local function offer(w)
+        local j=w.job
+        local h=j and not j.active and m.offers~=false and type(j.hunt)=="table" and coords(j.hunt.x,j.hunt.y,j.hunt.z) and j.hunt
+        if waiting and (not h or waiting.job~=j or not reposition(waiting,w.t,h.x,h.y,h.z)) then remove(waiting) waiting=nil end
+        if not h or waiting or w.t<(m.offerAt or 0) then return end
+        local detail="Job offer - "..(if S and S.displayName then S.displayName(j) else j.name).." / $"..tostring(j.fee):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
+        waiting=create(h.x,h.y,h.z,searchLabel(detail,"Job offer"),badge("Offer"),"Job offer",#C.sites+2,detail)
+        if waiting then waiting.job,waiting.check,waiting.verify,waiting.look=j,w.t+1,w.t+2,0 m.offerAt=nil
+        else m.offerAt=w.t+2 end
+    end
+    -- True once when the player sets GPS to the waiting job. Then whether it is still set.
+    function m.offered(w)
+        if not waiting then return false,false end
+        if w.t<waiting.look then return false,waiting.picked==true end
+        waiting.look=w.t+.4
+        local on=selected(waiting)
+        local fresh=on and not waiting.picked
+        waiting.picked=on
+        return fresh,on
+    end
     local function restore(w,pin)
         if not focusX then return end
         focusX,focusY=nil,nil
@@ -737,6 +773,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
             end
         else restore(w,pin) end
         hunt(w,actor,tx,ty,tz)
+        offer(w)
         local active=legacySite(w)
         if active and legacy~=active then style("Target") end
         local battle=w.war and w.war.site
@@ -893,14 +930,35 @@ local function mapMarkers(vise,Nav,C,log,S,cfg)
         following={job=j,row=row}
         return true
     end
+    -- Where the current run or shipment goes next. One marker at a time.
+    local running
+    function m.run(w,x)
+        if running and (not x or running.title~=x.title or w.t>=(running.verify or 0) and not present(running)) then remove(running) running=nil end
+        if not x or running then
+            if running and w.t>=running.verify then running.verify=w.t+2 end
+            return
+        end
+        if w.t<(m.runAt or 0) then return end
+        running=create(x.x,x.y,x.z,x.title,badge("Run"),if x.done then "Delivery" else "Run",#C.sites+20,x.title)
+        if running then running.verify=w.t+2 else m.runAt=w.t+2 end
+    end
+    function m.runRoute(w,manual)
+        if not running then return false,"Waiting for the marker. Try again shortly." end
+        local ok,why=route(running,"Run",manual,w.t)
+        if ok then following=nil end
+        return ok==true,why
+    end
     function m.stop()
         m.encounter(nil,nil)
+        if running then remove(running) running=nil end
+        m.runAt=nil
         for _,row in pairs(funerals) do remove(row) end
         table.clear(funerals)
         clearEscort()
         releaseRoute()
         following=nil legacy=nil conflict=nil claim=nil
         remove(contract) contract=nil
+        remove(waiting) waiting=nil m.offerAt=nil
         radius(0)
         showZone(nil)
         m.clearLeader()

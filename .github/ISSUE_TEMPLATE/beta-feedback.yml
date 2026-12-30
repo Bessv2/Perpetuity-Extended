@@ -1,0 +1,43 @@
+name: Beta feedback
+description: Report a bug, a slowdown, something confusing or an idea.
+title: "[RC19] "
+labels: ["beta"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing. For bugs, copy `vise.log` before you start the game again, and remove anything personal from it before you attach it.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of report is this?
+      options: ["Bug", "Slow or stuttering", "Confusing", "Idea", "It worked well"]
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes: {label: Mod version, description: "Options > About and restart", placeholder: 1.0.0 RC19}
+    validations: {required: true}
+  - type: input
+    id: vise
+    attributes: {label: VISE version and runner, placeholder: "VISE 1.2.2, Tequila"}
+    validations: {required: true}
+  - type: dropdown
+    id: input
+    attributes:
+      label: How do you play?
+      options: ["Keyboard and mouse", "Xbox controller", "PlayStation controller", "Other"]
+  - type: input
+    id: mods
+    attributes: {label: Other mods you run}
+  - type: textarea
+    id: happened
+    attributes: {label: What happened, description: "What were you doing, what happened and what did you expect?"}
+    validations: {required: true}
+  - type: dropdown
+    id: often
+    attributes:
+      label: Does it happen every time?
+      options: ["Every time", "Sometimes", "Once", "Not a bug"]
+  - type: textarea
+    id: files
+    attributes: {label: Log and pictures, description: "Drag in vise.log, screenshots or a clip. Say roughly when it happened."}

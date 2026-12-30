@@ -40,6 +40,11 @@ local function refresh(t,w,S,C,journal,selectId)
             for _,i in ipairs(S.command(w,C.player)) do
                 if i~=at then table.insert(rows,{id=i,p=p,site=i,from=at,prior=w.bases[i].head.uid}) end
             end
+            if S.gear then
+                for _,s in ipairs(S.gear.list) do
+                    if p.gear~=s.id then table.insert(rows,{id="gear:"..s.id,gear=s,p=p,site=0,from=at}) end
+                end
+            end
             table.insert(rows,{id=0,p=p,site=0,from=at})
         end
     end
@@ -167,6 +172,12 @@ function Team.input(t,w,S,C,journal,dx,dy,enter)
                 msg="Dismiss this bodyguard first."
             elseif r.duty then
                 ok,msg=S.guard.request(p)
+            elseif r.gear then
+                if not t.confirm then
+                    t.confirm=true t.msg="Buy a "..r.gear.name.." for "..name(S,p).."? It costs $"..r.gear.cost.." from crew funds."
+                    return
+                end
+                ok,msg=S.gear.buy(w,S,p,r.gear.id)
             elseif r.site>0 then
                 ok,msg=M.assign(w,p.uid,r.site)
             elseif at>0 then
@@ -320,7 +331,10 @@ function Team.view(v,t,w,S,C,journal)
                 row.rate=M.output(w,i,p)
             end
         elseif t.posting or t.tab==3 then
-            if u.duty then
+            if u.gear then
+                row.label="Buy "..u.gear.name
+                row.note=u.gear.kind..". $"..u.gear.cost.." from crew funds"
+            elseif u.duty then
                 row.label="Bring as bodyguard"
                 row.tag=if active then "BUSY" else "RESERVE"
                 row.note=if active then "Dismiss your current bodyguard first" else "Wages stay at $"..M.budget(w).wage.." per cycle"
@@ -397,7 +411,11 @@ function Team.view(v,t,w,S,C,journal)
         if not active then v.primary="Bring as bodyguard" end
     elseif t.posting then
         if i>0 or r.from>0 then a.compare=comparison(w,S,C,p,i,r.from) end
-        if i>0 then
+        if r.gear then
+            local own=S.gear.get(p.gear)
+            a.hint=(if own then "Replaces their "..own.name.."." else "They carry standard crew equipment now.").." They bring it whenever they are your bodyguard. Crew funds hold $"..math.floor(w.families[C.player].funds).."."
+            v.primary=if t.confirm then "Confirm" else "Buy"
+        elseif i>0 then
             v.primary="Assign"
         else
             a.hint=if r.from>0 then "Recall from "..C.sites[r.from].label..". You can assign a new post later." else "Release this recruit from your crew. Their history stays in People."

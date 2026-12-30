@@ -1,3 +1,4 @@
+local Theme=Theme or require("./theme")
 -- Move posted earnings between two ledgers in the same campaign save.
 -- The normal BuckMe settlement is the only path to the story bank.
 local M={}
@@ -9,7 +10,7 @@ end
 local function limits(w,S,C,rt)
     local f=w.families[C.player]
     if rt.noSave then return 0,0,"Transfers paused until the campaign can save." end
-    if w.transfer or rt.awaiting then return 0,0,"Wait for the current BuckMe payment to clear." end
+    if w.transfer then return 0,0,"Wait for the current BuckMe payment to clear." end
     local available=w.pending
     for _,c in ipairs(w.johnCredits or {}) do available-=c.amount end
     return math.max(0,math.floor(math.min(available,S.bank.cap-f.funds))),math.floor(f.funds)
@@ -116,7 +117,7 @@ function M.view(v,t,w,S,C,rt)
     v.primary=if why then nil elseif cash.confirm then "Confirm" elseif q then "Review" else "Choose amount"
 end
 
-local blue,fill,amber={.086,.427,.859},{.105,.111,.14},{1,.77,.32}
+local main,onMain,tile,fill,amber=Theme.colors.main,Theme.colors.onMain,Theme.colors.tile,Theme.colors.ink,Theme.colors.gold
 function M.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,atTabs)
     local c=a.cash
     local small,bold=face(20),face(22,true)
@@ -126,14 +127,14 @@ function M.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
     local function action(y,add,title,detail,amount)
         local active=c.add==add
         local focus=active and focused and not c.picking
-        local color=if focus then white elseif add then mint else pink
-        if active then rect(40,y,610,88,if focus then blue else rule,15) end
+        local color=if focus then onMain elseif add then mint else pink
+        rect(40,y,610,88,if focus then main elseif active then tile else fill,15)
         dot(82,y+44,20,color)
-        local sign=if focus then blue else night
+        local sign=if focus then main else night
         line(73,y+44,91,y+44,sign,3)
         if add then line(82,y+35,82,y+53,sign,3) end
-        label(title,122,y+13,346,white,face(24,true))
-        label(detail,122,y+48,350,if focus then white else lilac,small)
+        label(title,122,y+13,346,if focus then onMain else white,face(24,true))
+        label(detail,122,y+48,350,if focus then onMain else lilac,small)
         label(money(amount),472,y+30,154,color,bold,1)
     end
     action(259,true,"Add to reserves","From pending BuckMe earnings",c.incoming)
@@ -145,9 +146,10 @@ function M.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
         for i=first,math.min(first+4,#c.amounts) do
             local y=514+(i-first)*49
             local selected=i==c.index
-            if selected then rect(40,y,610,46,if c.confirm then rule else blue,12) end
-            label(money(c.amounts[i]),64,y+10,352,if selected then white else lilac,bold)
-            if c.amounts[i]==c.limit then label("Max",464,y+11,160,if selected then white else muted,small,1) end
+            if selected then rect(40,y,610,46,if c.confirm then tile else main,12) end
+            local ink=if selected and not c.confirm then onMain elseif selected then white else lilac
+            label(money(c.amounts[i]),64,y+10,352,ink,bold)
+            if c.amounts[i]==c.limit then label("Max",464,y+11,160,if selected then ink else muted,small,1) end
         end
         rail(663,514,242,5,first,#c.amounts)
     else

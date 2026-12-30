@@ -1,11 +1,13 @@
+local StreetTalk=StreetTalk or require("./talkstreet")
 -- Campaign identities for roster posts. Incidental encounters only follow the current entity.
 local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRole,norm,range,NPC)
     local P={poses={}}
     journal.rivalIds={}
     local memory=Connections(C,S,w,journal.rivalIds)
-    local harden,targetTier=Rivals(call,exists,NPC,rt)
+    local harden,targetTier=Rivals(call,exists,NPC,rt,function() return Features.on(w,"tough") end)
     S.targetTier=targetTier
     P.memory=memory
+    P.harden=harden
     -- Uninjured encounters never evict a saved injury report.
     local recent={}
     local sitePoseAt
@@ -121,13 +123,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         end
     end
     local reports=Reports(w,journal,rt,call,pos,hit)
-    local reactions=Reactions(w,rt,call,pos,hit)
-    P.talking=reactions.talking
-    local function react(h,a)
-        if a.owner==C.player or not w.families[a.owner] then return end
-        local x,y,z=pos(h)
-        if z and (x-rt.x)^2+(y-rt.y)^2+(z-rt.z)^2<=18^2 then reactions.sample(h,a,a.model,x,y,z) end
-    end
+    local reactions=Reactions(w)
     P.downed=reports.downed
     S.stillHere=function(id)
         if S.guard and S.guard.active()==id then return true end
@@ -199,6 +195,11 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     end
     S.onCrew=function(p,i,status)
         local released=status=="Released"
+        if status=="Joined" and not p.outfit and S.gear then
+            for h,a in pairs(transient) do
+                if a.identity and a.identity.uid==p.uid and exists(h) then p.outfit=S.gear.outfit(call,h) break end
+            end
+        end
         if status=="Joined" and not p.guardModel then
             for _,a in ipairs(faces) do
                 if a.uid==p.uid then p.guardModel=a.model metLook(p.uid) break end
@@ -402,7 +403,11 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         if killed==false and a.owner~=C.player then
             local j=w.job
             local target=j and j.active and j.site==i and j.owner==a.owner and j.uid==a.identity.uid
-            if target or a.identity.tier then harden(a,hurt,target and j) end
+            if a.checked~=a.identity.uid then
+                local b=w.bases[i]
+                harden(a,hurt,target and j,if a.escort then "Bodyguard"
+                    elseif b and b.owner==a.owner and b.head.uid==a.identity.uid and S.rank(w,i)=="Boss" then "Boss" else nil)
+            end
         end
         if killed then pending[a.identity.uid]=nil end
         if not a.lastState and not hurt and not killed then
@@ -415,7 +420,6 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         if not killed then
             if a.h==tracked or a.lastInsult then verbal(a,if a.street then 0 else i,negative(a.h)) end
             resentment(a,if a.street then 0 else i,hurt)
-            react(a.h,a)
         end
         local state=if killed then "Dead" elseif hurt then "Wounded" else "Seen"
         if state=="Seen" then
@@ -432,7 +436,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     function P.search(a,killed,damaged,j)
         transient[a.h]=nil
         local hurt=not killed and (damaged or call("PED::IS_PED_INCAPACITATED","h->b",a.h)==true)
-        if a.huntLead and not killed then harden(a,hurt,j) end
+        if not killed then harden(a,hurt,j,if a.huntLead then nil else "Bodyguard") end
         if killed or hurt then
             local state=if killed then "Dead" else "Wounded"
             if state~=a.lastState then
@@ -939,7 +943,6 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
             verbal(a,0,insult)
             resentment(a,0,hurt)
         end
-        if human and not killed and (hurt or held or a.observation) then react(h,a) end
         if human and hurt and killed==false and not a.injured then
             a.injured=w.t watch(a)
         elseif fought and not killed and not a.fought then
@@ -1011,7 +1014,6 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     -- A brief loss of focus during the hit must not discard the subject.
     local aimed,untilTime
     function P.sampleTarget()
-        reactions.poll()
         buffer.fill(target,0,0)
         if call("PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT","i32,buf->b",0,target) then
             aimed=buffer.readstring(target,0,16) untilTime=w.t+.25
@@ -1031,7 +1033,6 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
             if not a or not a.identity or a.down then return end
             if a.model and norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))~=norm(a.model) then return end
             reports.observe(h,a,dead(h),true)
-            react(h,a)
         end
         if rt.guard and rt.guard.h==h then observeTarget(rt.guard) return end
         for _,a in ipairs(rt.actors) do if a.h==h then observeTarget(a) return end end
@@ -1111,16 +1112,6 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         return z and q and (x-u)^2+(y-v)^2+(z-q)^2<=3.5^2
             and call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,h,true,false)==true
     end
-    -- Keep the labels, chance calculations and input actions in the same order.
-    local questions={
-        {"What is your crew planning?",topic="orders"},
-        {"Locate an officer",topic="locate"},
-        {"Press for an answer",press=true},
-        {"Which site is short-handed?",topic="successor"},
-        {"Leave",leave=true},
-    }
-    local mercy=table.clone(questions)
-    table.insert(mercy,#mercy,{"Spare the target   /   Truce, $0 payment",mercy=true})
     local function eligible(t)
         local s=rt.scene
         return t.down==true and s and s.i==t.site and s.owner==t.owner and s.roster[t.h]==t.actor
@@ -1128,7 +1119,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
             and w.job and w.job.site==s.i and S.canSpare and S.canSpare(w,t.uid)
     end
     function P.canSpare(t)
-        return P.validTalk(t) and eligible(t)
+        return eligible(t)==true and P.validTalk(t)
     end
     function P.spared(t)
         local a=t.actor
@@ -1142,46 +1133,8 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         a.hitAt=nil
         if not a.identity.look then a.identity.look=t.model end
     end
-    local approaches={{"Demand a straight answer"},{"Offer a way out"},{"Say someone already talked"},{"Back to questions"}}
-    local function fear(t)
-        local p=t.actor.identity
-        local history=journal:detail(t.uid) or {}
-        local r=reactions.sample(t.h,t.actor,t.model)
-        local base=reactions.minimum(p,history.personal)
-        t.fear=math.clamp(base+(r.extra or 0)+(t.actor.pressure or 0),1,100)
-        t.cue=r.cue
-        t.trust,t.loyalty=S.attitude(p,t.role)
-        local read=S.rivalRead(p.uid)
-        if read then t.trust+=read.trust end
-        local cooperation=t.trust+(t.actor.cooperation or 0)
-        t.cooperation=cooperation
-        t.resolve=math.clamp(t.fear+cooperation,1,100)
-        for i,item in ipairs(questions) do
-            if not item.topic then continue end
-            local row=t.chances[i] or {}
-            t.chances[i]=row
-            local odds,why,value=S.questionChance(w,p,t.owner,t.role,item.topic,t.resolve,history)
-            if item.topic=="locate" then
-                local i=S.findLead(w,t.owner,p.uid)
-                t.lookup=if why=="told" then "Officer location" elseif i then "Where is "..w.bases[i].head.name.."?" else "Locate an officer"
-            end
-            row.odds,row.reason=odds,why
-            row.seconds=if why=="wait" then value else nil
-            -- Convert the effective score back to the visible fear meter.
-            row.required=if (why=="fear" or why=="repeatAsk") and value<=100 and value-cooperation<=100
-                then value-cooperation else nil
-        end
-        t.press=t.actor.pressed==true
-    end
-    function P.refresh(t)
-        reactions.poll()
-        local rows=if eligible(t) then mercy else questions
-        if rows~=t.items then
-            if t.items[t.row].leave or t.items[t.row].mercy then t.row=#rows end
-            t.items=rows
-        end
-        if t.updated~=w.t then fear(t) t.updated=w.t end
-    end
+    local talks
+    function P.refresh(t) talks.refresh(t) end
     -- GTA may give an object (for example, a pickup) interaction priority.
     -- Prefer the selected eligible person, then the closest visible rival.
     -- Previewing the hint must never allocate a new campaign identity.
@@ -1288,8 +1241,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     function P.hint()
         if w.t>=hintAt then
             local found=candidate()
-            if found then reactions.sample(found.h,found.actor,found.model) end
-            hint=found~=nil
+            hint=if found then found.h else false
             hintAt=w.t+.2
         end
         return hint
@@ -1318,60 +1270,19 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         end
         if i==0 and rt.scene and rt.scene.roster[h] then i=rt.scene.i end
         local t={h=h,actor=source,uid=person.uid,model=model,owner=owner,role=role,site=if source.street then 0 else i,
-            items=questions,approaches=approaches,chances={},down=found.down,
-            name=S.displayName(person),group=C.groups[owner].label,row=1,trait=person.trait,
+            down=found.down,
+            name=S.displayName(person),group=C.groups[owner].label,trait=person.trait,
             rank=if role=="Officer" then S.rank(w,i) else role}
         reports.observe(h,source,false,hit(h,rt.me),found.down)
         if not journal.index[t.uid] then record(person,owner,t.rank,i,"Wounded") end
-        P.refresh(t)
-        t.prompt=reactions.line(if t.fear>=55 then "greeting" else "guarded",owner)
-        local remembered=memory.tactic(person)
-        if type(remembered)=="number" and remembered<=3 and approaches[remembered] and not source.pressed then
-            t.remembered=remembered
-            t.approaches=table.clone(approaches)
-            t.approaches[remembered]={approaches[remembered][1].."   /   Recognized (-8 willingness)"}
-        end
-        local read=S.rivalRead(t.uid)
-        if read then
-            t.prompt=if read.tag=="Betrayed" then "You promised me a way out last time."
-                elseif read.tag=="Revenge" then "Leave my friend's name out of this."
-                elseif read.tag=="Survived a hit" then "Same client as last time?"
-                elseif read.tag=="Defector" then "I don't work for you anymore."
-                elseif read.tag=="Overconfident" then "Look at us. Other way around this time."
-                elseif read.tag=="Wary" then "You keep leaving me alive. Why?"
-                elseif read.tag=="Spared" then "You could've collected on me. I remember."
-                else t.prompt
-        end
+        talks.open(t)
         return t
     end
-    function P.reply(t,gamepad)
-        local a=t.actor
-        local item=t.items[t.row]
-        if item.press then
-            if t.sub then
-                if not a.pressed and t.sub<=3 then memory.tactic(a.identity,t.sub) end
-                reactions.press(t)
-            elseif a.pressed then t.prompt=reactions.line("done")
-            else t.sub=1 end
-        elseif item.topic then
-            local r=journal:detail(t.uid,true)
-            if not t.asked then
-                t.asked=true
-                memory.question(a.identity,t.site)
-            end
-            local site,body,key=S.question(w,a.identity,a.owner,t.role,item.topic,t.resolve,r)
-            t.prompt=if site or key=="memorial" then body elseif key and key~="noVacancy" and key~="noLead" then reactions.line(key,a.owner) else body
-            if key=="memorial" then t.revealed="Funeral marked on map"
-            elseif site then
-                t.revealed=if item.topic=="locate" then "Officer marked on map"
-                    elseif item.topic=="orders" then "Raid marked on map  /  "..(if gamepad then "Menu" else w.options and w.options.menuKey or "F3").." > Map  /  "..C.sites[site].label
-                    else "Vacancy marked on map"
-            else t.revealed=nil end
-            fear(t)
-            return site
-        end
-        fear(t)
-    end
+    function P.open(t) talks.open(t) end
+    function P.reply(t,gamepad) return talks.choose(t,gamepad) end
+    talks=StreetTalk({S=S,w=w,memory=memory,history=function(uid,write) return journal:detail(uid,write) end,
+        line=function(owner) return reactions.line("guarded",owner) end,place=function(i) return C.sites[i].label end,
+        canSpare=function(t) return P.canSpare(t) end,spared=function(t) P.spared(t) end})
     -- GTA VI eAcquaintanceType is directional. Zero means no relationship.
     local relations={[0]="No relation","Respects you","Likes you","Ignores you","Dislikes you","Hates you"}
     function P.disposition(h,uid,rival)
@@ -1580,7 +1491,6 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         return if #tags>0 then tags else nil
     end
     function P.clear()
-        reactions.clear()
         table.clear(identified) observing=false P.opticalTarget=nil
         unseen={}
         table.clear(transient) table.clear(pending)

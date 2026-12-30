@@ -1,5 +1,5 @@
 -- Private client security. Never use a gang hostility table or the raid director.
-return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inCombat,sample)
+return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inCombat,sample,departure,natural)
     local R={}
     local current
     function R.clear()
@@ -39,7 +39,24 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
             engage(a,rt.me)
         end
     end
-    function R.tick(w,people,dt,open)
+    local function mark(w,j,h,x,y,z,people)
+        j.hunt.found=true
+        j.hunt.lastX,j.hunt.lastY,j.hunt.lastZ=x,y,z
+        people.sight(h,x,y,z)
+        rt.dirtyAt=w.t
+        S.say(w,"Contracts",j.name.." identified. Target marked.")
+        if S.jobEvent then S.jobEvent("target_found",j) end
+    end
+    -- GTA blocks binoculars at some landmarks, such as bars. A steady look
+    -- from close by always works, whatever the label settings are.
+    local function closeup(w,g,j,x,y,z,dt,open,people)
+        local close=not open and (x-rt.x)^2+(y-rt.y)^2+(z-rt.z)^2<=25^2 and dead(g.lead)==false
+            and call("ENTITY::IS_ENTITY_ON_SCREEN","h->b",g.lead)==true
+            and call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,g.lead,true,false)==true
+        g.look=if close then (g.look or 0)+dt else 0
+        if g.look>=.95 then mark(w,j,g.lead,x,y,z,people) end
+    end
+    function R.tick(w,people,dt,open,talk)
         if current and current.untilTime and w.t>=current.untilTime then R.clear() return end
         local j=current and current.ended and current.job or w.job
         local g=party.tick(w,j,dt)
@@ -64,7 +81,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         if z and not g.reminded and not h.found and not g.ended and w.options.searchTips~=false
             and (rt.x-h.x)^2+(rt.y-h.y)^2<=h.radius^2 then
             g.reminded=true
-            S.say(w,"Contracts",if w.options.names==1 then "Turn on names to identify the target." else S.hunts.reminder)
+            S.say(w,"Contracts",S.hunts.reminder)
         end
         g.scan=g.scan or 0
         local sight,harm,assault=false,false,false
@@ -82,6 +99,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
             end
             people.search(a,killed,damage,j)
         end
+        if z and not j.hunt.found and not g.ended then closeup(w,g,j,x,y,z,dt,open,people) end
         -- A fatal first hit can earn Stay unseen. The surviving detail still
         -- reacts immediately, before closing that contract and issuing pay.
         local detected=g.alert or (assault and not g.ended)
@@ -89,6 +107,16 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         if g.alert then
             for _,a in ipairs(g.actors) do hostile(a) end
         end
+        if g.released then
+            -- They walk off while you watch, and stay gone. Killing them now breaks your word.
+            if not g.broken and g.lead and dead(g.lead)==true and responsible(g.lead) then
+                g.broken=true
+                if S.breakPromise(w,g.job.uid,g.job.name) then rt.dirtyAt=w.t end
+            end
+        end
+        -- Sitting, moving about and noticing you. A fight or a goodbye ends it.
+        if natural and not g.ended and not g.alert then natural.tick(g,w,rt,dt,talk) end
+        if g.released and departure.tick(g,rt,w.t) then R.clear() return end
         if g.ended and g.untilTime then return end
         g.aware=math.clamp((g.aware or 0)+(if sight then dt else -dt*2),0,2)
         g.seen=g.seen or g.aware>=.65 or detected
@@ -127,15 +155,41 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         local p=g.center
         return g.lead,p.x,p.y,p.z
     end
+    -- The target, while they can still be spoken to.
+    function R.talker(w)
+        local g=current
+        if g and g.job==w.job and not g.ended and not g.alert and g.lead and g.job.hunt.found
+            and exists(g.lead) and dead(g.lead)==false then return g.lead end
+    end
+    function R.actor(h)
+        for _,a in ipairs(current and current.actors or {}) do if a.h==h then return a end end
+    end
+    function R.view(v) if natural and current and not current.ended then natural.view(v,current) end end
+    function R.lureable(w)
+        local g=current
+        return natural~=nil and g~=nil and g.job==w.job and w.job.hunt.found==true and natural.can(g,w,rt)
+    end
+    function R.lure(w) return R.lureable(w) and natural.lure(current,w,rt) end
+    -- True while the routine decides what he does next.
+    function R.living() return current~=nil and current.life~=nil end
+    function R.approach() if current then current.seen=true end end
+    function R.alarmed() return not current or current.alert==true end
+    function R.release(w)
+        local g=current
+        if not g then return end
+        -- Long enough to walk out of sight. They are cleared sooner, once you can't see them.
+        g.ended=true g.released=w.t g.untilTime=w.t+300
+    end
+    -- The goodbye is over: everyone goes.
+    function R.depart(w)
+        local g=current
+        if g and g.released and not g.alert then departure.start(g,rt,w.t) end
+    end
     function R.identify(w,t,people)
         local j=w.job
         if not j or not j.hunt or j.hunt.found or j.uid~=t.uid or not t.job
             or not t.x or not t.y or t.x<=0 or t.x>=1 or t.y<=0 or t.y>=1 or R.lead(w)~=t.h then return end
-        j.hunt.found=true
-        j.hunt.lastX,j.hunt.lastY,j.hunt.lastZ=t.wx,t.wy,t.wz
-        people.sight(t.h,t.wx,t.wy,t.wz)
-        rt.dirtyAt=w.t
-        S.say(w,"Contracts",j.name.." identified. Target marked.")
+        mark(w,j,t.h,t.wx,t.wy,t.wz,people)
     end
     return R
 end

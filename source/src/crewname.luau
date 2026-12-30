@@ -1,3 +1,4 @@
+local Theme=Theme or require("./theme")
 -- VISE exposes keyboard edges, not a text-input event. Keep both input
 -- paths on the same alphabet so every saved name is editable on a pad.
 local Name={}
@@ -111,7 +112,7 @@ function Name.draw(s,rect,dot,line,label,paragraph,face,heading,colors,night,rul
             local key=keyAt(s,row,col)
             local selected=row==s.row and col==s.col
             local left=x+(col-1)*step
-            rect(left,y,step-8,64,if selected then {.086,.427,.859} else rule,13,if selected then 1 elseif command then .4 else .66)
+            rect(left,y,step-8,64,if selected then Theme.colors.focus else rule,13,if selected then 1 elseif command then .4 else .66)
             local color=if selected then white elseif key=="Save" then mint
                 elseif command then lilac else white
             label(key,left+8,y+16,step-24,color,if command then commands else letters,.5)

@@ -30,9 +30,15 @@ local function drawKey(a,rect,dot,line,label,face,colors,night,white,body,muted,
             Emblems.mask(749,y,18,if id=="Leader" then dark else {.32,.87,1},if id=="Leader" then colors.M7 else dark,rect,dot,line)
         elseif id=="Encounter" then
             Emblems.draw(id,749,y,19,{1,1,1},rect,dot,line)
-        elseif id=="Search" or id=="Objectives" then
-            local color=if id=="Search" then {1,.79,.29} else {1,.57,.24}
-            dot(749,y,19,color)
+        elseif id=="Search" then
+            -- The two rings John's jobs can have on the map.
+            for k,ring in ipairs({{1,1,1},{1,.79,.29}}) do
+                local x=k*33-1+696
+                dot(x,y,16,ring) dot(x,y,13.5,{.22,.114,.282})
+                Incognito.draw(rect,x-11,y-11,22,50)
+            end
+        elseif id=="Objectives" then
+            dot(749,y,19,{1,.57,.24})
             label("?",728,y-15,42,night,face(28,true),.5)
         else
             badge(id,749,y,18)
@@ -47,7 +53,7 @@ local function drawKey(a,rect,dot,line,label,face,colors,night,white,body,muted,
     row("Home","Home","Protected from raids.",3)
     row("Intel","Officer located","A pale rim marks a lead.",4)
     row("Objectives","Site objectives","Finish these to claim the site.",5)
-    row("Search","Contract area","Search inside the yellow circle.",6)
+    row("Search","John's jobs","White: waiting. Gold: search the circle.",6)
     row("Target","Target","Follow the contract marker.",7)
     row("Encounter","Encounter","Move closer to find out more.",8)
     row("Leader","Site leader","A mask in their crew's color.",9)

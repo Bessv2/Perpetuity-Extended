@@ -4,6 +4,7 @@ return function(C,S)
     -- Payroll is for named hires only. A posted recruit still earns a wage.
     -- Local scripted guards and the automatic relief manager are not hires.
     local wage,signing=8,50
+    local function free(w) return w.options~=nil and w.options.wages==false end
     local crew=C.player
     local function name(p)
         return if S.displayName then S.displayName(p) else p.name
@@ -115,8 +116,10 @@ return function(C,S)
         p.family,p.origin,p.look,p.tier,p.grudge=nil,nil,nil,nil,0
         p.oldRank,p.rankAt=nil,nil
         reserve(w,p,"Joined")
-        w.signingFees=(w.signingFees or 0)+signing
-        return say(w,name(p).." joined. $"..signing.." from operation income, then $"..wage.." per cycle.")
+        if not free(w) then w.signingFees=(w.signingFees or 0)+signing end
+        local ok,text=say(w,name(p).." joined."..(if free(w) then "" else " $"..signing.." from operation income, then $"..wage.." per cycle."))
+        w.feed[1].voice={"joined",name(p)}
+        return ok,text
     end
     function M.release(w,id)
         local p,_,n=M.find(w,id)
@@ -213,6 +216,7 @@ return function(C,S)
         else S.replace(w,at,id) end
         if p.originCrew=="Civilian" then p.recruited=true end
         p.originCrew,p.trust,p.trustProgress,p.relief=nil,nil,nil,nil
+        p.gear,p.outfit=nil,nil
         p.look,p.grudge,p.hurtAt=r.leaveModel or p.look,math.max(1,p.grudge),w.t
         if full then p=S.displace(w,at,p,target.owner) else S.contact(w,to,p) end
         S.say(w,"Crew",name(p).." defected to "..C.groups[target.owner].label..".")
@@ -312,9 +316,10 @@ return function(C,S)
             if manager(b) then count+=1 end
             if not b.vacantUntil and not b.tasks then gross+=M.rate(w,i) end
         end
+        local wage,signing=if free(w) then 0 else wage,if free(w) then 0 else signing
         local wages=count*wage
         local net=math.max(0,gross-wages)
-        local fees=(w.signingFees or 0)+(if preview then signing else 0)
+        local fees=(if free(w) then 0 else w.signingFees or 0)+(if preview then signing else 0)
         return {gross=gross,count=count,reserves=idle,wages=wages,net=net,fees=fees,
             next=math.max(0,net-fees),wage=wage,signing=signing}
     end
@@ -324,6 +329,7 @@ return function(C,S)
     -- This never touches a pending transaction, contract reward or bank account.
     function M.takeHome(w,gross,period,cycles,wages)
         if gross<=0 then return 0 end
+        if free(w) then w.wageLeft,w.signingFees,w.wagePeriod=nil,nil,period return gross end
         -- Each cycle in this run has identical receipts. Complete any open
         -- window first, then charge each new one independently. An unpaid
         -- portion may carry to another site in the same window only.

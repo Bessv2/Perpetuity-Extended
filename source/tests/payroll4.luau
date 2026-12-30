@@ -202,3 +202,15 @@ do
     assert(low.wagePeriod==100000 and low.wageLeft==21 and low.pending==0)
     print("PASS catch-up honors manager Trust raises and carries at most one window of unpaid wages")
 end
+do -- Crew wages off: nobody is paid, nothing is owed, and turning it on again starts clean
+    local w=S.new(77)
+    w.options={wages=false}
+    own(w,1) own(w,3)
+    assert(M.hire(w,person(w)))
+    assert(not w.signingFees and M.budget(w).wages==0 and M.budget(w,true).fees==0 and M.budget(w).net==M.budget(w).gross)
+    step(w,cycle)
+    assert(w.pending>0 and w.pending==M.budget(w).gross,"free crew cost money: "..w.pending)
+    w.options.wages=true
+    assert(M.budget(w).wages==8 and M.budget(w).fees==0)
+    print("PASS crew work for free while Crew wages is off")
+end

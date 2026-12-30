@@ -1,20 +1,20 @@
+local Theme=Theme or require("./theme")
 -- Crew uses a segmented picker. Selecting a person or a site opens the
 -- same staffing comparison, with the selected property kept by identity.
 local tabs={"Recruit","Roster","Assignments","Name","Funds"}
-local tabX={41,162,273,446,548,649}
 local function signed(n,cash)
     return (if n<0 then "-" elseif n>0 then "+" else "")..(if cash then "$" else "")..math.abs(n)
 end
 local function dollars(n)
     return (if n<0 then "-$" else "$")..math.abs(n)
 end
-local red,amber,blue={1,.41,.38},{1,.77,.32},{.086,.427,.859}
-local fill,track={.105,.111,.14},{.15,.16,.193}
+local red,amber,blue=Theme.colors.red,Theme.colors.gold,Theme.colors.focus
+local fill=Theme.colors.ink
 local function friendly(s)
     if s and s:match("^%u+$") then return s:sub(1,1)..s:sub(2):lower() end
     return s
 end
-return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,atTabs,locator,funds)
+return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,atTabs,locator,funds,kit)
     local sm,base,bold=face(20),face(23),face(22,true)
     local function title(s,x,y,span)
         local f=face(39,true)
@@ -49,22 +49,19 @@ return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
         label(if a.operation then "Assign Crew" elseif a.manage then "Assignments" else "Roster",48,133,592,pink,sm)
         label(a.manage or a.title,48,160,595,white,face(28,true))
     else
-        rect(40,132,610,59,track,17)
-        for k,s in ipairs(tabs) do
-            local x=tabX[k]
-            local active=k==a.tab
-            local w=tabX[k+1]-x
-            if active then rect(x+3,136,w-6,51,if a.cursor then blue else {.265,.277,.321},14)
-            elseif k>1 and k-1~=a.tab then line(x,150,x,174,rule) end
-            label(s,x,150,w,if active then white else lilac,face(20,true),.5)
-        end
+        kit.pills(40,132,tabs,a.tab,a.cursor~=nil,true)
     end
     if a.cash then return funds.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,atTabs) end
     if a.tab==4 then
         label("Current name",52,230,558,muted,sm)
         title(a.name,52,266,583)
     elseif a.n==0 then
-        label(if a.operation then "No available members" else "No entries",52,240,550,muted,base)
+        label(if a.operation then "Nobody is free" elseif a.tab==1 then "Nobody to hire yet" elseif a.tab==2 then "No crew yet" elseif a.tab==3 then "No sites yet" else "Nothing here yet",43,226,590,white,face(31,2))
+        paragraph(if a.operation then "Hire someone, or recall a manager from another site."
+            elseif a.tab==1 then "Greet locals on the street. The ones who like you show up here, ready to join."
+            elseif a.tab==2 then "People you hire in Recruit are listed here with what they do and what they earn you."
+            elseif a.tab==3 then "Take out a site's leader and hold the ground. Then choose who runs it here."
+            else "There is nothing to choose right now.",43,274,560,lilac,sm,28,4)
     else
         local sites=a.tab==3 or a.posting
         if sites and not a.manage then
@@ -255,16 +252,17 @@ return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
         end
     end
     if a.msg then
-        rect(720,706,676,68,if a.confirm then {.1,.18,.29} else fill,15)
+        rect(720,706,676,68,if a.confirm then Theme.colors.tile else fill,15)
         paragraph(a.msg,739,716,640,if a.good then mint elseif a.confirm then white else amber,sm,24,2)
     elseif a.after then
         paragraph(a.hint,725,672,664,muted,sm,24,2)
     end
-    rail(665,245,513,#a.rows,a.first,a.n)
+    rail(665,241,582,#a.rows,a.first,a.n)
     for n,r in ipairs(a.rows) do
-        local y=241+(n-1)*75
+        local y=241+(n-1)*84
         local sites=a.tab==3 or a.posting
-        local selected=listRow(n,a.at-a.first+1,y,611,72,a.cursor)
+        local selected=listRow(n,a.at-a.first+1,y,611,76,a.cursor)
+        y+=2
         local primary=if selected then white else lilac
         if r.position then
             local status=if r.tag~=r.position then r.tag else nil

@@ -1,4 +1,6 @@
 -- The campaign only knows site indices and persistent people. No game handles go to disk.
+local Known=Known or require("./known")
+local Lines=Lines or require("./lines")
 local function campaign(C, cfg)
     local S = {}
     local E=if personnel then personnel.encounters else require("./encounters")
@@ -19,6 +21,11 @@ local function campaign(C, cfg)
     S.city=city
     local crew=(if personnel then personnel.crew else require("./crew"))(C,S)
     S.crew=crew
+    S.gear=if personnel then personnel.gear else require("./gear")
+    local tactics=if personnel then personnel.tactics else require("./tactics")
+    S.tactics=tactics
+    function S.familyName(id) return C.groups[id].label end
+    function S.siteName(i) return C.sites[i].label end
     local CREW = C.player
     local teams=table.clone(C.rivals)
     table.insert(teams,CREW)
@@ -84,7 +91,7 @@ local function campaign(C, cfg)
                     else "Our survey puts "..C.groups[top].label.." at the top of the list with "..n.." of the "..C.siteCount.." operations in Leonida."
                 local head=w.bases[i].head
                 local detail=if head.due then " The most valuable of those addresses, "..C.sites[i].label..", has no one in charge." else " At the most lucrative of those addresses, "..C.sites[i].label..", "..head.name.." runs the place."
-                table.insert(list,{who="Territory",headline=if independent then "Who owns Leonida?" else "The balance of power",place="Leonida",time=w.t,
+                table.insert(list,{standing=true,who="Territory",headline=if independent then "Who owns Leonida?" else "The balance of power",place="Leonida",time=w.t,
                     text=cover..detail,
                     context=if second then C.groups[second].label.." holds "..m..(if m==1 then " site" else " sites")..(if m==n then ", tying for the largest share." elseif independent then ", the most of any one family." else ", the next largest share.") else nil})
             end
@@ -132,6 +139,7 @@ local function campaign(C, cfg)
         end
         S.fileReport(w,e)
     end
+    local function spoken(p) return if S.displayName then S.displayName(p) else p.name end
     function S.say(w, from, body,site,context,signal,facts)
         S.news(w,from,body,site,context,facts)
         w.seq += 1
@@ -556,8 +564,11 @@ local function campaign(C, cfg)
         w.offerInterval=cfg.betweenJobs
         w.offerWorld=w.world+cfg.betweenJobs
     end
+    -- Other mods hear about jobs through this. Without them it does nothing.
+    function S.jobEvent() end
     local function retire(w,why,status)
         local j=w.job
+        S.jobEvent("job_closed",j,{reason=({Passed="passed",Abandoned="abandoned",Spared="let_go"})[status] or "lost"})
         -- A pass defers this exact set of terms. Closed contracts never resume.
         w.retired=if status=="Passed" then j else {name=j.name,site=j.site,aside=j.aside,hunt=j.hunt}
         w.retired.status=status or "Closed"
@@ -588,6 +599,53 @@ local function campaign(C, cfg)
         return true
     end
 
+    -- What a target would pay to walk away, and what they send later if you don't ask.
+    function S.deal(j) return math.max(100,math.floor(S.value(j,true)*.65/50)*50) end
+    function S.canLetGo(w,uid)
+        local j=w.job
+        return j~=nil and j.hunt~=nil and not j.added and j.active==true and j.uid==uid and j.hunt.found==true
+    end
+    -- Closes the letter like a finished job would, so the next target comes
+    -- next. It is never a kill: no fee, no reputation and nothing in the count.
+    -- `paid` is the amount they offered, or nothing if they go free.
+    function S.letGo(w,uid,paid)
+        if not S.canLetGo(w,uid) then return false end
+        local j=w.job
+        local deal,favor=paid,math.max(100,math.floor(S.value(j,true)*.3/25)*25)
+        local chapter=Mail.finish(w,j,if paid then deal else 0,0,true)
+        if not chapter then return false end
+        w.retired={name=j.name,site=j.site,hunt=j.hunt,status="Let go",deal=paid,said=Lines.freed(paid,chapter)}
+        S.jobEvent("job_closed",j,{reason="let_go"})
+        w.job=nil w.reply=nil
+        nextOffer(w)
+        if paid then w.pending+=deal else Known.owe(w,uid,j.name,favor) end
+        Known.letGo(w,chapter,paid)
+        S.news(w,"Contract",j.name.."   /   Let go   /   "..(if paid then "$"..deal.." taken" else "No fee"))
+        S.say(w,cfg.broker,w.retired.said)
+        return true
+    end
+    -- What could be handed over now, without touching money already on its way.
+    function S.spendable(w) return if w.transfer then 0 else math.max(0,math.floor(w.pending)) end
+    -- Someone you scared tells their highest officer about you.
+    function S.warn(w,id,uid)
+        for _,i in ipairs(S.command(w,id)) do
+            local head=w.bases[i].head
+            if head.uid~=uid and not head.due then head.grudge=math.min(5,(head.grudge or 0)+1) return head end
+        end
+    end
+    function S.breakPromise(w,uid,name)
+        if not Known.broke(w,uid) then return false end
+        w.rep=math.max(0,w.rep-1)
+        S.say(w,"Contracts","You gave "..name.." your word. People heard. Reputation -1.")
+        return true
+    end
+    function S.favors(w)
+        local r=Known.due(w)
+        if not r then return end
+        w.pending+=r.amount
+        S.say(w,r.name,"I said I wouldn't forget. $"..r.amount.." is on its way to you.")
+    end
+
     local function choose(w, eligible, weight)
         local total, rows=0,{}
         for i,b in ipairs(w.bases) do
@@ -610,6 +668,7 @@ local function campaign(C, cfg)
     S.titles=titles
     -- Older campaigns stored a remark about the last operation on the next job.
     function S.brief(w,j)
+        if j.added then return end
         local current=Mail.preview(2*j.chapter-1)
         if j.note and j.note~=current then S.news(w,cfg.broker.." / Aftermath",j.note) end
         j.note=current
@@ -631,6 +690,7 @@ local function campaign(C, cfg)
         w.job=j
         w.lastOffer=j.site
         if silent then return end
+        S.jobEvent("job_offered",j)
         S.say(w,"Contracts",if j.hunt then j.name.." / "..j.hunt.label..". $"..j.fee.." plus extras." else j.rank.." "..j.name.." at "..C.sites[j.site].label..". $"..j.fee.." plus extras.")
         w.feed[1].letter="offer"
         if cfg.autoAccept then S.accept(w) end
@@ -639,11 +699,33 @@ local function campaign(C, cfg)
         if not enabled(w,"contracts") or w.job or (w.offerWorld and w.world<w.offerWorld) then return end
         w.offerWorld=nil w.offerInterval=nil
         if cfg.hunts then
+            -- John writes first. After that he and the other mods take turns.
+            local extra=(w.dogSent or 0)>0 and not (w.added and w.added.turn=="john") and S.nextAdded and S.nextAdded(w)
+            if extra then
+                local put=w.retired
+                w.added=w.added or {}
+                if put and not put.added and w.dogSent%2==1 then w.added.john=put end
+                w.added.turn="john"
+                w.reply=nil
+                publish(w,S.hunts.added(w,extra),false)
+                return
+            end
+            if w.retired and w.retired.added then w.retired=nil end
+            if w.added then
+                w.retired=w.added.john or w.retired
+                w.added.john,w.added.turn=nil,nil
+            end
             local j=w.retired
             if j and j.status=="Passed" and S.hunts.valid(j) then j.status=nil
             else
                 local held=j and j.status=="Passed" and j.bonuses and j or nil
                 j=S.hunts.make(w,Mail.open(w),held,S.storyApi)
+                local rate=Known.rate(w)
+                if rate<1 and not held then
+                    j.fee=math.floor(j.fee*rate/25)*25
+                    j.reward=math.floor(j.reward*rate/25)*25
+                    j.cut=true
+                end
             end
             w.reply=nil
             S.brief(w,j)
@@ -724,11 +806,13 @@ local function campaign(C, cfg)
         if (w.claim and w.claim.site==j.site) or (w.war and w.war.site==j.site) then return false end
         if j.hunt then
             j.active=true
+            S.jobEvent("job_accepted",j)
             S.say(w,"Contracts",S.hunts.reminder)
             return true
         end
         jobs.start(w,j,w.bases[j.site].head)
         j.active=true
+        S.jobEvent("job_accepted",j)
         local site=C.sites[j.site]
         local label=site.label..(if site.storefront then " / "..site.storefront else "")
         S.say(w,"Contracts",label.."   /   "..(if j.outing then "Watch for a sighting." else "Site marked."))
@@ -804,16 +888,22 @@ local function campaign(C, cfg)
         local fee,count=S.value(j)
         local wait=not street and j.flags.clean and table.find(j.bonuses,"clean")
         if wait then fee-=j.reward count-=1 end
-        local chapter=Mail.finish(w,j,fee,count,street)
-        if not chapter then return false end
+        local chapter=not j.added and Mail.finish(w,j,fee,count,street) or nil
+        if not chapter and not j.added then return false end
+        if j.added then S.hunts.guests.finish(w,j) end
         if not j.hunt then jobs.record(w,j,if street then "street" else "site") end
         w.job=nil
         nextOffer(w)
         w.jobs+=1
+        Known.finished(w)
+        if chapter then Known.kept(w,chapter) end
+        local met={}
+        for _,k in ipairs(j.bonuses) do if j.flags[k] then table.insert(met,k) end end
+        S.jobEvent("job_finished",j,{earned=fee,bonuses_met=met})
         if S.guard and S.guard.onContract then S.guard.onContract() end
         w.rep=math.min(25,w.rep+count)
         w.pending+=fee
-        local line=Mail.preview(chapter*2)
+        local line=if chapter then Mail.preview(chapter*2) else j.added.client.." has your report. They thank you, and so do I."
         w.reply={hunt=j.hunt,text=line,chapter=chapter,amount=fee,count=count,street=street,uid=uid,site=i,name=j.name,owner=j.owner,
             base=j.fee,reward=j.reward,bonuses=j.bonuses,flags=table.clone(j.flags)}
         if wait then w.clean={site=i,uid=uid,chapter=chapter,reward=j.reward} end
@@ -821,6 +911,17 @@ local function campaign(C, cfg)
         if chapter~=49 then w.feed[1].letter="reply" end
         S.news(w,"Contract",j.name.."   /   $"..fee.." earned   /   "..count.."/2 bonuses"..(if wait then "   /   Clean exit pending" else ""))
         return true
+    end
+    -- John can be asked for work once between two letters. It brings the next one closer.
+    function S.askWork(w)
+        if w.job then return "My last letter is still open." end
+        if not enabled(w,"contracts") then return "Nothing right now." end
+        local left=(w.offerWorld or 0)-w.world
+        if left<=900 then return "Patience. My next letter is almost written." end
+        if w.askedWork==w.dogSent then return "I heard you the first time. I will write." end
+        w.askedWork=w.dogSent
+        w.offerWorld=w.world+900
+        return "Give me fifteen minutes. I will find someone who deserves you."
     end
     function S.completeHunt(w,j)
         if not j or not j.active or w.job~=j or not j.hunt then return false end
@@ -893,6 +994,10 @@ local function campaign(C, cfg)
             f.heat=math.min(10,f.heat+2)
             f.revenge=i
             feud(w,old,winner,-13)
+            if winner==CREW then
+                tactics.raise(w,old)
+                if Known.breakPact(w,old) then S.say(w,"Peace broken","You took from "..C.groups[old].label..". Their raids are back on.") end
+            end
         end
         local vacate=winner==CREW and cause~="Dispute"
         if vacate then
@@ -942,6 +1047,8 @@ local function campaign(C, cfg)
             S.say(w,"Vacant",C.sites[i].label.." secured. Crew arrives in "..math.ceil(cfg.vacancy/3600).." game hours.",i,C.groups[old].label.." lost the site. Income starts when your crew arrives.")
         else
             S.say(w,cause or "Turf",C.groups[winner].label.." took "..C.sites[i].label.." from "..C.groups[old].label..".",i)
+            local left=old==CREW and w.crew and w.crew[1]
+            if left then w.feed[1].voice={"lost",spoken(left)} end
         end
         if w.job and not w.job.active then unavailable(w,i,uid) end
         return true
@@ -1217,7 +1324,7 @@ local function campaign(C, cfg)
     end
     local function raidTarget(w,id,source,k,b)
         if b.vacantUntil or b.head.due or b.owner==id then return false end
-        if b.owner==CREW and (not enabled(w,"raids") or not cfg.allowRaids or crew.protected(w,k) or w.t-b.since<cfg.safeTime) then return false end
+        if b.owner==CREW and (Known.sworn(w,id) or not enabled(w,"raids") or not cfg.allowRaids or crew.protected(w,k) or w.t-b.since<cfg.safeTime) then return false end
         if w.job and w.job.site==k and (w.job.active or source) then return false end
         return not w.claim or w.claim.site~=k
     end
@@ -1228,6 +1335,13 @@ local function campaign(C, cfg)
         local p=C.sites[i]
         local d=if x and y then math.sqrt((p.x-x)^2+(p.y-y)^2) else 0
         return math.round(cfg.warWindow*(300+math.min(120,d*.015))/180)
+    end
+    -- A family leaves the war with you. Taking one of their places ends it.
+    function S.pact(w,id)
+        Known.swear(w,id)
+        local p=w.plan
+        if p and p.attacker==id and w.bases[p.site].owner==CREW then w.plan=nil end
+        S.say(w,"Peace",C.groups[id].label.." won't raid you again. Take one of their places and it's over.")
     end
     function S.contest(w,source,x,y)
         if not enabled(w,"wars") then return end
@@ -1274,6 +1388,19 @@ local function campaign(C, cfg)
         local a,b,at,c=(r.intel or ""):match("^(%-?%d+),(%-?%d+),(%d+),?(%-?%d*)$")
         return {tonumber(a) or 0,tonumber(b) or 0,tonumber(c) or 0},(tonumber(at) or 0)/10
     end
+    -- Everyone this campaign still names. The people log never drops them.
+    function S.mentioned(w)
+        local keep={}
+        local function walk(t,depth)
+            if type(t.uid)=="number" then keep[t.uid]=true end
+            for _,v in pairs(t) do if type(v)=="table" and depth<6 then walk(v,depth+1) end end
+        end
+        walk(w,1)
+        if type(w.known)=="table" and type(w.known.owes)=="string" then
+            for uid in w.known.owes:gmatch("~(%d+)|") do keep[tonumber(uid)]=true end
+        end
+        return keep
+    end
     -- Ownership is public. The person posted there is a separate lead.
     -- A replacement gets a new UID and cannot inherit their predecessor's pin.
     function S.informed(w,i)
@@ -1299,13 +1426,6 @@ local function campaign(C, cfg)
         return rival or first
     end
     local subject={orders=1,boss=2,locate=2,successor=3}
-    function S.attitude(person,role)
-        local peace=S.peaceful and S.peaceful(person.uid)
-        local trust=if peace=="Ally" then 16 elseif peace=="Truce" then 8 elseif (person.grudge or 0)>0 then -math.min(10,2*person.grudge) else 0
-        local loyalty=if role=="Officer" then 21 else 0
-        if person.trait=="Loyal" then loyalty+=12 elseif person.trait=="Cautious" then loyalty-=7 end
-        return trust,loyalty
-    end
     local function vacancy(w,id)
         local pending
         for k,b in ipairs(w.bases) do
@@ -1333,103 +1453,85 @@ local function campaign(C, cfg)
         end
         return false
     end
-    -- The HUD and the actual roll share this read-only check. Never roll a
-    -- plan, consume random numbers or register a refusal while browsing.
-    function S.questionChance(w,person,id,role,topic,score,r)
-        if not enabled(w,"questions") or not person or not w.families[id] or id==CREW then return 0,"unknown" end
+    -- Whether this person can answer, and with what. It only looks: browsing
+    -- never plans a raid, uses up a random number or writes anything down.
+    function S.knows(w,person,id,topic,r)
+        if not enabled(w,"questions") or not person or not w.families[id] or id==CREW then return nil,"unknown" end
         local q=subject[topic] or 1
-        local answers,due=S.answers(r)
-        if answers[q]==-1 then return 0,"told" end
-        local site,loss,spot
+        if S.answers(r)[q]==-1 then return nil,"told" end
         if q==1 then
-            local known
-            known,loss,spot=knowsPlan(w,id)
-            if not known then return 0,"unknown" end
+            local known,loss,spot=knowsPlan(w,id)
+            if not known then return nil,"unknown" end
+            return true,nil,loss,spot
         elseif q==3 then
-            site=vacancy(w,id)
-            if not site then return 0,"noVacancy" end
+            local site=vacancy(w,id)
+            return site,if site then nil else "noVacancy"
         elseif topic=="locate" then
-            site=S.findLead(w,id,person.uid)
-            if not site then return 0,"noLead" end
-        else
-            site=S.command(w,id)[1]
-            if not site or w.bases[site].head.due or S.rank(w,site)~="Boss" then return 0,"vacant" end
+            local site=S.findLead(w,id,person.uid)
+            return site,if site then nil else "noLead"
         end
-        local _,reserve=S.attitude(person,role)
-        if q==1 then reserve+=6 end
-        local required=math.max(36+reserve,answers[q])
-        if answers[q]>score then return 0,"repeatAsk",required end
-        if w.t<due then return 0,"wait",math.ceil(due-w.t) end
-        if score<required then return 0,"fear",required end
-        local odds=math.clamp(math.floor((score-30)*4/7)-math.floor(reserve/3),2,40)
-        return odds,nil,nil,site,loss,spot
+        local site=S.command(w,id)[1]
+        if not site or w.bases[site].head.due or S.rank(w,site)~="Boss" then return nil,"vacant" end
+        return site
     end
-    function S.question(w,person,id,role,topic,score,r)
-        local odds,reason,_,bossSite,loss,spot=S.questionChance(w,person,id,role,topic,score,r)
+    function S.tell(w,person,id,topic,r)
+        local found,reason,loss,spot=S.knows(w,person,id,topic,r)
         if reason=="told" then return nil,"I already told you everything I know about that.",reason end
-        if reason=="repeatAsk" then return nil,"You already asked. I'm not talking.",reason end
-        if reason=="wait" then return nil,"Give me a second.",reason end
         if reason=="unknown" then return nil,"Nobody's told me about a move.",reason end
         if reason=="noVacancy" then return nil,"Every place has a boss right now.",reason end
         if reason=="vacant" then return nil,"No one has taken over yet.",reason end
         if reason=="noLead" then return nil,"You know every other post I can give you.",reason end
         local q=subject[topic] or 1
         local answers=S.answers(r)
-        local function decide(value)
-            answers[q]=value
-            r.intel=table.concat({answers[1],answers[2],math.ceil(10*(w.t+2.5)),answers[3]},",")
-        end
-        if odds==0 or pick(w,100)>odds then
-            decide(score+10)
-            if not r.answer then r.answer="Refused to talk" end
-            return nil,if q==3 then "I'm not telling you where we're short." elseif q==2 then "I'm not handing you a name." elseif person.trait=="Loyal" then "Those are my people. I'm done talking." else "Whatever you heard, you didn't hear it from me.",if topic=="locate" then "boss" else topic
+        local function told()
+            answers[q]=-1
+            r.intel=table.concat({answers[1],answers[2],0,answers[3]},",")
         end
         if loss then
             local tip="We're saying goodbye to "..loss.name.." at "..spot.label..". Let us have that much."
             loss.revealed=true
-            decide(-1)
+            told()
             rememberTip(r,"Funeral / "..loss.name.." / "..spot.label)
             S.say(w,person.name,tip)
             return nil,tip,"memorial"
         end
-        if q==1 and not w.war and not w.plan then S.contest(w,id) end
-        local event=w.war or w.plan
         if q==1 then
+            if not w.war and not w.plan then S.contest(w,id) end
+            local event=w.war or w.plan
             if not event or homeRaid(w,event) or (event.attacker~=id and w.bases[event.site].owner~=id) then
                 return nil,"Nobody's told me about a move.","unknown"
             end
             local site=event.site
             local when=if w.war then "right now" else "at "..S.raidTime(w)
             local tip=C.groups[event.attacker].label.." are moving on "..C.sites[site].label.." "..when..(if w.plan then ", "..S.raidWait(w) else "").."."
-            decide(-1)
+            told()
             rememberTip(r,"Raid / "..C.sites[site].label.." / "..when)
             S.say(w,person.name,tip,nil,nil,if w.plan then "Planned" else nil)
             return site,tip,"tip"
         end
-        local b=w.bases[bossSite]
+        local b=w.bases[found]
+        local place=C.sites[found].label
         if q==3 then
-            local place=C.sites[bossSite].label
             local left=math.max(1,math.ceil((b.head.due-w.world)/3600))
             local wait=if left==1 then "about an hour" else "about "..left.." hours"
             local tip=place..". Nobody's running it. They'll pick someone in "..wait.."."
-            decide(-1)
+            told()
             rememberTip(r,"Vacancy / "..place.." / "..wait)
             S.say(w,person.name,tip)
-            return bossSite,tip,"name"
+            return found,tip,"name"
         end
         local boss=b.head
-        local rank=S.rank(w,bossSite)
-        local place=C.sites[bossSite].label
+        local rank=S.rank(w,found)
         local tip=if boss.uid==person.uid then "That's me. I run "..place.."." else boss.name.." runs "..place..". "..boss.trait.." type."
         b.tipUid=boss.uid
         if w.seek==boss.uid then w.seek=nil end
         if topic=="locate" then
-            tip=boss.name.."? Try "..place..". "..(if C.sites[bossSite].storefront then "Look for "..C.sites[bossSite].storefront.."." else "That's where the "..rank:lower().." runs things.")
+            tip=boss.name.."? Try "..place..". "..(if C.sites[found].storefront then "Look for "..C.sites[found].storefront.."." else "That's where the "..rank:lower().." runs things.")
         end
-        decide(-1)
+        told()
         rememberTip(r,rank.." / "..boss.name.." / "..place)
         S.say(w,person.name,tip)
-        return bossSite,tip,"name"
+        return found,tip,"name"
     end
     local function updatePlan(w,x,y)
         local plan=w.plan
@@ -1486,7 +1588,7 @@ local function campaign(C, cfg)
                 return score
             end
             local attack=strength(f,from)+(a.support or 0)
-            local defense=strength(other,a.site,true)+crew.defense(w,a.site)+2
+            local defense=strength(other,a.site,true)+crew.defense(w,a.site)+2+3*(a.extra or 0)
             if a.leaderDown then defense-=15 end
             local odds=math.clamp(50+attack-defense+18*(a.lost-a.defeated)+S.territoryEdge(w,a),5,92)
             result=pick(w,100)<=odds
@@ -1528,7 +1630,9 @@ local function campaign(C, cfg)
                 return "held"
             end
             b.head.wins+=1
+            local ours=b.owner==CREW and spoken(b.head)
             S.say(w,"Dispute",b.head.name.." held "..C.sites[a.site].label.." against "..C.groups[a.attacker].label..".",a.site,b.head.name.." has now won "..b.head.wins..(if b.head.wins==1 then " fight" else " fights").." for "..C.groups[b.owner].label..".",nil,{lost=a.lost})
+            if ours then w.feed[1].voice={"held",ours} end
             return "held"
         end
     end
@@ -1653,6 +1757,7 @@ local function campaign(C, cfg)
         E.commit(w,e)
     end
     function S.arrive(w,e)
+        tactics.spotted(w,e)
         if e.pendingDiscovery then
             e.pendingDiscovery=nil
             discovered(w,e)
@@ -1742,10 +1847,16 @@ local function campaign(C, cfg)
             end
             if reprisal and pick(w,100)>35 then reprisal=nil end
         end
+        -- A family that plans to hit you sends scouts first.
+        local scout
+        local from=not (funeral or reprisal or remembered or job or meeting or quietOnly or service) and mystery and visiting and tactics.scouts(w)
+        if from then
+            for k,b in ipairs(w.bases) do if b.owner==from and available(k,b) then scout=k break end end
+        end
         -- The native street hook supplies an actor already in the world.
         -- Only cast an officer who fits that actor. A managed visit can
         -- instead request the known officer's own model.
-        local i=funeral or reprisal or at or choose(w,function(k,b)
+        local i=funeral or reprisal or at or scout or choose(w,function(k,b)
                 return available(k,b) and (visiting or not model or C.isWoman(b.head)==(C.womanModel(model)~=nil))
             end,
             function(k,b)
@@ -1767,6 +1878,7 @@ local function campaign(C, cfg)
         if (job and not travel or quietOnly) and not quiet then return end
         local friend
         if reprisal then kind="Reprisal"
+        elseif scout then kind="Patrol" party=math.clamp(party,2,3)
         elseif quiet then
             kind="Reunion"
             if party>1 or (read and read.escort and cfg.alone<100) then friend=S.companion(i,person) end
@@ -1804,9 +1916,10 @@ local function campaign(C, cfg)
         w.event={kind=kind,site=i,owner=b.owner,uid=b.head.uid,person=person.uid,name=person.name,
             party=party,rival=rival,ends=w.t+cfg.eventTime,x=x,y=y,z=z}
         if job then w.event.job=job.uid end
+        w.event.scout=scout and true or nil
         if quiet then w.event.quiet=true w.event.friend=friend end
         w.event.visiting=visiting or nil
-        if mystery and visiting and not reprisal and not quiet and not job then E.choose(w,w.event,person,remembered,pick,S,loss) end
+        if mystery and visiting and not reprisal and not quiet and not job and not scout then E.choose(w,w.event,person,remembered,pick,S,loss) end
         -- Pick a quiet alternative before charging the family or creating actors.
         local kind=w.event.kind
         if (kind=="DriveBy" and not enabled(w,"drive")) or
@@ -1885,6 +1998,7 @@ local function campaign(C, cfg)
     function S.update(w,dt,x,y,calendar,fighting,night,liveRaid)
         w.t+=dt
         clearHomeRaid(w)
+        S.favors(w)
         -- Prior per-award holds are already included in pending.
         w.johnCredits=nil
         if not w.payAt and (calendar~=false or w.lastCalendar) then
@@ -1932,6 +2046,7 @@ local function campaign(C, cfg)
                     w.families[CREW].wins+=1
                     S.news(w,"Crew arrival","",i)
                     S.say(w,"Crew",C.sites[i].label.." is yours. $"..C.sites[i].rate.." per cycle.")
+                    if not b.head.due then w.feed[1].voice={"site",spoken(b.head)} end
                 end
                 continue
             end

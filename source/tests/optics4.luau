@@ -4,6 +4,7 @@ local binoculars,variant,rifle=0x9B1C613C,0x11112222,0x33334444
 local item,read,first,aim,render,gameplay=rifle,true,true,true,8,8
 local reads,checks,cameras=0,0,0
 local failed=false
+local scoped,snipers=0x55556666,true
 local lastPed,lastBuffer
 local function native(name,sig,h,out,slot,flag)
     if name=="WEAPON::GET_CURRENT_PED_WEAPON" then
@@ -19,6 +20,9 @@ local function native(name,sig,h,out,slot,flag)
         checks+=1
         if failed then return end
         return if h==variant then 1 else 0
+    elseif name=="WEAPON::_IS_WEAPON_SNIPER" then
+        assert(sig=="u32->b" and h==item)
+        return snipers and h==scoped
     end
     cameras+=1
     if name=="CAMERA::IS_FIRST_PERSON_AIM_CAM_ACTIVE" then assert(sig=="->b") return first end
@@ -78,4 +82,15 @@ render=1
 assert(select(2,raised(other,520))==300)
 render=0/0
 assert(select(2,raised(other,580))==150,"bad FOV should retain the baseline for a verified aim camera")
+-- A camera works like binoculars. A scoped rifle only while you look through the scope.
+raised=Optics(native) lastBuffer=nil read,failed=true,false
+item,first,aim,render=0xA6023444,false,false,50 assert(not raised(me,1000))
+aim=true assert(raised(me,1100) and select(4,raised(me,1100))=="camera")
+for n,gun in ipairs({0x2F824957,0xF6F083A9,0xACBF3E81,scoped}) do
+    item,aim,render=gun,true,50 assert(not raised(me,2000*n),"aiming without the scope")
+    render=12 assert(raised(me,2000*n+100) and select(4,raised(me,2000*n+100))=="scope")
+end
+snipers=nil raised=Optics(native) lastBuffer=nil item,render=0x2F824957,12 assert(raised(me,1),"the known rifles must not need VISE's check")
+item=rifle assert(not raised(me,500))
+print("PASS cameras and scoped rifles identify people too")
 print("PASS optical range, FOV fallback, aim, equipment cache, switching, failed reads")

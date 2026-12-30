@@ -135,7 +135,7 @@ local function storyActor(call,h)
 end
 function service.quote(vise,call,h)
     local native=vise.native
-    if not vise.story or not native or not native.resolve then return nil end
+    if not native or not native.resolve then return nil end
     for _,name in ipairs({"VISE::_BANK_ROOM","VISE::_BANK_CREDIT","VISE::_GET_BANK_BALANCE"}) do
         local ok,id=pcall(native.resolve,name)
         if not ok or not id then return nil end

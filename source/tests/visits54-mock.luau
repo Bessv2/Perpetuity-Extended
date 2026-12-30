@@ -1,4 +1,4 @@
-local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local function getLibs(vise)
 local nav=(function()
 --!strict
@@ -2576,10 +2576,11 @@ cfg.firstText=0.2
 cfg.wars=false
 cfg.encounters=false
 local S=Systems(World,cfg)
+cfg.key="F3" -- these tests press F3
 local w=S.new(645)
 local store=w
 local otherKeys={}
-local loadNumber,loadedSlot,slotReplies=1,"SARC0015",true
+local loadNumber,loadedSlot,unread=1,"CAMP0015",nil
 local extraSlots={}
 local target
 local tick,render,unload,logs,key
@@ -2592,7 +2593,7 @@ if not w.job then
     S.offer(w,site.x,site.y)
     w.options=nil w.seenSites=nil
 end
-local player={x=site.x+500,y=site.y,z=site.z}
+local player={x=site.x+500,y=site.y,z=site.z,model="0X6B13B6B43F959856"}
 local entities={[p]=player}
 local markers,credits,tasked=0,0,0
 local routes,pinX,pinY=0,nil,nil
@@ -2606,23 +2607,14 @@ local prompts={}
 local gameButtons,gameAxes={},{}
 local focus,visible,meter=false,true,100
 local pausedGame,frontEnd,realTime,screenX=false,false,0,.55
-local listeners,result={},nil
-local padWatch=false
-local function emit(name,q)
-    if name=="inperpetuity.pad.watch" then padWatch=q.active return 0 end
-    if name=="inperpetuity.slots.query" then
-        if slotReplies then listeners["inperpetuity.slots.current"]({generation=loadNumber,slot=loadedSlot}) end
-        return 1
-    end
-    if name=="inperpetuity.bank.ping" then listeners["inperpetuity.bank.ready"]({version=1}) return 0 end
-    local ledger=if loadedSlot=="SARC0015" then store else extraSlots[loadedSlot..".campaign"]
-    assert(name=="inperpetuity.bank.request" and ledger.transfer.id==q.id and ledger.transfer.amount==q.amount)
-    assert(not result and q.id>0)
-    local n=math.min(2000000-bank,q.amount)
-    result={id=q.id,status=if n==0 then "full" else "paid",amount=n,before=bank,after=bank+n}
+local function emit(name) error("Extended needs only VISE, but asked a plugin for "..name) end
+local function credit(n)
+    local ledger=if loadedSlot=="CAMP0015" then store else extraSlots[loadedSlot..".campaign"]
+    assert(ledger.transfer.id>0 and ledger.transfer.amount==n)
+    n=math.min(2000000-bank,n)
     bank+=n
     if n>0 then credits+=1 end
-    return 0 -- VISE only counts Luau listeners
+    return n
 end
 local labelNames,blips,styles,looks={},{},{},{}
 local labelSeq=100
@@ -2663,7 +2655,7 @@ local function native(name,sig,...)
         if sig~="i32,u32->" or select("#",...)~=2 or a~=0 or type(b)~="number" then
             badPad=name return
         end
-        exclusive[b]=true
+        badPad=name.." must not reserve buttons"
         return
     end
     if name=="CAMERA::IS_GAMEPLAY_CAM_RENDERING" or name=="PLAYER::IS_PLAYER_CONTROL_ON" then return true end
@@ -2681,6 +2673,10 @@ local function native(name,sig,...)
     if name=="MISC::_GET_PAUSE_STATE_FLAGS" then return pausedGame end
     if name=="GRAPHICS::_IS_ANIMPOSTFX_STACKHASH_PLAYING" then return frontEnd end
     if name=="PLAYER::PLAYER_PED_ID" then return p end
+    if name=="VISE::_GET_BANK_BALANCE" then return bank end
+    if name=="VISE::_BANK_ROOM" then return 2000000-bank end
+    if name=="VISE::_BANK_CREDIT" then return credit(a) end
+    if name=="VISE::_STORY_SAVE_WRITE_COUNT" then return "0" end
     if name=="PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY" then
         if target then buffer.writestring(b,0,target,16) return true end
         return false
@@ -2844,11 +2840,11 @@ end
 local fake={
     perf={now_ms=function() return realTime end},
     storage={get=function(k)
-        local key=k:match("^SARC0015%.(.+)$")
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then return extraSlots[k] end
         return if key==cfg.saveKey then store else otherKeys[key]
-    end,set=function(k,v)
-        local key=k:match("^SARC0015%.(.+)$")
+    end,set=function(k,v) require("./lib/vise-storage").check(k,v)
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then extraSlots[k]=v
         elseif key==cfg.saveKey then store=v else otherKeys[key]=v end
         return true
@@ -2861,9 +2857,17 @@ local fake={
             bounds(x,y,measure(s,id))
             table.insert(drawn,s)
         end},
-    events={on=function(name,f) listeners[name]=f return 1 end,emit=emit},
+    events={on=emit,emit=emit},
     gameui={
-        save_get=function() return loadNumber,nil end,
+        save_get=function(name)
+            assert(name=="Perpetuity Extended")
+            return loadNumber,if unread then nil else loadedSlot,unread
+        end,
+        save_set=function(_,gen,tag)
+            if gen~=loadNumber or unread then return false,"not_found" end
+            loadedSlot=tag
+            return true
+        end,
         text_key=function(s) labelSeq+=1 labelNames[labelSeq]=s return labelSeq end,
         text_key_release=function(i) labelNames[i]=nil return true end,
         map={style_add=function(name,v)
@@ -2883,7 +2887,6 @@ local function advance(n,k)
     key=k
     for _=1,n do
         if not repeated then time+=125 end
-        if result then local msg=result result=nil listeners["inperpetuity.bank.result"](msg) end
         table.clear(controls)
         table.clear(prompts)
         table.clear(exclusive)
@@ -2892,7 +2895,7 @@ local function advance(n,k)
         drawn={}
         render()
         key=nil
-        assert(not table.find(drawn,"Perpetuity paused"),tostring(logs))
+        assert(not table.find(drawn,"Perpetuity Extended paused"),tostring(logs))
     end
 end
 local function sees(label)
@@ -2921,7 +2924,7 @@ local function checkCapture()
         assert(controls[h] and prompts[h],string.format("Button leaked on gameplay or frontend %08X",h))
     end
     for _,h in ipairs({0x080B8809,0xAC4BD4F1,0xD0842EDF,0xF78D7337,0x9469BE68}) do
-        assert(prompts[h] and controls[h] and exclusive[h],"Selection action not captured")
+        assert(prompts[h] and controls[h],"Selection action not captured")
     end
     -- Both movement axes, arrow keys, camera, driving, context and HUD.
     for _,h in ipairs({0x4D8FB4C1,0xFDA83190,0x8FD015D8,0x7065027D,0xA987235F,0xD2047988,
@@ -3138,7 +3141,7 @@ do
     local first,a=S.memorial(w,owner)
     local second,b=S.memorial(w,other)
     w.rng=100
-    local _,_,key=S.question(w,w.bases[1].head,owner,"Officer","orders",100,{})
+    local _,_,key=S.tell(w,w.bases[1].head,owner,"orders",{})
     assert(key=="memorial" and first.revealed and not w.plan)
     second.revealed=true
     player.x,player.y,player.z=a.x+205,a.y,a.z ground=a.z
@@ -3151,5 +3154,54 @@ do
     player.x=w.event.x+5 advance(3)
     assert(w.event.approached and not findMarker("Funeral / "..a.label) and findMarker("Funeral / "..b.label))
     finish()
+end
+local function PIC() end
+-- Walk up to someone who is only standing around, and talk.
+do
+    S.event=function(...)
+        local commit=original(...)
+        local e=w.event
+        if e then e.kind="Hangout" e.quiet=nil e.rival=nil e.friend=nil e.scout=nil e.party=2 end
+        if commit then return function(actors) cast=actors commit(actors) end end
+    end
+    raise("Hangout")
+    local h=cast[1].h
+    player.x,player.y,player.z=entities[h].x+2,entities[h].y,entities[h].z
+    advance(6)
+    local before=w.event.ends
+    advance(1,cfg.intelKey)
+    drawn={} render()
+    assert(table.find(drawn,S.displayName(cast[1].identity)),"no talk opened")
+    PIC("street")
+    local line=table.concat(drawn," / ")
+    assert(line:find("I'll leave you to it",1,true) or line:find("Leave me",1,true) or line:find('"',1,true),line:sub(1,500))
+    advance(8) assert(w.event and w.event.ends>=before)
+    advance(1,"BACKSPACE") advance(2)
+    finish()
+end
+-- Scouts meet you like any patrol. Stopping all of them pushes the raid back once.
+do
+    local mine
+    for i,base in ipairs(w.bases) do if base.owner~="M7" and base.owner~="Vacant" and not base.head.due and not base.vacantUntil then mine=i break end end
+    w.bases[mine].owner="Crew"
+    w.war=nil w.job=nil w.claim=nil w.losses=nil
+    S.event=function(...)
+        local commit=original(...)
+        if commit then return function(actors) cast=actors commit(actors) end end
+    end
+    w.plan={site=mine,uid=w.bases[mine].head.uid,attacker="M7",at=(w.lastCalendar or w.world)+90000}
+    local due=w.plan.at
+    player.x,player.y,player.z=site.x+500,site.y,site.z ground=site.z
+    for _=1,200 do cfg.encounters=true w.tension=100 w.encounterAt=math.min(w.encounterAt,w.t) advance(1) if w.event then break end end
+    advance(6)
+    local e=w.event
+    assert(e and e.scout and e.owner=="M7","no scouts: "..tostring(e and e.kind).." "..tostring(logs))
+    local lead=cast[1].h
+    player.x,player.y,player.z=entities[lead].x+4,entities[lead].y,entities[lead].z
+    advance(8)
+    assert(e.approached and w.plan and w.plan.scouted and w.plan.at==due,tostring(e.approached).." "..tostring(w.plan and w.plan.scouted))
+    entities[lead].dead=true advance(2)
+    assert(w.plan and w.plan.at==due+6*3600,"killing the scouts changed nothing")
+    advance(10) assert(w.plan.at==due+6*3600)
 end
 print("PASS ground fallback, camera-safe staging, mystery labels, identity handoff, informant, ambush, funeral, deal, defection and paid recruitment")

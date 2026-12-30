@@ -1,6 +1,6 @@
 -- VISE permanently retains each distinct text even after its final release.
-local lib=require("../release/Perpetuity/scripts/lib/inperpetuity_content")
-local Sfn,C,cfg=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local lib=require("../release/Extended/scripts/lib/perpetuityextended_content")
+local Sfn,C,cfg=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local S=Sfn(C,cfg)
 local words,refs={},{}
 local total,serial=0,0
@@ -128,3 +128,15 @@ do
     map.stop()
 end
 print("PASS pending handoff uses GTA's teal clock without a custom plate")
+
+-- Real Florida Overhaul's names reach the map. The mod keeps comparing GTA's.
+do
+    local w=S.new(5)
+    w.job=nil w.options={sites=true} w.world=0 w.t=0 w.lastCalendar=nil
+    local map=lib.mapMarkers(vise,nav,C,noop,S,cfg,function(s) return (s:gsub("Finish site objectives","Renamed objectives")) end)
+    w.options.sites=false
+    w.claim={site=1,tasks="1/2"}
+    map.update(w)
+    assert(refs[assert(words["Renamed objectives"],"caption not renamed")]==1)
+    print("PASS map captions use the player's names")
+end

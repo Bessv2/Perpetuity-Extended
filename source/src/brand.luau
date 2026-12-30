@@ -1,4 +1,5 @@
--- A compact pen drawing for the corner of the menu. All curves are sampled
+-- The corner of the menu: the logo's picture file, or this compact pen drawing
+-- when VISE can't draw files. All curves are sampled
 -- once. The renderer only needs the same lines and fills as the rest of F3.
 local paths={}
 local function stroke(p)
@@ -50,7 +51,12 @@ local function palm(line,x,y,size,c)
         mark(p[1],p[2],p[3],p[4],1.6)
     end
 end
-return function(rect,dot,line,night,white)
+-- k: the page's drawing helpers. small: the narrow rail, which draws at 58 percent.
+return function(k,small)
+    -- The first tab of the wide rail starts at 116.
+    local w=if small then 206 else 236
+    if k.image and k.image("PerpetuityExtendedArt/logo.png",if small then 7 else 26,if small then 14 else 9,w,w*228/538) then return end
+    local rect,dot,line,night,white=k.rect,k.dot,k.line,k.night,k.white
     dot(100,54,47,rust)
     for i=0,5 do
         local y=48+i*8
@@ -64,4 +70,5 @@ return function(rect,dot,line,night,white)
     palm(line,122,32,.57,night)
     for _,p in ipairs(paths) do line(p[1]+6,p[2]+2,p[3]+6,p[4]+2,shade,p[5]+2.5) end
     for _,p in ipairs(paths) do line(p[1]+5,p[2],p[3]+5,p[4],white,p[5]) end
+    if not small then k.label("Extended",207,60,100,white,k.face(23,2)) end
 end

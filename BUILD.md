@@ -1,4 +1,29 @@
-# Building Perpetuity 0.5.16 Alpha
+# Building Perpetuity Extended
+
+Extended is scripts only and runs on VISE without a plugin. Install Node.js, keep the repository in a short path such as `C:\src\Extended`, and run this from the repository root.
+
+    powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\build.ps1
+
+The ZIP and the setup file appear in `build`. The build also runs [the setup tests](setup/test-setup.ps1) on made-up runner folders, which takes about a minute. The version is at the top of [the packager](source/build.cjs). To test, run `luau` on each file in `source/tests` from that folder after packaging. `campaign.luau` is a template and only runs as `source/release/Extended/tests/Run.luau`.
+
+## Mod managers
+
+Publish the ZIP and [Perpetuity-Extended-Setup.cmd](setup/Perpetuity-Extended-Setup.cmd) as two separate files. Keep these rules, which come from the managers' own code. The build checks the ones about the ZIP.
+
+- VISE Manager refuses a ZIP that contains a `.cmd`, `.ps1` or other program.
+- Tequila copies loose text files into `scripts`, where they clash with other mods. Only names starting with README, LICENSE or CHANGELOG are safe, so INSTALL.txt is packed as README.txt.
+- Mangrove picks a release's file by itself only if there is one ZIP.
+- All of them read `scripts`. Tequila's Mods page doesn't read VISE's `packages` folder.
+
+## Changing the mod
+
+VISE refuses a script file over 256 KiB, so the mod is split into files that load each other. The `files` table in [the packager](source/build.cjs) lists them from the bottom up. Each row names the source files it holds, the packaged files it loads and what it gives to the rows below. A row can only load rows above it. The packager stops when a file passes 230,000 bytes.
+
+Give a new feature its own source file and, if it is sizeable, its own row. The setup file and mod managers pick up any `scripts/lib/perpetuityextended_*.luau` by themselves. To bring in a newer original release, fetch `upstream` and merge its `main`.
+
+The rest of this page is the original author's guide to the plugin and Setup, which Extended doesn't use.
+
+## The original's build
 
 Setup uses the VISE paths in `installer/Payload.cs` to detect a complete installation for Perpetuity-only mode. This check permits writing only Perpetuity files. Keep the normal loader verification and replacement rules separate.
 
@@ -31,7 +56,7 @@ The installer checks the most recent 30 public releases for the highest numeric 
 ## Where to edit
 
 - [Luau modules](source/src) cover gameplay, menus, contracts and the simulation. [The packager](source/build.cjs) enforces the VISE script size limit.
-- [Art and audio](source/art) contain the portrait, fonts and sound cues.
+- [Art and audio](source/art) contain the logo, the pictures of John Dog, fonts and sound cues. After changing a drawing in `art/svg`, such as `john-letter.svg`, export it again as `john-letter-128.png` and run `node source/art/make-john.cjs`.
 - [Native plugin](native/README.md) covers story slots, input fallback and the payment adapter.
 - [Installer](installer) contains the Windows installer and baseline file manifest.
 - [Tests](source/tests) include simulation scenarios and mock host fixtures.

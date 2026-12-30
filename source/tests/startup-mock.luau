@@ -1,4 +1,4 @@
-local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local function getLibs(vise)
 local nav=(function()
 --!strict
@@ -2576,10 +2576,11 @@ cfg.firstText=0.2
 cfg.wars=false
 cfg.encounters=false
 local S=Systems(World,cfg)
+cfg.key="F3" -- these tests press F3
 local w=S.new(645)
 local store=w
 local otherKeys={}
-local loadNumber,loadedSlot,slotReplies=1,"SARC0015",true
+local loadNumber,loadedSlot,unread=1,"CAMP0015",nil
 local extraSlots={}
 local target
 local tick,render,unload,logs,key
@@ -2592,7 +2593,7 @@ if not w.job then
     S.offer(w,site.x,site.y)
     w.options=nil w.seenSites=nil
 end
-local player={x=site.x+500,y=site.y,z=site.z}
+local player={x=site.x+500,y=site.y,z=site.z,model="0X6B13B6B43F959856"}
 local entities={[p]=player}
 local markers,credits,tasked=0,0,0
 local routes,pinX,pinY=0,nil,nil
@@ -2606,23 +2607,14 @@ local prompts={}
 local gameButtons,gameAxes={},{}
 local focus,visible,meter=false,true,100
 local pausedGame,frontEnd,realTime,screenX=false,false,0,.55
-local listeners,result={},nil
-local padWatch=false
-local function emit(name,q)
-    if name=="inperpetuity.pad.watch" then padWatch=q.active return 0 end
-    if name=="inperpetuity.slots.query" then
-        if slotReplies then listeners["inperpetuity.slots.current"]({generation=loadNumber,slot=loadedSlot}) end
-        return 1
-    end
-    if name=="inperpetuity.bank.ping" then listeners["inperpetuity.bank.ready"]({version=1}) return 0 end
-    local ledger=if loadedSlot=="SARC0015" then store else extraSlots[loadedSlot..".campaign"]
-    assert(name=="inperpetuity.bank.request" and ledger.transfer.id==q.id and ledger.transfer.amount==q.amount)
-    assert(not result and q.id>0)
-    local n=math.min(2000000-bank,q.amount)
-    result={id=q.id,status=if n==0 then "full" else "paid",amount=n,before=bank,after=bank+n}
+local function emit(name) error("Extended needs only VISE, but asked a plugin for "..name) end
+local function credit(n)
+    local ledger=if loadedSlot=="CAMP0015" then store else extraSlots[loadedSlot..".campaign"]
+    assert(ledger.transfer.id>0 and ledger.transfer.amount==n)
+    n=math.min(2000000-bank,n)
     bank+=n
     if n>0 then credits+=1 end
-    return 0 -- VISE only counts Luau listeners
+    return n
 end
 local labelNames,blips,styles,looks={},{},{},{}
 local labelSeq=100
@@ -2663,7 +2655,7 @@ local function native(name,sig,...)
         if sig~="i32,u32->" or select("#",...)~=2 or a~=0 or type(b)~="number" then
             badPad=name return
         end
-        exclusive[b]=true
+        badPad=name.." must not reserve buttons"
         return
     end
     if name=="CAMERA::IS_GAMEPLAY_CAM_RENDERING" then return true end
@@ -2683,6 +2675,10 @@ local function native(name,sig,...)
     if name=="MISC::_GET_PAUSE_STATE_FLAGS" then return pausedGame end
     if name=="GRAPHICS::_IS_ANIMPOSTFX_STACKHASH_PLAYING" then return frontEnd end
     if name=="PLAYER::PLAYER_PED_ID" then return p end
+    if name=="VISE::_GET_BANK_BALANCE" then return bank end
+    if name=="VISE::_BANK_ROOM" then return 2000000-bank end
+    if name=="VISE::_BANK_CREDIT" then return credit(a) end
+    if name=="VISE::_STORY_SAVE_WRITE_COUNT" then return "0" end
     if name=="PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY" then
         if target then buffer.writestring(b,0,target,16) return true end
         return false
@@ -2846,11 +2842,11 @@ end
 local fake={
     perf={now_ms=function() return realTime end},
     storage={get=function(k)
-        local key=k:match("^SARC0015%.(.+)$")
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then return extraSlots[k] end
         return if key==cfg.saveKey then store else otherKeys[key]
-    end,set=function(k,v)
-        local key=k:match("^SARC0015%.(.+)$")
+    end,set=function(k,v) require("./lib/vise-storage").check(k,v)
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then extraSlots[k]=v
         elseif key==cfg.saveKey then store=v else otherKeys[key]=v end
         return true
@@ -2863,9 +2859,17 @@ local fake={
             bounds(x,y,measure(s,id))
             table.insert(drawn,s)
         end},
-    events={on=function(name,f) listeners[name]=f return 1 end,emit=emit},
+    events={on=emit,emit=emit},
     gameui={
-        save_get=function() return loadNumber,nil end,
+        save_get=function(name)
+            assert(name=="Perpetuity Extended")
+            return loadNumber,if unread then nil else loadedSlot,unread
+        end,
+        save_set=function(_,gen,tag)
+            if gen~=loadNumber or unread then return false,"not_found" end
+            loadedSlot=tag
+            return true
+        end,
         text_key=function(s) labelSeq+=1 labelNames[labelSeq]=s return labelSeq end,
         text_key_release=function(i) labelNames[i]=nil return true end,
         map={style_add=function(name,v)
@@ -2887,7 +2891,6 @@ local function advance(n,k)
     key=k
     for _=1,n do
         if not repeated then time+=125 end
-        if result then local msg=result result=nil listeners["inperpetuity.bank.result"](msg) end
         table.clear(controls)
         table.clear(prompts)
         table.clear(exclusive)
@@ -2896,7 +2899,7 @@ local function advance(n,k)
         drawn={}
         render()
         key=nil
-        assert(not table.find(drawn,"Perpetuity paused"),tostring(logs))
+        assert(not table.find(drawn,"Perpetuity Extended paused"),tostring(logs))
     end
 end
 local function sees(label)
@@ -2925,7 +2928,7 @@ local function checkCapture()
         assert(controls[h] and prompts[h],string.format("Button leaked on gameplay or frontend %08X",h))
     end
     for _,h in ipairs({0x080B8809,0xAC4BD4F1,0xD0842EDF,0xF78D7337,0x9469BE68}) do
-        assert(prompts[h] and controls[h] and exclusive[h],"Selection action not captured")
+        assert(prompts[h] and controls[h],"Selection action not captured")
     end
     -- Both movement axes, arrow keys, camera, driving, context and HUD.
     for _,h in ipairs({0x4D8FB4C1,0xFDA83190,0x8FD015D8,0x7065027D,0xA987235F,0xD2047988,
@@ -2988,7 +2991,7 @@ advance(8)
 advance(1,"F3") sees("Options")
 loggedOnce("Free roam active")
 
-local service=require("../release/Perpetuity/scripts/lib/inperpetuity_content").services
+local service=require("../release/Extended/scripts/lib/perpetuityextended_content").services
 local actor=ordinary("PLAYER::PLAYER_PED_ID","->h")
 local state={clock=100}
 playing=false
@@ -3000,3 +3003,28 @@ state.camera=nil state.clock=600
 assert(service.targetReady(fake.native.call,state,actor),"valid NPC target query blocked by invalid interaction")
 assert(not service.targetReady(fake.native.call,state,string.rep("\0",16)))
 print("Cold load, start conditions, logs, timers, F3 and target checks passed")
+do -- Change story saves with the shipped mod running. Each one keeps its own campaign.
+    local function who(c) return c.bases[1].head.uid..c.bases[1].head.name..c.bases[2].head.name..c.bases[3].head.name end
+    local first=who(store)
+    local function load(tag) loadNumber+=1 loadedSlot=tag advance(400) end
+    load(nil)
+    assert(loadedSlot=="CAMP0016" and extraSlots.campaigns==16 and extraSlots.unsaved=="CAMP0016")
+    local second=assert(extraSlots["CAMP0016.campaign"],"a new save got no campaign")
+    local other=who(second)
+    assert(other~=first and second.jobs==0,"the new save copied the first campaign")
+    assert(who(store)==first,"the first campaign was replaced")
+    load("CAMP0015")
+    assert(loadedSlot=="CAMP0015" and who(store)==first and extraSlots.campaigns==16)
+    load("CAMP0016")
+    assert(loadedSlot=="CAMP0016" and who(extraSlots["CAMP0016.campaign"])==other)
+    -- A story save from before the mod's own data was cleared starts a clean campaign.
+    load("CAMP0021")
+    local clean=assert(extraSlots["CAMP0021.campaign"],"an old save without its data got no campaign")
+    assert(loadedSlot=="CAMP0021" and clean.jobs==0 and clean.pending==0 and who(clean)~=first and who(clean)~=other)
+    load("CAMP0016") assert(who(extraSlots["CAMP0016.campaign"])==other)
+    unread="not_read"
+    load(nil)
+    assert(loadedSlot==nil and extraSlots.campaigns==21)
+    assert(table.concat(drawn," "):find("couldn't read this story save",1,true))
+    print("PASS switching story saves keeps two campaigns apart and never guesses")
+end

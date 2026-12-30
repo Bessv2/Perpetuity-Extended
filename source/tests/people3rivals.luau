@@ -19,8 +19,8 @@ local apply=rivals(call,function(h) return rows[h]~=nil end,nil,{me="player"})
 local function person(id,tier,trait,aim,hurt)
     local row={hp=100,max=100,aim=aim}
     rows[id]=row
-    local a={identity={uid=id,tier=tier,trait=trait},h=id}
-    apply(a,hurt)
+    local a={identity={uid=id,trait=trait},h=id}
+    apply(a,hurt,tier and {active=true,uid=id,rank=({"Member","Captain","Boss"})[tier]})
     return row,a
 end
 local one=person(1,1,"Cautious")
@@ -36,4 +36,4 @@ assert(person(4,1,"Bold",93).aim==93)
 assert(not person(5,2,"Bold",nil,true).ability)
 assert(not person("player",3,"Bold").ability)
 assert(not person(7,nil,"Bold").ability)
-print("PASS tiered rival ability and aim, preserved marksmanship, no restacking or player buffs")
+print("PASS tiered target ability and aim, preserved marksmanship, no restacking or player buffs")

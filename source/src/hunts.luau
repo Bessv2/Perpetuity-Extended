@@ -4,6 +4,7 @@ local legacy=Districts or require("./districts")
 local places=Venues or require("./venues")
 local files=Cases or require("./cases")
 local tips=Tips or require("./tips")
+local Guests=Guests or require("./guestjobs")
 local looks={
     "0x37E46824DE0001A9","0xFD8BE3600D59CC8B","0x58F87C69C353258B","0x69BE63292F881387",
     "0xBE1A87B5EF38F084","0x96826311FB061B98","0x702D0B73C40FB133","0x667AC671EED6C152",
@@ -11,7 +12,9 @@ local looks={
     "0x063E0E008CDC82EE","0x3B629271B16A085E","0xD8AB84D6E479A62A","0x5E71AA00C46D8770",
     "0xE3A0F6A3A5986648"
 }
-local H={}
+local H={guests=Guests}
+-- A job from another mod, with a face from the same crowd as John's targets.
+function H.added(w,spec) return Guests.make(w,spec,looks) end
 local rates={1,2.25,4,7,12}
 -- Active flow includes unlocked side content from earlier chapters. Only
 -- the furthest main-story node is evidence for a new quote.
@@ -99,6 +102,7 @@ local function venue(h)
     return (if h.edition==2 then places else legacy)[h.index]
 end
 function H.valid(j)
+    if j.added then return Guests.valid(j) end
     local h=j.hunt
     return type(h)=="table" and j.site==0 and j.owner=="Civilian" and files[j.chapter] and j.name==files[j.chapter].name
         and venue(h) and venue(h).label==h.label and type(h.seed)=="number" and type(h.guards)=="number"
@@ -142,17 +146,23 @@ local function directions(h)
     local r=limit*(.53+.38*(h.seed*.1732%1))
     return "I'd start "..H.sector(h,h.x+r*math.cos(angle),h.y+r*math.sin(angle)).."."
 end
-function H.brief(h,chapter)
+function H.brief(h,chapter,j)
     local p=files[chapter]
     local num=({[2]="two",[3]="three",[4]="four"})[h.guards]
     local clue=directions(h)
     local route=if clue then clue:gsub("the pin",function() return h.label end) else h.label.."."
     if h.street then route..=" The nearest road is "..h.street.."." end
+    if j then return j.name..". "..route..(if num then " Count on "..num.." guards." else "") end
     -- A receipt points straight at a catalog row. Only a live job has an
     -- index, and the earlier catalog kept the tip in a separate array.
     local v=h.index and venue(h)
     local tip=h.tip or (v and v.tip) or tips[h.index or table.find(legacy,h)]
     local color=if tip then " "..tip else ""
     return p.name..". "..route..color..(if num then " Count on "..num.." guards." else "").."  "..p.life.." "..p.lie
+end
+-- What John knows about a target from his own letters.
+function H.about(j)
+    local p=j and not j.added and files[j.chapter]
+    return if p and p.name==j.name then p else nil
 end
 return H

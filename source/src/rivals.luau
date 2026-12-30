@@ -1,11 +1,12 @@
--- Preview and combat use the same rank floor. A job does not confer a
--- permanent rivalry, and a personal rival never gets two sets of bonuses.
+-- Only contract targets, their own bodyguards and gang bosses are stronger
+-- than GTA made them. Preview and combat use the same rank floor, and a job
+-- never confers a permanent rivalry.
 local function targetTier(j,p)
     if not j or not p or not p.uid or p.uid~=j.uid or p.fallen or p.due then return end
     local rank=if j.rank=="Boss" then 3 elseif j.rank=="Captain" then 2 else 1
     return math.clamp(math.max(rank,p.tier or 0),1,3)
 end
-local function rivals(call,exists,NPC,rt)
+local function rivals(call,exists,NPC,rt,on)
     local seen={}
     local function armor(h,tier)
         local before=call("PED::_GET_PED_TOTAL_ARMOUR","h->f32",h)
@@ -30,12 +31,15 @@ local function rivals(call,exists,NPC,rt)
         local after=call("PED::_GET_PED_TOTAL_ARMOUR","h->f32",h)
         return type(after)=="number" and after>0
     end
-    local function prepare(a,hurt,job)
+    local function prepare(a,hurt,job,special)
+        if on and not on() then return end
         local h,p=a.h,a.identity
         if not p or p.fallen or p.due or a.checked==p.uid then return end
         -- An officer may already be on screen when the player accepts.
         -- Seeing an ordinary officer during the offer consumes no attempt.
-        local strength=(job and job.active and targetTier(job,p)) or p.tier
+        -- A shared history changes how someone behaves, not how strong they are.
+        local strength=(job and job.active and targetTier(job,p))
+            or (if special=="Boss" then 3 elseif special=="Bodyguard" then 1 else nil)
         if not strength or not h or not exists(h) then return end
         a.checked=p.uid
         if seen[h] then return end
@@ -74,6 +78,6 @@ local function rivals(call,exists,NPC,rt)
         local preset=NPC and NPC.LOADOUTS and NPC.LOADOUTS.POLICE_OFFICER
         if preset and NPC.give_loadout then pcall(NPC.give_loadout,h,preset) end
     end
-    return prepare,targetTier
+    return prepare,function(j,p) if not on or on() then return targetTier(j,p) end end
 end
 return rivals

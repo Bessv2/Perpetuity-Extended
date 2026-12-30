@@ -1,17 +1,7 @@
 -- Exercise the shipped modules and the real campaign serialization path.
-local Systems,C,cfg,_,_,Mail=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
-local lib=require("../release/Perpetuity/scripts/lib/inperpetuity_people")
+local Systems,C,cfg,_,_,Mail=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
+local lib=require("../release/Extended/scripts/lib/perpetuityextended_people")
 local F=lib.features
-do
-    local perf={now_ms=function() return 0 end}
-    for _,events in ipairs({false,{}, {on=function() error("unavailable") end,emit=function() error("unexpected") end},
-        {on=function() return 1 end,emit=function() error("unavailable") end}}) do
-        local status=lib.options.updates({perf=perf,events=events})
-        assert(status.state=="Not checked")
-        status.check()
-        assert(status.state=="Unavailable" and not status.waiting and not status.latest)
-    end
-end
 local S=Systems(C,cfg)
 local function new()
     local w=S.new(53)
@@ -51,7 +41,7 @@ do
     assert(switch(w,"Contracts only"))
     local v={}
     F.view(v,{features=1},w)
-    for i,r in ipairs(v.settings) do assert(r[2]==(if i<=2 then "On" else "Off"),r[1]) end
+    for i,r in ipairs(v.settings) do assert(r[2]==(if i<=2 or r[1]=="Tougher targets" then "On" else "Off"),r[1]) end
     assert(not switch(w,"Gang wars"))
     w=reload(w)
     w.warAt=0
@@ -156,7 +146,7 @@ do
     S.event(w,0,0,0,nil,nil,false,true,false,true,true)
     assert(not w.event and not switch(w,"Drive-bys"))
     assert(switch(w,"Street encounters") and not F.on(w,"drive"))
-    assert(switch(w,"Questioning"))
-    assert(S.questionChance(w,w.bases[3].head,w.bases[3].owner,"Member","orders",100,{})==0)
+    assert(switch(w,"Conversations"))
+    assert(S.knows(w,w.bases[3].head,w.bases[3].owner,"orders",{})==nil)
 end
 print("PASS per-slot gameplay choices, held offers, protected campaigns, raid costs, income and contracts-only play")

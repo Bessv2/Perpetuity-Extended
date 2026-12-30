@@ -149,7 +149,7 @@ local function visit(i,residents,crew,saved,now,attacker,posts,independent)
         end
         for _,p in ipairs(rt.actors) do
             if p.resident then assert(not equipped[p.h] and not ready[p.h],"modified a real resident")
-            else assert(equipped[p.h]==true and ready[p.h],"new fighter missing equipment or prepared twice") end
+            else assert(equipped[p.h]==true and (ready[p.h]==true)==(p.owner==C.player),"new fighter missing equipment, prepared twice, or a rival raider made tougher") end
             if p.role=="raider" and p.owner==C.player then
                 assert(positions[p.h].protected and not p.station and not p.homePost)
             end

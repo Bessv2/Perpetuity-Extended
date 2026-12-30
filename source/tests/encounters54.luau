@@ -106,16 +106,14 @@ local enemy=if b.owner=="M7" then "S4S" else "M7"
 assert(not S.memorial(w,enemy))
 w.plan={attacker=enemy,site=1,uid=boss.uid,at=w.world+10800}
 w.rng=100
-local i,_,key=S.question(w,boss,b.owner,"Officer","orders",100,{})
+local i,_,key=S.tell(w,boss,b.owner,"orders",{})
 assert(i==1 and key=="tip" and not loss.revealed)
 w.plan=nil w.rng=100
 local record={}
-local chance,why=S.questionChance(w,boss,b.owner,"Officer","orders",100,record)
-assert(chance>0 and not why and not loss.revealed and not next(record) and w.rng==100)
+local chance,why=S.knows(w,boss,b.owner,"orders",record)
+assert(chance and not why and not loss.revealed and not next(record) and w.rng==100)
 assert(not E.memorial(w,nil,nil,nil,true))
-local _,_,refusal=S.question(w,boss,b.owner,"Officer","orders",0,{})
-assert(refusal=="orders" and not loss.revealed and not w.plan)
-local pin,answer,result=S.question(w,boss,b.owner,"Officer","orders",100,record)
+local pin,answer,result=S.tell(w,boss,b.owner,"orders",record)
 assert(not pin and result=="memorial" and loss.revealed and not w.plan and not w.event)
 for _,v in ipairs({answer,record.answer}) do
     assert(v:find(loss.name,1,true) and v:find(spot.label,1,true))

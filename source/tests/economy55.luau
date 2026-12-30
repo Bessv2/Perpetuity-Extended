@@ -328,9 +328,6 @@ do
     assert(f.funds==25000 and w.pending==2943 and f.change==7)
     key() assert(not t.funds)
     key(1) key() key()
-    rt.awaiting=11
-    key() assert(not t.funds and commits==3)
-    rt.awaiting=nil
     w.transfer={id=11,amount=100}
     key() assert(not t.funds)
     w.transfer=nil

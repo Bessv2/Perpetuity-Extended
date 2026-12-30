@@ -82,6 +82,7 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call)
             if a.onDefeat==loss then return end
             remaining-=1
             a.onDefeat=loss
+            a.escort=not staffing
             if a.killed then loss() end
         end
         local function posts(x,y,z)
@@ -337,7 +338,7 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call)
         end
         -- A saved wave without a post count predates sized raids. It keeps
         -- its original three posts even when the site's new quota is higher.
-        local quota=if war.wave then war.posts or 3 else defense[minimum]
+        local quota=if war.wave then war.posts or 3 else defense[minimum]+(war.extra or 0)
         -- The opening detail includes residents, injured defenders and
         -- confirmed losses. Never refill a casualty by recounting survivors.
         local posts,onlyStaff=war.lost,true
@@ -429,7 +430,8 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call)
             -- Only prepare our own newly arrived fighters, never residents.
             local preset=NPC.LOADOUTS and NPC.LOADOUTS.POLICE_OFFICER
             if not row.station and preset and NPC.give_loadout then pcall(NPC.give_loadout,h,preset) end
-            call("PED::SET_PED_COMBAT_ABILITY","h,i32->",h,2)
+            -- Rival raiders keep the skill GTA gave them.
+            if localCrew then call("PED::SET_PED_COMBAT_ABILITY","h,i32->",h,2) end
             for _,k in ipairs({7,8,65}) do call("PED::SET_PED_COMBAT_ATTRIBUTES","h,i32,b->",h,k,k==7) end
             call("PED::SET_PED_FLEE_ATTRIBUTES","h,i32,b->",h,0,false)
             s.retries=nil

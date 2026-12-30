@@ -1,4 +1,4 @@
-local Systems,World,Settings=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local Systems,World,Settings=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local Connections=require("../src/connections")
 local function session(seed)
     local S=Systems(World,table.clone(Settings))

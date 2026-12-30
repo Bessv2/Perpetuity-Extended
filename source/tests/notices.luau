@@ -28,7 +28,7 @@ local function fresh()
         N.tick(f.vise,w,rt,f.ui,f.add)
     end
     function f.check(key,count)
-        assert(#f.sounds==count and f.sounds[count]=="InPerpetuityAudio/"..key..".wav",table.concat(f.sounds,", "))
+        assert(#f.sounds==count and f.sounds[count]=="PerpetuityExtendedAudio/"..key..".wav",table.concat(f.sounds,", "))
     end
     function f.open() N.menu(f.vise,w,rt) end
     N.reset(w,rt)
@@ -222,3 +222,38 @@ do
     end
 end
 print("PASS card bounds, all custom marks, entrance and exit spacing")
+do
+    -- Phone style: each message goes to GTA once, after its sound has been picked.
+    local sent,works={},true
+    local function send(n) table.insert(sent,n.title) return works end
+    local list={{title="Turf war",body="a"},{title="Walkthrough: Runs",body="b",shortcut="H or D-pad Left"},{title="Questioning",body="c"}}
+    N.phone(list,.1,"phone",send)
+    assert(#sent==0 and list[1].phone and not list[2].phone and not list[3].phone,"hints with a button stay on screen")
+    N.phone(list,.3,"phone",send)
+    assert(#sent==1 and #list==2 and list[1].title=="Walkthrough: Runs")
+    works=false table.insert(list,{title="Crew",body="d"})
+    N.phone(list,.1,"phone",send) N.phone(list,.3,"phone",send) N.phone(list,.3,"phone",send)
+    assert(#sent==2 and #list==3 and not list[3].phone,"a refused one shows on screen, once")
+    local other={{title="Crew",body="e"}}
+    N.phone(other,.5,"right",send) assert(#sent==2 and #other==1 and not other[1].phone)
+    N.phone(other,.1,"phone",send) N.phone(other,.1,"right",send) assert(not other[1].phone,"changing the setting let go of it")
+    print("PASS messages can go to the phone")
+end
+
+do
+    -- Conversation sounds are quick, follow the same switch and never cut off a longer one.
+    local f=fresh()
+    local function cue(key) N.cue(f.vise,f.w,f.rt,key) end
+    cue("talkopen") f.check("talkopen",1)
+    cue("talkmove") f.check("talkopen",1)
+    f.tick(.5) cue("talkmove") f.check("talkmove",2)
+    f.tick(.1) cue("talkmove") f.check("talkmove",3)
+    f.tick(.1) cue("talkdeal") f.check("talkdeal",4)
+    -- A quick player still hears the answer that matters. Only moving waits its turn.
+    cue("talkmove") f.check("talkdeal",4) cue("talkclose") f.check("talkclose",5)
+    f.tick(5) f.open() f.check("menu",6) cue("talkpick") f.check("menu",6)
+    f.w.options.sounds=false f.tick(5) cue("talkpick") f.check("menu",6)
+    f.w.options.sounds=nil f.vise.audio=nil cue("talkpick")
+    N.cue(f.vise,f.w,{},"talkpick")
+    print("PASS conversation sounds")
+end

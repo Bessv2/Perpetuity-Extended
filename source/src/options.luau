@@ -1,82 +1,6 @@
 local M={}
-local installed="__PERPETUITY_VERSION__"
-local checkRow=17
+local installed,extended="__PERPETUITY_VERSION__","__EXTENDED_VERSION__"
 
--- A check belongs to the running script, never to a campaign or a save slot.
-local function version(s)
-    local a,b,c=s:match("^(%d+)%.(%d+)%.(%d+)$")
-    if a and #a<=5 and #b<=5 and #c<=5 then return (tonumber(a)*100000+tonumber(b))*100000+tonumber(c) end
-end
-local function excerpt(notes)
-    if type(notes)~="string" or #notes>4096 then return nil end
-    local plain=notes:gsub("%[([^%]]+)%]%([^%)]*%)","%1"):gsub("[*#\096]","")
-    -- Skip the installer preamble in release posts when there are actual changes below it.
-    plain=plain:match("^Already have Setup .-\r?\n\r?\n(.+)") or plain
-    plain=plain:gsub("[%c%s]+"," "):match("^%s*(.-)%s*$")
-    return if plain~="" then plain else nil
-end
-function M.updates(vise)
-    local events=vise.events
-    local seq=0
-    local u={state="Not checked",hint="Check GitHub for the latest Windows release and preview its notes. Nothing will be installed."}
-    local function fail(message)
-        u.waiting=nil
-        u.changed=true
-        u.state="Unavailable"
-        u.hint=message
-    end
-    local function response(r)
-        if not u.waiting or type(r)~="table" or r.id~=seq then return end
-        u.waiting=nil
-        u.changed=true
-        local tag=if type(r.tag)=="string" and #r.tag<=24 then r.tag else ""
-        local number=tag:match("^v([%d.]+)%-alpha$") or tag:match("^v([%d.]+)$")
-        local latest=number and version(number)
-        if not latest then
-            fail(if r.error=="package" then "The latest Windows release isn't ready. Try again later."
-                else "Couldn't check GitHub. You can keep playing offline and try again later.")
-            return
-        end
-        u.latest=number..(if tag:find("-alpha",1,true) then " Alpha" else "")
-        u.notes=excerpt(r.notes)
-        if latest>version(installed) then
-            u.state="Update available"
-            u.hint="Close GTA and your runner, then run the Perpetuity installer again to update."
-        elseif latest==version(installed) then
-            u.state="Up to date"
-            u.hint="You're running the latest release of Perpetuity."
-        else
-            u.state="Newer build"
-            u.hint="Your installed build is newer than the latest public release."
-        end
-    end
-    local ready,listener=false,nil
-    if events and events.on and events.emit then
-        ready,listener=pcall(events.on,"inperpetuity.update.result",response)
-    end
-    function u.check()
-        if u.waiting then return end
-        u.latest=nil u.notes=nil
-        seq+=1
-        u.state="Checking..."
-        u.hint="Checking GitHub. You can leave this menu and come back."
-        u.waiting=vise.perf.now_ms()+18000
-        if ready and listener~=false then
-            local ok,result=pcall(events.emit,"inperpetuity.update.check",{id=seq})
-            if ok and result~=false then return end
-        end
-        fail("Update check unavailable. You can still check from Install Perpetuity.exe.")
-    end
-    function u.refresh()
-        if u.waiting and vise.perf.now_ms()>=u.waiting then
-            fail("No response. Try again later or check from Install Perpetuity.exe.")
-        end
-        local changed=u.changed
-        u.changed=nil
-        return changed
-    end
-    return u
-end
 function M.load(w,padInput,C)
     local o=if type(w.options)=="table" then w.options else {}
     -- Upgrade the old label experiment once. Preserve an explicit Off and all later preferences.
@@ -91,115 +15,295 @@ function M.load(w,padInput,C)
     w.options.discovered=o.discovered==true
     w.options.searchTips=o.searchTips~=false
     w.options.easy=o.easy==true
+    w.options.messages=if o.messages=="top" or o.messages=="phone" then o.messages else "right"
+    w.options.texts=o.texts~=false
+    w.options.chat=if o.chat=="useful" or o.chat=="jobs" then o.chat else "all"
+    w.options.route=o.route~=false
+    w.options.summary=o.summary~=false
     w.options.diagnostics=o.diagnostics==true
     w.options.sounds=o.sounds~=false
-    w.options.menuKey=padInput.bind(o.menuKey)
+    w.options.light=o.light==true
+    -- Anything missing here is forgotten on the next load.
+    for _,k in ipairs({"motion","talkPrompts","talkFocus","talkCamera","routines","wages","addedJobs"}) do w.options[k]=o[k]~=false end
+    local key,mark=o.menuKey,nil
+    if padInput.choose then key,mark=padInput.choose(o) end
+    if padInput.bindPad then w.options.menuPad=padInput.bindPad(o.menuPad) end
+    w.options.menuKey,w.options.keyMark=padInput.bind(key),mark
 end
-function M.view(v,w,S,cfg,ui,slot,operations,padInput)
-    if ui.features then Features.view(v,ui,w) return end
-    local o=ui.setting or w.options
-    v.editing=ui.setting~=nil
-    v.title="Options"
-    v.slot=slot
-    v.installed=installed
-    local u=ui.updates
-    v.hotkeys,v.activeKey=padInput.hotkeys,padInput.keyName
-    local seen=0
-    for _,i in ipairs(operations) do if S.discovered(w,i) then seen+=1 end end
-    v.settings={
-        {"Gameplay","Open","Choose Contracts only or switch features on and off individually for this campaign."},
-        {"Operation icons",if o.sites then "All locations" else "Tracked only","Tracked sites and disputes always stay on the game map."},
-        {"Floating names",({"Off","During Focus","Constant"})[o.names],"Hold binoculars steady to record a person in People. Their name stays visible within your normal range. Off hides labels and stops new sightings."},
-        {"Show names for",({"Everyone nearby","Gang members","Nearby leaders","Contract targets"})[o.who],"Choose whose names you see. Gang members includes your crew. Everyone nearby also includes civilians and animals you interact with."},
-        {"Label opacity",o.opacity.."%","Adjust names, roles and disposition together. Lower values make the text more transparent."},
-        {"Name distance",o.nameRange.." m","Applies after lowering binoculars. Binocular range starts at 150 m and increases with zoom up to 300 m. Both require a clear view."},
-        {"Label size",o.nameSize.."%","Resize floating names and details, including through binoculars. The default is 90%. Choose 100% for the original size."},
-        {"Label height",if o.nameHeight==0 then "0" else string.format("%+d",o.nameHeight),"Raise or lower the whole label above each head. Positive values move it up. Zero restores the usual position."},
-        {"Brief alerts",if o.alerts then "On" else "Off","Show jobs, disputes and takeovers. At hostile sites, see the owner and remaining defenders."},
-        {"Last credit",if o.receipts then "On" else "Off","Show the latest confirmed BuckMe deposit in the corner of Contracts."},
-        if cfg.hunts then {"Search reminders",if o.searchTips==false then "Off" else "On","Show a reminder when you enter a contract area."} else {"Contract sites",if o.discovered then "Discovered only" else "All "..#operations,seen.." of "..#operations.." discovered. Visit a site in free roam and let its local gang appear. Existing offers and jobs stay open."},
-        {"Easy contract mode",if o.easy then "On" else "Off","Show the crosshair as soon as you accept a contract. It points to the search area from a distance and follows the target once they appear."},
-        {"Site diagnostics",if o.diagnostics then "On" else "Off","Show nearby ownership, GTA objectives, regrouping and guard counts in the lower right."},
-        {"Menu and event sounds",if o.sounds~=false then "On" else "Off","Play a short sound when you open the menu, receive a contract or hear major news."},
-        {"Map Key","Open","See which gang owns each crest and how to recognize raids, encounters and contract markers."},
-        {"Menu hotkey",o.menuKey,"Choose the key that opens and closes Perpetuity in this save slot. The controller shortcut stays the same."},
-        {"Check for updates",u.state,u.hint},
-        {"Restart mod",if ui.restartConfirm then "Confirm restart" else "Perpetuity",
-            ui.restartError or (if ui.restartConfirm then "Restart now? Your campaign will be saved. Nearby characters may return in new positions. Go back to cancel."
-                else "Save and restart Perpetuity without leaving GTA. Contracts, territory and earnings carry over. Nearby encounters can restart."),true},
+-- Options is a list of short pages. A row has an id, never a number, so adding
+-- one cannot make another do the wrong thing.
+local function on(b) return if b then "On" else "Off" end
+local function cycle(list,value,by) return list[((table.find(list,value) or 1)-1+by)%#list+1] end
+local function find(rows,id) for _,r in ipairs(rows) do if r.id==id then return r end end end
+local pages={}
+local spots={"right","top","phone"}
+local places={right="Right side",top="Top center",phone="Phone notification"}
+local topics={"all","useful","jobs"}
+local topicNames={all="Everything",useful="Jobs and tips",jobs="Jobs only"}
+local index={
+    {id="gameplay",name="Gameplay",about="Choose Contracts only or switch features on and off for this campaign."},
+    {id="screen",name="Look and screen",about="Pick a theme, arrange what stays on screen and set up floating names."},
+    {id="jobs",name="Jobs and alerts",about="Choose how John's jobs guide you and which alerts and sounds you get."},
+    {id="controls",name="Controls",about="Choose the key and the controller buttons that open this menu."},
+    {id="tours",name="Walkthroughs",about="Watch short tours of the jobs, the menu, territory and your crew, as often as you like."},
+    {id="compat",name="Compatibility",about="Check VISE, its limits and the other mods that are running."},
+    {id="about",name="About and restart",about="See your version and campaign, or restart the mod without leaving GTA."},
+}
+M.index=index
+-- The line under each setting. The right side of the page has the whole story.
+M.brief={
+    theme="The colors of the menu and the screen.",accent="The color that marks what you have selected.",
+    arrange="Move, resize, fade or hide what stays on screen.",messages="Where the mod's own messages show up.",
+    light="Do less work each second.",motion="Pages fade and slide instead of snapping.",names="Names above people's heads.",who="Whose names you see.",
+    opacity="How solid the names look.",nameRange="How close someone has to be.",nameSize="How big the names are.",
+    nameHeight="How far above the head they sit.",sites="Gang sites on GTA's map.",legend="What every crest and marker means.",
+    searchTips="Your next step, on screen and in Contracts.",route="Sets the way as soon as you say yes.",
+    summary="What you earned, and which bonus you missed.",easy="Marks the search area, then the target.",
+    texts="Get and answer jobs on GTA's phone.",chat="Jobs, tips, or whatever is on his mind.",talkPrompts="GTA's own button prompt beside people.",addedJobs="Jobs that other mods bring along.",
+    routines="Targets move around, and guards warn you first.",
+    talkFocus="Hold aim on someone, without a weapon, to talk.",talkCamera="Looks over your shoulder while you talk.",
+    alerts="Jobs, disputes and takeovers.",receipts="Every BuckMe deposit as it arrives.",sounds="Short sounds for the menu, conversations and big news.",
+    diagnostics="Extra numbers for tracking down a problem.",discovered="Which places John can send you to.",
+    menuKey="Opens and closes this menu.",menuPad="The buttons that open this menu.",
+    offers="Offer each tour once, when it's useful.",version="What you are running.",shared="One campaign for all your story saves.",wages="Whether hired crew cost money.",campaign="This story save's own campaign.",
+    restart="Start the mod again without leaving GTA.",
+}
+-- The first page has two cards to a row. Nil means the move leaves the page.
+function M.step(n,i,dx,dy)
+    local column=(i-1)%2
+    if dx<0 then return if column==0 then nil else i-1 end
+    if dx>0 then return if column==0 and i<n then i+1 else i end
+    if dy<0 then return if i<=2 then nil else i-2 end
+    if dy>0 then return if i+2<=n then i+2 elseif math.ceil(i/2)<math.ceil(n/2) then n else i end
+    return i
+end
+-- choose: pick a value, then apply it. open: go somewhere. toggle: flip it now.
+function pages.screen(c)
+    local o,a=c.o,c.x.arrange
+    local rows={
+        {id="theme",kind="choose",name="Theme",value=if c.draft then c.draft.theme else a.theme,about="Change the colors of the menu and everything on screen. Original is Perpetuity's own look. The choice applies to every campaign."},
+        {id="accent",kind="choose",name="Accent color",value=if c.draft then c.draft.accent else a.accent,about="Change the highlight color. Theme uses the one that belongs to the theme you picked."},
+        {id="arrange",kind="open",name="Arrange your screen",value="Open",about="Move, resize, fade or hide each item the mod keeps on screen. One layout is shared by all campaigns."},
+        {id="messages",kind="choose",name="Where messages appear",value=places[o.messages] or places.right,about=if a.moved("notices") then "You moved messages in Arrange your screen, and they stay there. Pick a place here to move them back."
+            else "Right side and Top center both stay clear of GTA's button prompts, texts and calls. Phone notification uses GTA's own phone alerts instead."},
+        {id="motion",kind="toggle",name="Menu motion",value=on(o.motion~=false),about="Pages fade and slide, and the highlight glides from row to row. Turn it off to have everything change at once."},
+        {id="light",kind="toggle",name="Lighter updates",value=on(o.light),about="Check people and places five times a second instead of ten. Try it if your frame rate drops. Alerts and enemies react slightly later."},
+        {id="names",kind="choose",name="Floating names",value=({"Off","During Focus","Constant"})[o.names],about="Hold binoculars, a camera or a rifle scope steady to record a person in People. Their name stays visible within your normal range. Off hides labels and stops new sightings."},
+        {id="who",kind="choose",name="Show names for",value=({"Everyone nearby","Gang members","Nearby leaders","Contract targets"})[o.who],about="Choose whose names you see. Gang members includes your crew. Everyone nearby also includes civilians and animals you interact with."},
+        {id="opacity",kind="choose",name="Name opacity",value=o.opacity.."%",about="Adjust names, roles and disposition together. Lower values make the text more transparent."},
+        {id="nameRange",kind="choose",name="Name distance",value=o.nameRange.." m",about="Applies without a lens. Binoculars, cameras and rifle scopes start at 150 m and reach 300 m as you zoom in. Both need a clear view."},
+        {id="nameSize",kind="choose",name="Name size",value=o.nameSize.."%",about="Resize floating names and details, including through a lens. The default is 90%. Choose 100% for the original size."},
+        {id="nameHeight",kind="choose",name="Name height",value=if o.nameHeight==0 then "0" else string.format("%+d",o.nameHeight),about="Raise or lower the whole label above each head. Positive values move it up. Zero restores the usual position."},
+        {id="sites",kind="toggle",name="Operation icons",value=if o.sites then "All locations" else "Tracked only",about="Tracked sites and disputes always stay on the game map."},
+        {id="legend",kind="open",name="Map Key",value="Open",about="See which gang owns each crest and how to recognize raids, encounters and contract markers."},
     }
-    if not Features.on(w,"sites") then
-        v.settings[2][3]="Operations are paused. Your choice takes effect when you turn them back on in Gameplay."
-        v.settings[13][3]=v.settings[2][3]
-    end
-    if Features.on(w,"only") then
-        v.settings[4][3]="Contracts only limits labels to targets. Turn it off in Gameplay to use this selection."
-    end
-    v.selected=ui.option
-    v.nav="Setting"
-    v.primary=if ui.option==#v.settings then (if ui.restartConfirm then "Confirm" else "Restart") elseif ui.option==1 or ui.option==15 then "Open" elseif ui.option>=3 and ui.option<=8 or ui.option==16 then "Choose" else "Toggle"
-    if ui.option==checkRow then
-        v.update=u
-        v.primary=if u.waiting then nil elseif u.state=="Not checked" then "Check" else "Check again"
-    end
-    if ui.setting then v.nav="Value" v.primary="Apply" v.back="Cancel" end
-    if ui.restartConfirm then v.back="Cancel" end
+    if Features.on(c.w,"only") then find(rows,"who").about="Contracts only limits labels to targets. Turn it off in Gameplay to use this selection." end
+    if not Features.on(c.w,"sites") then find(rows,"sites").about="Operations are paused. Your choice takes effect when you turn them back on in Gameplay." end
+    return rows
 end
-function M.apply(ui,w,S,cfg,map,save,padInput,rt)
+function pages.jobs(c)
+    local o,S,w,cfg=c.o,c.S,c.w,c.cfg
+    local rows={
+        {id="searchTips",kind="toggle",name="Job guidance",value=on(o.searchTips~=false),about="Show what to do next in Contracts and on screen, with a reminder when you enter a contract area."},
+        {id="route",kind="toggle",name="GPS when you take a job",value=on(o.route~=false),about="Set the route as soon as you accept a contract, and again after you die during one."},
+        {id="summary",kind="toggle",name="Job summary",value=on(o.summary~=false),about="After a job, show what you earned and why you missed a bonus."},
+        {id="easy",kind="toggle",name="Easy contract mode",value=on(o.easy),about="Show the crosshair as soon as you accept a contract. It points to the search area from a distance and follows the target once they appear."},
+        {id="texts",kind="toggle",name=cfg.broker.."'s texts and app",value=on(o.texts~=false),about="Get jobs from "..cfg.broker.." in GTA's Messages app, or open his own app on your phone. Reply \"What now?\" or call him for your current step. Jobs always stay in Contracts too."},
+        {id="chat",kind="choose",name="What John writes about",value=topicNames[o.chat] or topicNames.all,about="Everything: jobs, tip-offs, payday and whatever is on his mind. Jobs and tips leaves out the small talk. With Jobs only he sends letters, reminders and what follows from them. You can always write to him between jobs."},
+        {id="addedJobs",kind="toggle",name="Jobs from other mods",value=on(o.addedJobs~=false),about="Let other installed mods bring jobs for "..cfg.broker.." to pass on. They take turns with his letters, and never use one up. Compatibility lists who brings them."},
+        {id="talkPrompts",kind="toggle",name="Talk prompts",value=on(o.talkPrompts~=false),about="Show GTA's own button prompt beside people who have something to say. Off uses a small hint on screen instead."},
+        {id="routines",kind="toggle",name="Target routines",value=on(o.routines~=false),about="Targets sit, take calls and move between a few spots. Their guards look, step in and warn you before a fight. Off: they stay near one spot."},
+        {id="talkFocus",kind="toggle",name="Hold to talk",value=on(o.talkFocus~=false),about="Hold L2 / LT, or the right mouse button, on someone who has something to say. Let go to walk away. A drawn weapon still aims."},
+        {id="talkCamera",kind="toggle",name="Conversation camera",value=on(o.talkCamera~=false),about="Look over your shoulder while you talk. Off keeps the camera where you left it."},
+        {id="wages",kind="toggle",name="Crew wages",value=on(o.wages~=false),about="Hired crew cost a signing fee and wages, paid from what your operations earn. Off: everyone works for free. Your own money is never used."},
+        {id="alerts",kind="toggle",name="Brief alerts",value=on(o.alerts),about="Show jobs, disputes and takeovers. At hostile sites, see the owner and remaining defenders."},
+        {id="receipts",kind="toggle",name="Last credit",value=on(o.receipts),about="Show each BuckMe deposit when it arrives, and the latest one in the corner of Contracts."},
+        {id="sounds",kind="toggle",name="Menu and event sounds",value=on(o.sounds~=false),about="Play a short sound when you open the menu, receive a contract or hear major news."},
+        {id="diagnostics",kind="toggle",name="Site diagnostics",value=on(o.diagnostics),about="Show nearby ownership, GTA objectives, regrouping and guard counts. Leave it off unless you are looking for a problem."},
+    }
+    if not cfg.hunts then
+        local seen=0
+        for _,i in ipairs(c.x.operations) do if S.discovered(w,i) then seen+=1 end end
+        rows[1]={id="discovered",kind="toggle",name="Contract sites",value=if o.discovered then "Discovered only" else "All "..#c.x.operations,about=seen.." of "..#c.x.operations.." discovered. Visit a site in free roam and let its local gang appear. Existing offers and jobs stay open."}
+    end
+    if not Features.on(w,"sites") then find(rows,"diagnostics").about="Operations are paused. Your choice takes effect when you turn them back on in Gameplay." end
+    return rows
+end
+function pages.controls(c)
+    return {
+        {id="menuKey",kind="choose",name="Menu hotkey",value=c.o.menuKey,about="Choose the key that opens and closes the menu in this campaign. To set it before you start the game, use the setup file."},
+        {id="menuPad",kind="choose",name="Controller shortcut",value=c.pad.padLabel(c.o.menuPad),about="Choose the buttons that open the menu in this campaign. Driver's HUD uses D-pad Down. Off leaves only the menu hotkey."},
+    }
+end
+function pages.tours(c)
+    local rows={}
+    for i,t in ipairs(c.x.tours.list) do
+        rows[i]={id=t.id,kind="tour",name=t.name,value=if c.x.tours.done(t.id) then "Watched" else "New",
+            about=(if c.ui.tourProblem then c.ui.tourProblem.." " else "")..#t.shots.." steps. "..t.offer}
+    end
+    table.insert(rows,{id="offers",kind="offers",name="Offer walkthroughs",value=on(c.x.tours.offering()),about="Offer each one once, when it first becomes useful. Press H or D-pad Left while an offer is on screen to start it, or ignore it."})
+    return rows
+end
+function pages.compat(c)
+    local rows={}
+    for i,r in ipairs(c.x.checks()) do rows[i]={id=r.id,kind="info",name=r.name,value=r.value,about=r.about,good=r.good} end
+    return rows
+end
+function pages.about(c)
+    local ui=c.ui
+    return {
+        {id="version",kind="info",name="Version",value=extended,about="Perpetuity Extended "..extended.." is built on Perpetuity "..installed.." by wShimp under the MIT license."},
+        {id="campaign",kind="info",name="Playing",value=c.x.campaign,about="Each story save remembers its own campaign. Copies of a save share one."},
+        {id="shared",kind="toggle",name="Use for every save",value=on(c.x.shared and c.x.shared()),about="Play this same campaign from every story save. Each save keeps its own as well, and gets it back when you turn this off. Takes effect the next time you load a save."},
+        {id="restart",kind="restart",name="Restart mod",value=if ui.restartConfirm then "Confirm restart" else "",danger=true,
+            about=ui.restartError or (if ui.restartConfirm then "Restart now? Your campaign will be saved. Nearby characters may return in new positions. Go back to cancel."
+                else "Save and restart Extended without leaving GTA. Contracts, territory and earnings carry over. Nearby encounters can restart.")},
+    }
+end
+M.pages=pages
+local function build(ui,w,S,cfg,padInput,x)
+    local rows
+    if ui.page and pages[ui.page] then
+        rows=pages[ui.page]({ui=ui,w=w,S=S,cfg=cfg,o=ui.setting or w.options,pad=padInput,x=x,draft=ui.lookDraft})
+    else
+        rows={}
+        for i,r in ipairs(index) do rows[i]={id=r.id,kind="open",name=r.name,value="Open",about=r.about} end
+        local o=w.options
+        local seen,bad=0,0
+        for _,t in ipairs(x.tours.list) do if x.tours.done(t.id) then seen+=1 end end
+        for _,r in ipairs(x.checks()) do if r.good==false then bad+=1 end end
+        local live,all=Features.count(w)
+        for id,s in pairs({gameplay=live.." of "..all.." features on",screen=x.arrange.theme.." theme",
+            jobs=if o.texts~=false then cfg.broker.." texts you" else "Texts are off",controls=tostring(padInput.keyName),
+            tours=seen.." of "..#x.tours.list.." watched",compat=if bad==0 then "Nothing to fix" elseif bad==1 then "1 thing to check" else bad.." things to check",
+            about="Version "..extended}) do find(rows,id).now=s end
+        find(rows,"compat").warn=bad>0
+    end
+    -- Older callers read a row as name, value, description.
+    for _,r in ipairs(rows) do
+        r[1],r[2],r[3]=r.name,r.value,r.about
+        r.short=M.brief[r.id] or r.about:match("^.-%.") or r.about
+    end
+    return rows
+end
+function M.title(page)
+    for _,r in ipairs(index) do if r.id==page then return r.name end end
+    return "Options"
+end
+function M.view(v,w,S,cfg,ui,padInput,x)
+    v.arrange=x.arrange
+    if ui.features then Features.view(v,ui,w) return end
+    local rows=build(ui,w,S,cfg,padInput,x)
+    v.settings=rows
+    v.page,v.pageTitle=ui.page,M.title(ui.page)
+    for _,r in ipairs(index) do if r.id==ui.page then v.pageAbout=r.about end end
+    v.cards=not ui.page
+    v.editing=ui.setting~=nil or ui.lookDraft~=nil
+    v.title="Options" v.slot=x.campaign v.version=extended
+    v.hotkeys,v.activeKey=padInput.hotkeys,padInput.keyName
+    v.pads,v.activePad={},padInput.padLabel()
+    for i,name in ipairs(cfg.menuPads) do v.pads[i]=padInput.padLabel(name) end
+    ui.option=math.clamp(ui.option,1,#rows)
+    v.selected=ui.option
+    local r=rows[ui.option]
+    v.nav=if ui.page then "Setting" else "Page"
+    v.primary=if r.kind=="restart" then (if ui.restartConfirm then "Confirm" else "Restart") elseif r.kind=="open" then "Open"
+        elseif r.kind=="choose" then "Choose" elseif r.kind=="toggle" or r.kind=="offers" then (if r.value=="On" then "Turn off" elseif r.value=="Off" then "Turn on" else "Change") elseif r.kind=="tour" then "Start" else nil
+    if ui.page then v.back="Options" end
+    if v.editing then v.nav="Value" v.primary="Apply" v.back="Cancel" end
+    if ui.restartConfirm then v.back="Cancel" end
+    v.lookProblem=ui.lookProblem
+end
+local shared={theme="themes",accent="accents"}
+-- True when Back was used here instead of closing the menu.
+function M.back(ui,x)
+    if ui.lookDraft then
+        ui.lookDraft=nil
+        x.theme.apply(x.arrange.theme,x.arrange.accent)
+    elseif ui.setting then ui.setting=nil
+    elseif ui.restartConfirm then ui.restartConfirm=nil
+    elseif ui.page and not ui.tabs then ui.option=ui.pageRow or 1 ui.page=nil ui.restartError=nil
+    else return false end
+    ui.lookProblem=nil
+    return true
+end
+function M.apply(ui,w,S,cfg,map,save,padInput,rt,x)
+    local r=build(ui,w,S,cfg,padInput,x)[ui.option]
     local o=w.options
-    if ui.option==2 then o.sites=not o.sites map.resetSites(w.job and w.job.active and w.job.site)
-    elseif ui.option>=3 and ui.option<=8 or ui.option==16 then
+    local id=r and r.id
+    if not id then return end
+    if shared[id] then
+        if not ui.lookDraft then ui.lookDraft={theme=x.arrange.theme,accent=x.arrange.accent} return end
+        if x.arrange.look(ui.lookDraft.theme,ui.lookDraft.accent) then ui.lookDraft=nil ui.lookProblem=nil
+        else ui.lookProblem="Could not save the look. Try again." end
+        return
+    end
+    if r.kind=="choose" then
         if not ui.setting then ui.setting=table.clone(o) return end
         w.options=ui.setting
-        if ui.option==16 then
+        if id=="menuKey" or id=="menuPad" then
             if not save() then w.options=o return end
+            padInput.bindPad(w.options.menuPad)
             padInput.bind(w.options.menuKey,rt.notices)
             ui.setting=nil
             return
         end
         ui.setting=nil
-    elseif ui.option==9 then o.alerts=not o.alerts rt.notices=nil
-    elseif ui.option==10 then o.receipts=not o.receipts
-    elseif ui.option==11 then
-        if cfg.hunts then o.searchTips=o.searchTips==false else S.filterOffers(w,not o.discovered) end
-    elseif ui.option==12 then o.easy=not o.easy
-    elseif ui.option==13 then o.diagnostics=not o.diagnostics
-    elseif ui.option==14 then o.sounds=not o.sounds
+        if id=="messages" then x.arrange.release("notices") end
+    elseif id=="sites" then o.sites=not o.sites map.resetSites(w.job and w.job.active and w.job.site)
+    elseif id=="shared" then x.share() return
+    elseif id=="discovered" then S.filterOffers(w,not o.discovered)
+    elseif r.kind=="toggle" then
+        -- Most of these start on, so a missing value means on.
+        o[id]=if id=="easy" or id=="diagnostics" or id=="light" then o[id]~=true else o[id]==false
+        if id=="alerts" then rt.notices=nil end
     else return end
     save()
 end
-function M.input(ui,dy,dx,enter,padInput,C,action)
-    if dy~=0 then ui.restartConfirm=nil ui.restartError=nil end
-    if ui.setting then
-        local temp=ui.setting
+function M.input(ui,w,S,cfg,dy,dx,enter,padInput,C,action,x)
+    if dy~=0 then ui.restartConfirm=nil ui.restartError=nil ui.tourProblem=nil end
+    local rows=build(ui,w,S,cfg,padInput,x)
+    local r=rows[math.clamp(ui.option,1,#rows)]
+    if ui.lookDraft then
         if enter then action(true)
         elseif dx~=0 then
-            if ui.option==3 then temp.names=(temp.names-1+dx)%3+1
-            elseif ui.option==4 then temp.who=(temp.who-1+dx)%4+1
-            elseif ui.option==5 then temp.opacity=20+(temp.opacity-20+dx*10)%90
-            elseif ui.option==16 then
-                local keys=padInput.hotkeys
-                temp.menuKey=keys[(table.find(keys,temp.menuKey)-1+dx)%#keys+1]
-            else
-                local field=({"nameRange","nameSize","nameHeight"})[ui.option-5]
-                local values=C[field.."s"]
-                temp[field]=values[(table.find(values,temp[field])-1+dx)%#values+1]
-            end
+            local d=ui.lookDraft
+            d[r.id]=cycle(x.theme[shared[r.id]],d[r.id],dx)
+            x.theme.apply(d.theme,d.accent)
         end
-    elseif dy<0 and ui.option==1 then ui.tabs=true
-    elseif dy~=0 then ui.option=math.clamp(ui.option+dy,1,checkRow+1)
-    elseif ui.option==1 then
-        if enter then ui.features=1 padInput.gate() end
-    elseif ui.option==15 then
-        if enter then ui.legend=true padInput.gate() end
-    elseif ui.option==checkRow then
-        if enter then ui.updates.check() end
-    elseif ui.option==checkRow+1 then
-        if enter then
-            ui.restartError=nil
-            if ui.restartConfirm then ui.restartConfirm=nil ui.restart=true
-            else ui.restartConfirm=true end
+    elseif ui.setting then
+        local t=ui.setting
+        if enter then action(true)
+        elseif dx~=0 then
+            if r.id=="names" then t.names=(t.names-1+dx)%3+1
+            elseif r.id=="messages" then t.messages=cycle(spots,t.messages,dx)
+            elseif r.id=="chat" then t.chat=cycle(topics,t.chat or "all",dx)
+            elseif r.id=="who" then t.who=(t.who-1+dx)%4+1
+            elseif r.id=="opacity" then t.opacity=20+(t.opacity-20+dx*10)%90
+            elseif r.id=="menuKey" then t.menuKey=cycle(padInput.hotkeys,t.menuKey,dx)
+            elseif r.id=="menuPad" then t.menuPad=cycle(padInput.pads,t.menuPad,dx)
+            else t[r.id]=cycle(C[r.id.."s"],t[r.id],dx) end
         end
-    elseif enter then action(true) end
+    elseif not ui.page and (dx~=0 or dy~=0) then
+        local to=M.step(#rows,ui.option,dx,dy)
+        if to then ui.option=to else ui.tabs=true padInput.gate() end
+    elseif dy<0 and ui.option==1 or dx<0 then ui.tabs=true padInput.gate()
+    elseif dy~=0 then ui.option=math.clamp(ui.option+dy,1,#rows)
+    elseif not enter then return
+    elseif not ui.page then
+        if r.id=="gameplay" then ui.features=1 else ui.pageRow=ui.option ui.page=r.id ui.option=1 end
+        padInput.gate()
+    elseif r.id=="arrange" then x.arrange.open() padInput.gate()
+    elseif r.id=="legend" then ui.legend=true padInput.gate()
+    elseif r.kind=="offers" then x.tours.offers(not x.tours.offering())
+    elseif r.kind=="tour" then
+        local ok,why=x.play(r.id)
+        ui.tourProblem=if ok then nil else why
+        padInput.gate()
+    elseif r.kind=="restart" then
+        ui.restartError=nil
+        if ui.restartConfirm then ui.restartConfirm=nil ui.restart=true
+        else ui.restartConfirm=true end
+    elseif r.kind~="info" then action(true) end
 end
 return M

@@ -1,4 +1,4 @@
-local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local Systems,World,Settings,Start,Interface,Mail=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local function getLibs(vise)
 local nav=(function()
 --!strict
@@ -2576,10 +2576,11 @@ cfg.firstText=0.2
 cfg.wars=false
 cfg.encounters=false
 local S=Systems(World,cfg)
+cfg.key="F3" -- these tests press F3
 local w=S.new(645)
 local store=w
 local otherKeys={}
-local loadNumber,loadedSlot,slotReplies=1,"SARC0015",true
+local loadNumber,loadedSlot,unread=1,"CAMP0015",nil
 local extraSlots={}
 local target
 local tick,render,unload,logs,key
@@ -2592,7 +2593,7 @@ if not w.job then
     S.offer(w,site.x,site.y)
     w.options=nil w.seenSites=nil
 end
-local player={x=site.x+500,y=site.y,z=site.z}
+local player={x=site.x+500,y=site.y,z=site.z,model="0X6B13B6B43F959856"}
 local entities={[p]=player}
 local markers,credits,tasked=0,0,0
 local routes,pinX,pinY=0,nil,nil
@@ -2606,29 +2607,15 @@ local prompts={}
 local gameButtons,gameAxes={},{}
 local focus,visible,meter=false,true,100
 local pausedGame,frontEnd,realTime,screenX=false,false,0,.55
-local listeners,result={},nil
-local padWatch=false
-local checks={}
-local function emit(name,q)
-    if name=="inperpetuity.update.check" then
-        assert(type(q.id)=="number" and next(q,"id")==nil)
-        table.insert(checks,q.id)
-        return 0 -- Native listeners aren't counted by Luau.
-    end
-    if name=="inperpetuity.pad.watch" then padWatch=q.active return 0 end
-    if name=="inperpetuity.slots.query" then
-        if slotReplies then listeners["inperpetuity.slots.current"]({generation=loadNumber,slot=loadedSlot}) end
-        return 1
-    end
-    if name=="inperpetuity.bank.ping" then listeners["inperpetuity.bank.ready"]({version=1}) return 0 end
-    local ledger=if loadedSlot=="SARC0015" then store else extraSlots[loadedSlot..".campaign"]
-    assert(name=="inperpetuity.bank.request" and ledger.transfer.id==q.id and ledger.transfer.amount==q.amount)
-    assert(not result and q.id>0)
-    local n=math.min(2000000-bank,q.amount)
-    result={id=q.id,status=if n==0 then "full" else "paid",amount=n,before=bank,after=bank+n}
+local neighbors={}
+local function emit(name) error("Extended needs only VISE, but asked a plugin for "..name) end
+local function credit(n)
+    local ledger=if loadedSlot=="CAMP0015" then store else extraSlots[loadedSlot..".campaign"]
+    assert(ledger.transfer.id>0 and ledger.transfer.amount==n)
+    n=math.min(2000000-bank,n)
     bank+=n
     if n>0 then credits+=1 end
-    return 0 -- VISE only counts Luau listeners
+    return n
 end
 local labelNames,blips,styles,looks={},{},{},{}
 local labelSeq=100
@@ -2645,6 +2632,12 @@ local function countMarkers()
 end
 local direct=0
 local walkers=0
+local objectives={}
+local film={made=0}
+local talkPrompt
+local heard={}
+local ordered={}
+local roof
 local function native(name,sig,...)
     local a,b,c,d,e,f,g=...
     local h=entities[a]
@@ -2669,16 +2662,30 @@ local function native(name,sig,...)
         if sig~="i32,u32->" or select("#",...)~=2 or a~=0 or type(b)~="number" then
             badPad=name return
         end
-        exclusive[b]=true
+        badPad=name.." must not reserve buttons"
         return
     end
     if name=="CAMERA::IS_GAMEPLAY_CAM_RENDERING" or name=="PLAYER::IS_PLAYER_CONTROL_ON" then return true end
+    if name=="CAMERA::CREATE_CAMERA_WITH_PARAMS" then film.made+=1 film.cam=7 return 7 end
+    if name=="PLAYER::_REGISTER_STANDALONE_INTERACTION" then assert(not talkPrompt,"two prompts") talkPrompt={h=select(5,...) or e} return 31 end
+    if name=="VISE::_SET_INTERACTION_PROMPT_TEXT" then talkPrompt.text=buffer.readstring(b,0,buffer.len(b)-1) return end
+    if name=="PLAYER::_GRANT_INTERACTION" then talkPrompt.on=true return end
+    if name=="PLAYER::IS_PLAYER_CONTROL_ON" and a==31 then return talkPrompt~=nil end
+    if name=="PLAYER::_GET_HAS_INTERACTION_BEEN_COMPLETED" then return talkPrompt~=nil and talkPrompt.done==true end
+    if name=="PLAYER::_UNREGISTER_STANDALONE_INTERACTION" then talkPrompt=nil return end
+    if name=="CAMERA::SET_CAM_COORD" then film.x,film.y=b,c end
+    if name=="CAMERA::DOES_CAM_EXIST" then return film.cam==a end
+    if name=="CAMERA::DESTROY_CAM" then film.cam=nil end
+    if name=="CAMERA::RENDER_SCRIPT_CAMS" then film.on=a end
+    if name=="STREAMING::SET_FOCUS_POS_AND_VEL" then film.focus=true elseif name=="STREAMING::CLEAR_FOCUS" then film.focus=nil end
+    if name=="STREAMING::LOAD_SCENE_START_SPHERE" or name=="STREAMING::IS_LOAD_SCENE_LOADED" or name=="ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION" then return true end
+    if name=="ENTITY::FREEZE_ENTITY_POSITION" and a==p then film.frozen=b end
     if name=="PED::IS_PED_READY_TO_RENDER" then return h~=nil and not h.unready end
     if name=="MISC::SET_GAME_PAUSED" or name=="PLAYER::SET_PLAYER_CONTROL" then paused+=1 end
     if name=="PATH::GET_SAFE_COORD_FOR_PED" then
         buffer.writef32(e,0,a) buffer.writef32(e,4,b) buffer.writef32(e,8,c) return true
     end
-    if name=="TASK::TASK_GO_TO_ENTITY" then
+    if name=="TASK::TASK_GO_TO_ENTITY" then ordered[a]="follow"
         walkers+=1
         h.x,h.y=entities[b].x+1,entities[b].y+1
         return
@@ -2687,6 +2694,10 @@ local function native(name,sig,...)
     if name=="MISC::_GET_PAUSE_STATE_FLAGS" then return pausedGame end
     if name=="GRAPHICS::_IS_ANIMPOSTFX_STACKHASH_PLAYING" then return frontEnd end
     if name=="PLAYER::PLAYER_PED_ID" then return p end
+    if name=="VISE::_GET_BANK_BALANCE" then return bank end
+    if name=="VISE::_BANK_ROOM" then return 2000000-bank end
+    if name=="VISE::_BANK_CREDIT" then return credit(a) end
+    if name=="VISE::_STORY_SAVE_WRITE_COUNT" then return "0" end
     if name=="PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY" then
         if target then buffer.writestring(b,0,target,16) return true end
         return false
@@ -2719,6 +2730,7 @@ local function native(name,sig,...)
         buffer.writeu32(b,0,h.equipped)
         return true
     end
+    if name=="WEAPON::IS_PED_ARMED" then return h~=nil and h.gun==true end
     if name=="PED::_IS_PED_INTIMIDATED" then return h and h.intimidated==true end
     if name=="PED::GET_PED_LAST_DAMAGE_BONE" then
         if not h.bone then return false end
@@ -2744,6 +2756,12 @@ local function native(name,sig,...)
     if name=="CLOCK::_GET_SECONDS_SINCE_BASE_YEAR" then return game end
     if name=="CLOCK::GET_CLOCK_HOURS" then return 16 end
     if name=="VISE::_ADD_CASH" then direct+=1 return -1 end
+    if name=="VISE::_SHOW_OBJECTIVE" then
+        assert(sig=="buf,i32->u32" and b>0 and b<=10000)
+        table.insert(objectives,buffer.readstring(a,0,buffer.len(a)-1))
+        return #objectives
+    end
+    if name=="VISE::_CLEAR_OBJECTIVE" then assert(sig=="u32->b" and a==#objectives) objectives.cleared=a return true end
     if name=="PLAYER::_GET_PLAYER_SPECIAL_ABILITY_METER" then return meter end
     if name=="PLAYER::IS_SPECIAL_ABILITY_ACTIVE" then return focus end
     if name=="ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return visible and a==p end
@@ -2792,6 +2810,8 @@ local function native(name,sig,...)
         routes+=1
         return 0
     end
+    if name=="TASK::TASK_GO_TO_COORD_ANY_MEANS" then ordered[a]="walk" return end
+    if name=="TASK::TASK_WANDER_STANDARD" then ordered[a]="wander" return end
     if name=="MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD" then buffer.writef32(d,0,site.z) return true end
     if name=="ENTITY::GET_ENTITY_FORWARD_VECTOR" then return 0,1,0 end
     if name=="STREAMING::HAS_MODEL_LOADED" then return true end
@@ -2821,6 +2841,8 @@ local function native(name,sig,...)
     if name=="ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ENTITY" then return h.hurt==b end
     if name=="PED::GET_PED_SOURCE_OF_DEATH" then return h.hurt end
     if name=="PLAYER::GET_PLAYER_WANTED_LEVEL" then return 0 end
+    if name=="PED::GET_VEHICLE_PED_IS_USING" then return h.ride or false end
+    if name=="ENTITY::GET_ENTITY_SPEED" then return h.speed or 0 end
     if name=="MAP::BLIP_ADD_FOR_COORDS" then
         assert(a~=0x85C4987B,"base waypoint would replace the operation icon")
         markers+=1
@@ -2847,29 +2869,48 @@ local function measure(s,id)
     local px=id or 13
     return #s*px*.49,px
 end
+local scripts={{name="PerpetuityExtended.luau"},{name="InPerpetuity.luau"}}
+local later
 local fake={
-    perf={now_ms=function() return realTime end},
+    perf={now_ms=function() return realTime end,stats=function() return {scripts=scripts} end},
     storage={get=function(k)
-        local key=k:match("^SARC0015%.(.+)$")
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then return extraSlots[k] end
         return if key==cfg.saveKey then store else otherKeys[key]
-    end,set=function(k,v)
-        local key=k:match("^SARC0015%.(.+)$")
+    end,set=function(k,v) require("./lib/vise-storage").check(k,v)
+        local key=k:match("^CAMP0015%.(.+)$")
         if not key then extraSlots[k]=v
         elseif key==cfg.saveKey then store=v else otherKeys[key]=v end
         return true
     end},
     native={resolve=function() return 1 end,call=native,available=function() return true end},
-    ui={on_hud=function(fn)render=fn end,viewport_size=function() return sw,sh end,
+    ui={on_hud=function(fn)
+        render=function() fn() later(fn) end
+    end,viewport_size=function() return sw,sh end,
         load_font=function(path,size) return size end,
         draw_rect=bounds,draw_line=function(x,y,u,v) bounds(x,y,0,0) bounds(u,v,0,0) end,
         measure_text=measure,draw_text=function(x,y,s,r,g,b,a,id)
             bounds(x,y,measure(s,id))
             table.insert(drawn,s)
         end},
-    events={on=function(name,f) listeners[name]=f return 1 end,emit=emit},
+audio={play=function(path) heard[#heard+1]=path:match("Audio/(%w+)%.wav$") return true end},
+    events={on=function(name,fn) neighbors[name]=fn end,emit=function(name,value)
+        neighbors.heard=neighbors.heard or {}
+        if name:find("^perpetuityextended:") and name~="perpetuityextended:menu" then table.insert(neighbors.heard,{name=name:sub(20),job=value}) return 0 end
+        if name~="perpetuityextended:menu" then neighbors.wrong=name end
+        neighbors.open=value.open
+    end},
+    exports={provide=function(name,fn) neighbors[name]=fn end},
     gameui={
-        save_get=function() return loadNumber,nil end,
+        save_get=function(name)
+            assert(name=="Perpetuity Extended")
+            return loadNumber,if unread then nil else loadedSlot,unread
+        end,
+        save_set=function(_,gen,tag)
+            if gen~=loadNumber or unread then return false,"not_found" end
+            loadedSlot=tag
+            return true
+        end,
         text_key=function(s) labelSeq+=1 labelNames[labelSeq]=s return labelSeq end,
         text_key_release=function(i) labelNames[i]=nil return true end,
         map={style_add=function(name,v)
@@ -2884,12 +2925,26 @@ local fake={
         pad_is_down=function(k)return k==held end,pad_just_pressed=function(k)return k==key end},
     log=function(s) logs=s end}
 local nav,npc,input,gameKit=getLibs(fake)
+local gtaPhone=require("./lib/vise-phone")(fake)
+local function john()
+    for id,c in pairs(gtaPhone.contacts) do if c.name=="John Dog" then return id end end
+end
+local function texts()
+    local c=john() and gtaPhone.chat(john())
+    return if c then c.bubbles else {},if c then table.concat(c.replies," | ") else ""
+end
+-- Look at a page once its fade is over. The clock has to move for that.
+later=function(fn)
+    local now=fake.perf.now_ms
+    fake.perf.now_ms=function() return now()+150 end
+    drawn={} fn()
+    fake.perf.now_ms=now
+end
 Start(fake,World,cfg,S,Interface,nav,npc,input,gameKit)
 local function advance(n,k)
     key=k
     for _=1,n do
         if not repeated then time+=125 end
-        if result then local msg=result result=nil listeners["inperpetuity.bank.result"](msg) end
         table.clear(controls)
         table.clear(prompts)
         table.clear(exclusive)
@@ -2898,7 +2953,7 @@ local function advance(n,k)
         drawn={}
         render()
         key=nil
-        assert(not table.find(drawn,"Perpetuity paused"),tostring(logs))
+        assert(not table.find(drawn,"Perpetuity Extended paused"),tostring(logs))
     end
 end
 local function sees(label)
@@ -2927,7 +2982,7 @@ local function checkCapture()
         assert(controls[h] and prompts[h],string.format("Button leaked on gameplay or frontend %08X",h))
     end
     for _,h in ipairs({0x080B8809,0xAC4BD4F1,0xD0842EDF,0xF78D7337,0x9469BE68}) do
-        assert(prompts[h] and controls[h] and exclusive[h],"Selection action not captured")
+        assert(prompts[h] and controls[h],"Selection action not captured")
     end
     -- Both movement axes, arrow keys, camera, driving, context and HUD.
     for _,h in ipairs({0x4D8FB4C1,0xFDA83190,0x8FD015D8,0x7065027D,0xA987235F,0xD2047988,
@@ -2952,6 +3007,20 @@ local function checkRelease()
 end
 local hook
 fake.spawn={on_ped=function(f) hook=f return 1 end}
+advance(30)
+assert(not hook and #objectives==0 and markers==0 and not next(controls),"both mods ran together")
+sees("Perpetuity Extended")
+assert(table.concat(drawn," "):find("The original Perpetuity is on",1,true))
+-- A save that can't be read must never start or replace a campaign.
+unread="not_read"
+scripts[2]=nil
+advance(45)
+assert(not hook and extraSlots.campaigns==nil and loadedSlot=="CAMP0015")
+assert(table.concat(drawn," "):find("couldn't read this story save",1,true))
+unread=nil loadNumber+=1
+advance(16)
+assert(hook and not table.concat(drawn," "):find("The original Perpetuity is on",1,true))
+print("PASS Extended waits for the original and for an unreadable save, then starts with VISE alone")
 advance(4)
 local function civilians(x,y,z)
     for n=0,7 do
@@ -2987,62 +3056,56 @@ if recovery then
 end
 local view,draw=nil,Interface.draw
 Interface.draw=function(ui,v) view=v draw(ui,v) end
+local function PIC() end
 local function enter(k) advance(1,k) advance(1) end
+-- Walk to a setting the way a player would, by its name and never its number.
+local function setting(page,name)
+    if not view.settings then enter("Q") end
+    if view.page and view.page~=page then enter("BACKSPACE") end
+    if view.tabs then enter("ENTER") end
+    local function pick(want)
+        if view.cards then -- two to a row
+            local n for i,r in ipairs(view.settings) do if r[1]==want then n=i end end
+            for _=1,4 do local a,b=math.ceil(view.selected/2),math.ceil(n/2) if a>b then enter("UP") elseif a<b then enter("DOWN") end end
+            if view.selected<n then enter("RIGHT") elseif view.selected>n then enter("LEFT") end
+            assert(view.selected==n and not view.tabs) return
+        end
+        for _=1,30 do if view.settings[view.selected][1]==want then return end enter("DOWN") end
+        for _=1,30 do if view.settings[view.selected][1]==want then return end enter("UP") end
+        error(want.." is not on this page")
+    end
+    if not view.page then pick(({screen="Look and screen",jobs="Jobs and alerts",controls="Controls",tours="Walkthroughs",compat="Compatibility",about="About and restart"})[page]) enter("ENTER") end
+    assert(view.page==page)
+    pick(name)
+    return view.settings[view.selected]
+end
 local function gameplay()
     enter("F3") enter("Q")
-    if view.tabs then enter("DOWN") end
+    if view.tabs then enter("ENTER") end
     assert(view.selected==1 and view.settings[1][1]=="Gameplay")
     enter("ENTER")
     assert(view.featureGroups and view.settings[1][1]=="Contracts only")
     sees("Contracts only")
 end
 do
-    local respond=assert(listeners["inperpetuity.update.result"])
-    local function updates()
-        enter("F3") enter("Q")
-        if view.tabs then enter("DOWN") end
-        for _=1,16 do enter("DOWN") end
-        assert(view.selected==17 and view.update and view.settings[17][1]=="Check for updates")
-    end
-    updates()
-    assert(#checks==0 and view.primary=="Check" and not store.updates)
-    enter("A") enter("ENTER")
-    assert(#checks==1 and view.update.waiting and not view.primary)
+    enter("F3") enter("Q")
+    if view.tabs then enter("ENTER") end
+    assert(#view.settings==7 and view.settings[1][1]=="Gameplay" and not view.page)
+    local r=setting("about","Version")
+    assert(view.version==r[2] and r[2]:find("^1%.0%.0 RC%d+$"),r[2])
+    assert(r[3]:find(r[2].." is built on Perpetuity 0.5.16 by wShimp",1,true))
+    sees("Playing") sees("Campaign 15")
+    enter("DOWN") enter("DOWN")
+    assert(view.settings[view.selected][1]=="Use for every save" and view.settings[view.selected][2]=="Off")
+    enter("ENTER") assert(view.settings[view.selected][2]=="On","the shared campaign switch did nothing")
+    enter("ENTER") assert(view.settings[view.selected][2]=="Off")
+    enter("DOWN")
+    assert(view.settings[view.selected][1]=="Restart mod" and view.primary=="Restart")
+    enter("ENTER") assert(view.primary=="Confirm" and view.back=="Cancel")
+    enter("BACKSPACE") assert(view.page=="about" and view.primary=="Restart","cancel left the restart armed")
+    enter("BACKSPACE") assert(not view.page and view.settings[view.selected][1]=="About and restart","back lost the place")
     enter("F3")
-    respond({id=checks[1],tag="v0.5.100-alpha",notes="**Already have Setup 0.5.15?** Check for updates.\r\n\r\n**Turf**\n[New feature](https://example.invalid)"})
-    updates()
-    sees("Update available") sees("0.5.100 Alpha") sees("Turf New feature")
-    assert(table.concat(drawn," "):find("run the Perpetuity installer again to update.",1,true))
-    assert(view.primary=="Check again" and #checks==1)
-    enter("ENTER")
-    respond({id=checks[1],tag="v9.0.0"})
-    assert(view.update.waiting)
-    respond({id=checks[2],tag="v"..view.installed.."-alpha",notes=string.rep("Release text ",74)})
-    repeated=true
-    for _,res in ipairs({{1280,720},{1920,1080},{2560,1440},{3440,1440},{3840,2160}}) do
-        sw,sh=res[1],res[2]
-        advance(2)
-        sees("Up to date") sees("Release notes")
-    end
-    repeated=false sw,sh=1280,720
-    enter("A")
-    respond({id=checks[3],tag="v0.5.9-alpha"})
-    advance(2) sees("Newer build")
-    enter("ENTER")
-    respond({id=checks[4],error="package"})
-    advance(2) sees("Unavailable")
-    assert(view.update.hint:find("isn't ready",1,true) and not view.update.latest)
-    enter("ENTER")
-    realTime+=19000
-    advance(2) sees("Unavailable")
-    respond({id=checks[5],tag="v9.0.0"})
-    assert(view.update.hint:find("No response",1,true))
-    enter("A")
-    respond({id=checks[6],error="offline"})
-    advance(2) sees("Unavailable")
-    assert(view.update.hint:find("offline",1,true) and not store.updates and #checks==6)
-    enter("F3")
-    print("PASS manual release lookup, menu close, version order, notes, stale responses, timeout and offline retry")
+    print("PASS Options shows this mod's own version, credit and campaign")
 end
 do
     gameplay()
@@ -3050,7 +3113,7 @@ do
     assert(view.settings[2][2]=="Off" and store.features.contracts==false)
     enter("B")
     assert(view.settings and not view.featureGroups and view.selected==1)
-    enter("F3") enter("F3") enter("DOWN")
+    enter("F3") enter("F3")
     assert(view.row.status=="Paused" and not view.primary)
     enter("RIGHT") enter("ENTER")
     assert(w.job==j and not j.active and w.dogSent==1)
@@ -3061,31 +3124,58 @@ do
     print("PASS hold and resume the exact same unanswered letter with keyboard and controller")
 end
 enter("F3")
-enter("DOWN")
+assert(view.pane=="actions" and not view.tabs,"the menu should be ready to use")
+enter("LEFT")
 assert(view.pane=="list")
 enter("RIGHT")
 assert(view.pane=="actions")
-sees("YES")
+sees("Take the job")
 assert(view.enclosure:find(j.name,1,true) and view.enclosure:find(h.label,1,true))
 assert(view.contract.tier==1 and view.contract.group=="2 guards")
+-- The letter never says what the job is. The card has to.
+assert(view.answer and view.answer.title=="What to do","offer has no plain instruction")
+assert(view.answer.body:find("Kill "..j.name.." for $",1,true) and view.answer.body:find("Take the job",1,true))
+sees("Get clear") sees("Not now") sees("John checks back in two hours.")
+assert(#objectives==0,"an offer already has its own alert")
+do
+    local said,replies=texts()
+    assert(said[#said]:find("Kill "..j.name.." at "..h.label..". $",1,true)==1 and replies=="I'll do it | Who are they? | What pays extra? | Not now",replies.." / "..table.concat(said," / "))
+    assert(#gtaPhone.notices==0,"loading a save replayed an old offer")
+end
 enter("ENTER")
 assert(j.active)
+assert(view.answer.body=="Go to "..h.label.." and search the area. The letter ends with directions.",view.answer.body)
 local reminder="Check John Dog's email for directions."
 assert(view.jobHint==reminder and view.enclosure:find("I'd start",1,true))
 assert(w.feed[1].text==reminder,"Accept should refer to the email")
+do
+    local said,replies=texts()
+    assert(said[#said]=="me: I'll do it" and replies=="","he answered at once") advance(40) said,replies=texts()
+    local go="Go to "..h.label.." and search the area."
+    assert(said[#said]:sub(-#go)==go and said[#said-1]=="me: I'll do it" and replies=="What now? | What pays extra?",replies.." / "..table.concat(said," / "))
+end
 sees("GPS area")
 enter("ENTER")
 assert(gpsCalls>0 or routes>0)
 local tasks={}
+local seats
 local models={}
 local binoculars,fov=0x9B1C613C,55
 local ground=if recovery then "missing" else "normal"
 local streetProbe,upperProbe=false,false
 local routeQueries=0
 fake.perf.now_ms=function() return time end
+local phoneCall=fake.native.call
 fake.native.call=function(name,sig,...)
+    if name:find("^VISE::_SMS_") or name=="VISE::_PHONE_NOTIFY" then return phoneCall(name,sig,...) end
     local a,b,c,d,e,f=...
     if name=="MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD" then
+        if roof then
+            -- A solid building: only its roof answers there.
+            local level=if (a-roof.x)^2+(b-roof.y)^2<27^2 then roof.z else roof.street
+            if c<level then return false end
+            buffer.writef32(d,0,level) buffer.writef32(e,8,1) return true
+        end
         if ground=="missing" then return false end
         local z=if ground=="normal" then h.z else h.z-5
         if ground=="stacked" then
@@ -3109,6 +3199,8 @@ fake.native.call=function(name,sig,...)
     elseif name=="CAMERA::GET_FINAL_RENDERED_CAM_COORD" then return player.x,player.y,player.z
     elseif name=="CAMERA::GET_FINAL_RENDERED_CAM_ROT" then return 0,0,0
     elseif name=="TASK::TASK_COMBAT_PED" then tasks[a]=b
+    elseif name=="TASK::TASK_USE_NEAREST_SCENARIO_TO_COORD" then seats=seats or {} table.insert(seats,a) return
+    elseif name=="PED::IS_PED_USING_ANY_SCENARIO" then return true
     elseif name=="PED::IS_PED_HUMAN" then return true
     elseif name=="PED::GET_PED_MAX_HEALTH" then return entities[a].cap or 100
     elseif name=="PED::SET_PED_MAX_HEALTH" then entities[a].cap=b return
@@ -3125,7 +3217,7 @@ if recovery then
     local begin=ids
     advance(35)
     enter("F3")
-    if view.tabs then enter("DOWN") end
+    if view.tabs then enter("ENTER") end
     if view.pane=="list" then enter("RIGHT") end
     assert(view.retrySpawn and view.pane=="actions")
     sees("Retry spawn")
@@ -3320,7 +3412,10 @@ for id,e in pairs(entities) do
     if e.model:upper()==j.model:upper() then lead=id else table.insert(guards,id) end
 end
 assert(lead and #guards==2,"search party failed "..ids.." "..tostring(logs))
+assert(table.find(objectives,"Go to "..h.label.." and search the area."),"objective line missing on the way there")
+assert(objectives[#objectives]=="Find "..j.name..". Look from within 25 m or use binoculars.",objectives[#objectives])
 assert(entities[lead].hp==200,"target wasn't hardened")
+assert(seats and #seats==1 and seats[1]==lead,"the target never sat down, or was told more than once")
 assert(not h.found and not next(tasks))
 local row=entities[lead]
 if not lethal then
@@ -3344,15 +3439,11 @@ if not lethal then
     cfg.encounters=false
     print("PASS search keeps the original party and tension without street events, extra people or early identification")
     local journal=w.sightings
-    enter("F3") enter("Q")
-    if view.tabs then enter("DOWN") end
-    for _=1,11 do enter("DOWN") end
-    assert(view.selected==12 and #view.settings==18 and view.settings[12][1]=="Easy contract mode")
-    assert(view.settings[12][2]=="Off" and not w.options.easy and view.settings[15][1]=="Map Key")
-    assert(view.settings[16][1]=="Menu hotkey" and view.settings[17][1]=="Check for updates" and view.settings[18][1]=="Restart mod")
+    enter("F3")
+    assert(setting("jobs","Easy contract mode")[2]=="Off" and not w.options.easy)
     enter("ENTER")
     local pin=assert(findMarker("Target - "..j.name))
-    assert(w.options.easy and store.options.easy and view.settings[12][2]=="On")
+    assert(w.options.easy and store.options.easy and view.settings[view.selected][2]=="On")
     assert(pin.x==row.x and pin.y==row.y and not findMarker("Search area - "))
     assert(not h.found and not h.lastX and w.sightings==journal and not w.options.diagnostics)
     enter("A")
@@ -3367,6 +3458,25 @@ if not lethal then
     assert(w.job==j and not h.found and ids==count and findMarker("Search area - "))
     for id,actor in pairs(party) do assert(entities[id]==actor,"preset replaced a live actor") end
     print("PASS Contracts only keeps the original live search, party and settings")
+    -- One switch hides every hint and brings them back.
+    local function guidanceRow()
+        enter("F3")
+        return setting("jobs","Job guidance")
+    end
+    assert(guidanceRow()[2]=="On")
+    enter("ENTER")
+    assert(view.settings[view.selected][2]=="Off" and store.options.searchTips==false)
+    enter("F3") advance(1)
+    assert(objectives.cleared==#objectives,"guidance off left a step on the line")
+    local count=#objectives
+    advance(20)
+    assert(#objectives==count)
+    guidanceRow()
+    enter("ENTER")
+    assert(view.settings[view.selected][2]=="On" and store.options.searchTips)
+    enter("F3") advance(2)
+    assert(#objectives==count+1 and objectives[#objectives]=="Find "..j.name..". Look from within 25 m or use binoculars.")
+    print("PASS Job guidance hides and restores the steps")
 end
 if lethal then
     row.hurt=p row.dead=true
@@ -3411,9 +3521,11 @@ screenX=.5 advance(5)
 assert(not h.found,"passing the target briefly revealed the crosshair")
 advance(4)
 assert(h.found,"binocular label didn't identify target")
+advance(2)
+assert(objectives[#objectives]:find("^Kill "..j.name.."%.") or objectives[#objectives]:find("^Watch "..j.name.." unseen"),objectives[#objectives])
 sees(j.name)
 enter("F3")
-for _=1,3 do enter("RB") end
+for _=1,4 do enter("RB") end
 local present=false
 for _,person in ipairs(view.people or {}) do
     if person.uid==j.uid then
@@ -3438,6 +3550,9 @@ advance(12)
 row.dead=true
 advance(2)
 assert(w.job==nil and w.jobs==1 and w.pending>=j.fee and w.bases[3].head.uid==old and not w.claim)
+assert(objectives[#objectives]:find("Job done. Get clear. $",1,true)==1,objectives[#objectives])
+for _,s in ipairs(objectives) do assert(not s:find("the pin",1,true),"direction leaked to the objective line") end
+print("PASS offer, search, identify and finish each show one plain step")
 local earned=w.pending
 for _,id in ipairs(guards) do assert(entities[id] and tasks[id]==p,"escorts evaporated") end
 enter("F3") enter("DOWN")
@@ -3465,4 +3580,409 @@ assert(not S.enabled(w,"only") and S.enabled(w,"sites") and S.enabled(w,"questio
 enter("B") enter("F3")
 advance(30)
 assert(findMarker(site.label),"site markers did not return")
+-- Another mod resets the game while this menu is open.
+advance(1,cfg.key) assert(table.find(drawn,"Options") and neighbors.open==true,"menu did not open or say so")
+neighbors["vise.mods.restore_all"]()
+advance(1) assert(not table.find(drawn,"Options") and neighbors.open==false,"the menu ignored a shared reset")
+advance(2) local quiet=blocks advance(2)
+assert(blocks==quiet and not neighbors.wrong,"controls stayed blocked after a shared reset")
 print("PASS Contracts only leaves operations alone and restores the original campaign")
+do
+    local said,replies=texts()
+    for _,m in ipairs(gtaPhone.log) do assert(not m.text:find("the pin",1,true),"direction leaked to a text") end
+    -- The next letter arrives as GTA's own alert, without the mod's popup.
+    if w.job then S.pass(w) advance(12) end
+    local function offer()
+        w.offerWorld=nil
+        S.offer(w,player.x,player.y)
+        local job=assert(w.job)
+        assert(not job.active and job.hunt)
+        advance(2)
+        return job
+    end
+    local alerts=#gtaPhone.notices
+    local job=offer()
+    assert(#gtaPhone.notices==alerts+1 and not table.find(drawn,"New message from John Dog"),"two alerts, or none")
+    said,replies=texts()
+    assert(said[#said]:find("Kill "..job.name.." at ",1,true)==1 and replies:find("^I'll do it | ") and replies:find(" | Not now$"),replies)
+    -- Asking first costs nothing.
+    gtaPhone.pick(john(),"Who are they?") advance(64) said,replies=texts()
+    assert(w.job==job and not job.active and said[#said]:find("guard",1,true) and said[#said-2]=="me: Who are they?",table.concat(said," / "))
+    gtaPhone.pick(john(),"Not now") advance(40)
+    assert(not w.job and w.retired==job and job.status=="Passed")
+    said,replies=texts()
+    assert(said[#said]:lower():find("two hours",1,true) and replies:find("^Any work?") and replies:find("How are you, John?",1,true),#said,replies)
+    -- Between jobs you can write to him first. Everything he says comes from the running game.
+    gtaPhone.close() advance(8) w.pending+=1250
+    gtaPhone.close() advance(8) gtaPhone.pick(john(),"When do I get paid?") advance(40) said=texts() assert(said[#said]:find("9 AM",1,true) and said[#said]:find("$",1,true),said[#said])
+    w.pending-=1250 local plan=w.plan
+    w.plan={site=1,uid=w.bases[1].head.uid,attacker=if w.bases[1].owner=="M7" then "Kings" else "M7",at=(w.lastCalendar or w.world)+7200}
+    gtaPhone.close() advance(8) gtaPhone.pick(john(),"Heard anything?") advance(40) said,replies=texts()
+    assert(said[#said]:find("Guardia",1,true) and said[#said]:find(" [AP]M") and replies=="Set my GPS | Thanks, John | Any work?",said[#said].." / "..replies)
+    local before=routes+gpsCalls gtaPhone.pick(john(),"Set my GPS") advance(40) assert(routes+gpsCalls>before,"the tip set no route") said=texts()
+    w.plan=plan gtaPhone.close() advance(8) gtaPhone.pick(john(),"How are you, John?") advance(60) said,replies=texts()
+    assert(said[#said-2]=="me: How are you, John?" and replies:sub(-9)=="Any work?",replies)
+    gtaPhone.close() advance(8)
+    job=offer()
+    gtaPhone.pick(john(),"I'll do it") advance(40)
+    assert(w.job==job and job.active)
+    said,replies=texts()
+    assert(said[#said]:find(" Go to ",1,true) or said[#said]:find(" Find ",1,true),said[#said])
+    enter("F3") sees("Get clear") sees("Job taken") enter("F3")
+    print("PASS a job can be offered, passed, taken and followed on GTA's phone")
+    -- Off in Options removes him. The popup comes back.
+    S.pass(w) advance(12)
+    w.options.texts=false advance(2)
+    assert(not john())
+    offer()
+    -- It waits its turn behind other alerts.
+    for _=1,40 do if table.find(drawn,"New message from John Dog") then break end advance(8) end
+    sees("New message from John Dog")
+    w.options.texts=true advance(2)
+    assert(john())
+    -- Names from the overhaul reach the menu, and saves keep GTA's.
+    job=w.job
+    local label=job.hunt.label
+    local before=Interface.show
+    Interface.show=function(s) return if type(s)=="string" then (s:gsub(label:gsub("%p","%%%0"),"Renamed Place")) else s end
+    enter("F3") enter("DOWN")
+    assert(table.concat(drawn," "):find("Renamed Place",1,true) and not table.concat(drawn," "):find(label,1,true),table.concat(drawn," / "))
+    assert(job.hunt.label==label)
+    enter("F3") Interface.show=before
+    print("PASS his texts switch off in Options, and renamed places reach the menu")
+end
+do
+    -- John's app: open it on the phone, take a job, set GPS, read the letter, ask for work.
+    local id for n,a in pairs(gtaPhone.apps) do if a.name=="perpetuity_john_dog" then id=n end end
+    assert(id,"no app on the home screen") local app=gtaPhone.apps[id]
+    local function launch() gtaPhone.launch(id) advance(4) assert(view.app,"the page did not open") end
+    local job=assert(w.job) assert(not job.active and app.dot,"a waiting job shows no dot")
+    -- The press that opened the app is still down. It must not answer the job.
+    held="A" gtaPhone.launch(id) advance(6) assert(view.app and w.job==job and not job.active,"the opening press took the job")
+    held=nil advance(2) enter("BACKSPACE") advance(8)
+    launch() assert(not view.open and not app.dot) sees("John Dog") sees("Job waiting") sees(job.name) sees("Take the job") sees("Not now")
+    PIC("app-offer")
+    -- The player can still move and look. Only the page's own buttons are held back.
+    local n=0 for _ in pairs(controls) do n+=1 end assert(n>0,"the page's buttons reached the game")
+    enter("2") assert(not w.job and view.app) sees("Between jobs") sees("Any work?") PIC("app-idle")
+    w.offerWorld=nil S.offer(w,player.x,player.y) job=assert(w.job) advance(2) sees(job.name)
+    enter("1") assert(job.active) sees("On the job") sees("Set GPS") PIC("app-job")
+    advance(3,"1") advance(2) assert(not view.app,"GPS did not close the page")
+    -- His letter opens the menu on it.
+    advance(8) launch() enter("3") assert(view.open and view.tab==1 and not view.app) sees(job.name) enter("F3") assert(not view.open)
+    -- Closing: Backspace, putting the phone away, or GTA's selection moving.
+    advance(8) launch() enter("BACKSPACE") assert(not view.app and not gtaPhone.overlay)
+    advance(8) launch() gtaPhone.open=false advance(2) assert(not view.app)
+    advance(8) launch() gtaPhone.focus,gtaPhone.stock=nil,true advance(2) assert(not view.app) gtaPhone.stock=nil gtaPhone.open=false
+    -- The menu key closes it and does not open the menu on top.
+    advance(8) launch() enter("F3") assert(not view.app and not view.open) gtaPhone.open=false
+    advance(16) assert(not next(controls),"controls stayed blocked")
+    S.pass(w) advance(12)
+    -- On the map: pick his icon for GPS, take the job there, and the route moves to the search area.
+    w.offerWorld=nil S.offer(w,player.x,player.y) job=assert(w.job) advance(12)
+    local _,icon=findMarker("Job offer - "..job.name) assert(icon,"no offer on the map")
+    -- Scripts still run while the pause map is open, so presses there must not reach the page.
+    selectedIcon=icon advance(12) assert(not view.app,"the page opened behind the pause map") enter("1") enter("ENTER") assert(not job.active)
+    player.x+=1 advance(6) assert(view.app and not job.active,"choosing the icon did nothing")
+    enter("ESC") assert(not view.app,"the page stayed under the pause menu") advance(8)
+    selectedIcon=nil advance(8) player.x+=1 advance(4) assert(not view.app) selectedIcon=icon advance(8) player.x-=2 advance(6) assert(view.app) sees("Take the job") sees("Backspace   Close") PIC("app-map")
+    enter("1") advance(12) assert(job.active and not view.app,"still open after taking it")
+    local _,area=findMarker("Search area - ") assert(area and selectedIcon==area,"GPS did not follow the job") assert(not findMarker("Job offer - "))
+    advance(16) S.pass(w) advance(12)
+    print("PASS a job can be taken from its icon on the map")
+    print("PASS John's app takes a job, sets GPS, opens his letter and gets out of the way")
+end
+do
+    -- A whole job without a shot: find them, talk, let them go, and John moves on.
+    if not w.job then w.offerWorld=nil S.offer(w,player.x,player.y) end
+    local job=w.job
+    if not job.active then assert(S.accept(w)) end
+    local h,known=job.hunt,{}
+    for id in pairs(entities) do known[id]=true end
+    player.x,player.y,player.z=h.x,h.y-90,h.z
+    screenX=nil visible=true
+    local who
+    for _=1,60 do
+        advance(4)
+        for id,e in pairs(entities) do if not known[id] and e.model:upper()==job.model:upper() then who=id end end
+        if who then break end
+    end
+    local e=entities[assert(who,"the target never came")]
+    screenX=.5
+    player.x,player.y,player.z=e.x,e.y-20,e.z
+    for _=1,40 do if h.found then break end advance(1) end
+    assert(h.found,"never identified up close")
+    player.x,player.y=e.x,e.y-2
+    advance(3)
+    assert(talkPrompt and talkPrompt.text=="Talk" and talkPrompt.on,"no prompt")
+    assert(not table.concat(drawn," "):find("Talk     U",1,true),"two hints at once")
+    table.clear(heard)
+    talkPrompt.done=true advance(2)
+    assert(film.on and film.cam and not talkPrompt)
+    assert(heard[1]=="talkopen","no sound")
+    local t=assert(view.talk,"no talk") -- the target, in their own words
+    assert(t.name==job.name and t.role=="John Dog's target" and w.job==job)
+    sees(job.name)
+    local before=blocks advance(2) assert(blocks>before,"you could walk off mid sentence")
+    advance(1,"BACKSPACE") advance(5)
+    assert(not view.talk and not film.on and not film.cam,"the camera stayed")
+    assert(heard[#heard]=="talkclose",heard[#heard])
+    before=blocks advance(2) assert(blocks==before,"controls stayed held")
+    -- Holding the focus button talks for as long as you hold it.
+    for _,hold in ipairs({"LT","RMB"}) do
+        player.gun=true target=who held=hold advance(8) assert(not view.talk,"it opened over a drawn gun")
+        held=nil advance(2) player.gun=nil held=hold advance(5)
+        local on=assert(view.talk,hold.." did nothing") assert(on.hold==hold and film.on)
+        sees(if hold=="LT" then "Let go of LT/L2" else "Let go")
+        local row=on.row
+        advance(1,if hold=="LT" then "DPAD_DOWN" else "S") assert(view.talk and view.talk.row==row+1,"no cycling") assert(table.find(heard,"talkmove"))
+        held=nil advance(3) assert(not view.talk and not film.on,"letting go did nothing")
+        held=hold advance(5) assert(view.talk==on and on.row==row+1,"it started over")
+        held=nil advance(3)
+    end
+    -- The older LT + D-pad Right habit still leaves a talk open by itself.
+    held="LT" advance(5) advance(1,"DPAD_RIGHT") held=nil advance(5)
+    assert(view.talk,"the controller shortcut closed on letting go")
+    advance(1,"BACKSPACE") advance(3) assert(not view.talk)
+    target=nil advance(8)
+    -- The usual key works beside the prompt.
+    advance(1,"U") advance(1)
+    assert(view.talk.node=="again","they forgot you walked off")
+    local function say(test)
+        for n,x in ipairs(view.talk.items) do if test(x.choice) then
+            while view.talk.row<n do advance(1,"DOWN") end
+            advance(1,"ENTER") advance(1)
+            return true
+        end end
+    end
+    for _=1,8 do
+        if say(function(c) return c.act=="spare" end) then break end
+        assert(say(function(c) return c.to and not c.act end))
+    end
+    local pending,jobs=w.pending,w.jobs
+    assert(not w.job and w.retired.status=="Let go" and w.retired.said and w.pending==pending and w.jobs==jobs)
+    assert(store.known,"a promise was not saved")
+    assert(heard[#heard]=="talkdeal","letting them go made no sound")
+    assert(say(function(c) return c.act=="leave" end) and not view.talk)
+    advance(10)
+    local said=texts()
+    assert(said[#said]:find(w.retired.said:sub(1,20),1,true),said[#said])
+    assert(ordered[who]=="wander" or ordered[who]=="walk","nobody told the target to go")
+    local others=0
+    for id in pairs(entities) do if not known[id] and id~=who then others+=1 assert(ordered[id]=="follow","a guard stayed at the post") end end
+    assert(others>=1)
+    screenX=.5 advance(300) assert(entities[who],"vanished in front of you")
+    player.x+=400 advance(12)
+    assert(not entities[who],"they never left")
+    -- The old letter says so, in John's own words.
+    enter("F3") if view.tabs then enter("ENTER") end
+    for _=1,4 do if view.row and view.row.status=="Let go" then break end enter("DOWN") end
+    assert(view.row.status=="Let go" and view.row.name==job.name)
+    assert(table.concat(drawn," "):gsub("%s+"," "):find(w.retired.said:sub(1,20),1,true),"the letter kept its old ending")
+    assert(table.find(drawn,"No fee") and not table.concat(drawn," "):find("of 2 bonuses",1,true),"it still counted bonuses")
+    enter("F3")
+    w.offerWorld=nil S.offer(w,player.x,player.y)
+    assert(w.job and w.job.chapter==job.chapter+1,"John didn't move on")
+    -- A building stands on the pin, and you come over a hill level with its roof.
+    assert(S.accept(w))
+    local q=w.job.hunt
+    roof={x=q.x,y=q.y,z=q.z+5,street=q.z}
+    known={} for id in pairs(entities) do known[id]=true end
+    player.x,player.y,player.z=q.x,q.y-90,q.z+5
+    screenX=nil
+    local people=0
+    for _=1,60 do
+        advance(4) people=0
+        for id,e in pairs(entities) do if not known[id] then people+=1 assert(e.z<q.z+2,"somebody stands on the roof") end end
+        if people>=3 then break end
+    end
+    assert(people>=3,"nobody found solid ground: "..people)
+    roof=nil player.z=q.z
+    S.pass(w) advance(12)
+    print("PASS a target can be found, talked to, left, talked to again and let go, and the next letter comes")
+end
+do
+    -- The key can be changed in the menu itself, and the old one lets go.
+    enter("F3")
+    assert(setting("controls","Menu hotkey")[2]=="F3")
+    enter("ENTER")
+    for _=1,30 do if view.settings[view.selected][2]=="Home" then break end enter("RIGHT") end
+    sees("Page Down")
+    enter("ENTER")
+    assert(w.options.menuKey=="Home" and store.options.menuKey=="Home" and store.options.keyMark=="default")
+    enter("HOME") assert(not view.open)
+    enter("F3") assert(not view.open,"the old key still opens the menu")
+    enter("HOME") assert(view.open) enter("HOME")
+    enter("HOME")
+    assert(setting("controls","Controller shortcut")[2]:find("D-pad Up",1,true))
+    enter("ENTER") enter("RIGHT") enter("BACKSPACE") assert(w.options.menuPad=="Up","cancel kept the change")
+    enter("ENTER") enter("RIGHT") enter("ENTER")
+    assert(w.options.menuPad=="Left" and store.options.menuPad=="Left")
+    enter("HOME")
+    print("PASS the menu key and controller shortcut change in Options")
+end
+do
+    -- A theme previews while you choose, comes back on cancel and is shared by every campaign.
+    enter("HOME")
+    assert(setting("screen","Theme")[2]=="Sunset")
+    enter("ENTER") assert(view.editing and view.primary=="Apply")
+    enter("RIGHT") assert(view.settings[view.selected][2]~="Sunset")
+    enter("BACKSPACE") assert(not view.editing and view.settings[view.selected][2]=="Sunset","cancel kept the theme")
+    enter("ENTER") enter("RIGHT") enter("ENTER")
+    local picked=view.settings[view.selected][2]
+    assert(not view.editing and picked~="Sunset" and view.arrange.theme==picked)
+    enter("ENTER") enter("LEFT") enter("ENTER") assert(view.arrange.theme=="Sunset")
+    print("PASS themes preview, cancel and save")
+    -- Arranging hides the menu, moves one item and leaves the rest alone.
+    setting("screen","Arrange your screen") enter("ENTER")
+    assert(view.arranging and view.arrange.editing) sees("Arrange your screen") sees("Messages")
+    local a=view.arrange
+    enter("RIGHT") enter("BACKSPACE")
+    assert(not a.editing and not a.moved("notices") and view.open and view.page=="screen","cancel kept the move")
+    enter("ENTER") advance(1) enter("LEFT") enter("UP") enter("SPACE") assert(a.mode=="Size") enter("RIGHT") enter("TAB") enter("H")
+    assert(not a.shown("step"))
+    enter("ENTER")
+    assert(not a.editing and a.moved("notices") and a.size("notices")>100 and not a.moved("site") and not a.shown("step"))
+    enter("ENTER") advance(1) enter("R") enter("TAB") enter("R") enter("ENTER")
+    assert(not a.moved("notices") and a.shown("step"),"reset did not bring the item back")
+    enter("ENTER") advance(1) enter("H") enter("TAB") enter("H") enter("DELETE") assert(a.shown("notices") and a.shown("step")) enter("BACKSPACE")
+    assert(setting("screen","Menu motion")[2]=="On") enter("ENTER") assert(view.settings[view.selected][2]=="Off" and store.options.motion==false)
+    enter("ENTER") assert(store.options.motion==true)
+    -- Messages have three places. Picking one also brings back messages that were moved by hand.
+    assert(setting("screen","Where messages appear")[2]=="Right side")
+    enter("ENTER") enter("RIGHT") assert(view.settings[view.selected][2]=="Top center") enter("BACKSPACE") assert(store.options.messages=="right")
+    enter("ENTER") enter("RIGHT") enter("RIGHT") enter("ENTER") assert(store.options.messages=="phone" and view.settings[view.selected][2]=="Phone notification")
+    enter("ENTER") enter("RIGHT") enter("ENTER") assert(store.options.messages=="right")
+    print("PASS arrange your screen moves, resizes, hides, cancels and resets")
+    -- The checks page reads VISE without changing anything.
+    setting("compat","VISE") assert(not view.primary and #view.settings>=7)
+    enter("ENTER") assert(view.page=="compat")
+    enter("HOME") assert(not view.open)
+    print("PASS Compatibility lists what it found")
+end
+do
+    -- Another mod brings a job, and it plays like one of John's.
+    assert(neighbors.heard[1].name=="ready")
+    local wasOpen=view.open
+    if w.job then S.pass(w) end
+    local home=require("../src/venues")[1]
+    local ok,why=neighbors["perpetuityextended.add_job"]({mod="Diner Jobs",id="dinerjobs.rosa",client="Rosa Quintero",target="Walt Avery",
+        letter="He has eaten here for nine years and never once paid. He calls it a tab. I call it nine years.",place="Rosa's Diner",x=home.x,y=home.y,z=home.z,fee=1500})
+    assert(ok,why)
+    if w.added then w.added.turn=nil end
+    neighbors.heard={} w.offerWorld=nil w.offerAt=0 S.offer(w,player.x,player.y) assert(w.job.added,"John kept the turn") advance(2)
+    assert(neighbors.heard[1],"nothing was announced")
+    assert(neighbors.heard[1].name=="job_offered" and neighbors.heard[1].job.target=="Walt Avery")
+    if view.open then enter("HOME") end
+    enter("HOME") assert(view.open) for _=1,8 do if view.tab==1 then break end enter("Q") end
+    sees("Walt Avery") sees("Rosa Quintero") assert(view.subject:find("Diner Jobs",1,true),view.subject)
+    assert(table.concat(drawn," "):find("nine years and never once paid",1,true) and table.concat(drawn," "):find("I'd start",1,true),"the letter is missing")
+    -- SHOT-addon
+    enter("DOWN") for _=1,4 do if view.pane=="list" then break end enter("LEFT") end
+    assert(view.pane=="list",tostring(view.pane)) enter("DOWN") assert(view.row.name~="Walt Avery",view.row.name) enter("UP") assert(view.row.name=="Walt Avery")
+    enter("HOME") assert(not view.open)
+    local j=w.job assert(S.accept(w)) advance(2)
+    player.x,player.y,player.z=j.hunt.x,j.hunt.y-60,j.hunt.z
+    local lead for _=1,80 do advance(2) for id,e in pairs(entities) do if e.model==j.model then lead=id end end if lead then break end end
+    assert(lead,"nobody came to the diner")
+    j.hunt.found=true S.jobEvent("target_found",j)
+    -- From here the target can be followed, and the card says how it is going.
+    local e=entities[lead] player.x,player.y,player.z=e.x,e.y-35,e.z advance(6)
+    assert(view.tail and view.tail.title=="Following Walt Avery",view.tail and view.tail.title or "no Following card")
+    sees("Following Walt Avery") sees("Stay out of sight for two stops.")
+    PIC("tail")
+    local due=w.pending assert(S.completeHunt(w,j)) advance(4)
+    assert(w.pending>due and not w.job)
+    local names={} for i,e in ipairs(neighbors.heard) do names[i]=e.name end
+    assert(table.concat(names," "):find("^job_offered job_accepted target_found job_finished"),table.concat(names," "))
+    neighbors["perpetuityextended.remove_job"]("dinerjobs.rosa")
+    advance(80)
+    if wasOpen~=view.open then enter("HOME") end
+    print("PASS a job from another mod shows its own letter, spawns, pays and is announced")
+end
+do
+    -- The menu tour sits on top of the real pages.
+    enter("HOME") setting("tours","The menu") assert(view.primary=="Start")
+    enter("ENTER") assert(view.tour and view.tour.tab==1 and view.tab==1 and view.open) sees("Contracts: John's letters.")
+    enter("ENTER") assert(view.tab==3 and view.tour.tab==3) sees("Crew: the people you hire.")
+    enter("BACKSPACE") assert(not view.tour and view.open) enter("HOME") enter("HOME")
+    assert(setting("tours","The menu")[2]=="New") enter("ENTER")
+    for _=1,7 do enter("ENTER") end
+    assert(not view.tour and view.open and setting("tours","The menu")[2]=="Watched")
+    -- A tour of places closes the menu, holds the controls and gives everything back.
+    local madeBefore=film.made
+    setting("tours","Your first job") enter("ENTER") advance(8)
+    assert(view.tour and not view.open,view.settings and view.settings[view.selected][3]) sees("John Dog has work for you.")
+    assert(film.made==madeBefore+1 or view.tour.map)
+    local held=blocks advance(2) assert(blocks>held,"the player could walk away during a walkthrough")
+    for _=1,5 do
+        enter("ENTER")
+        -- Every frame between two world updates still carries the card.
+        for _=1,8 do time+=17 tick(.017) drawn={} render() assert(view.tour,"the card blinked") end
+        advance(6) assert(view.tour)
+    end
+    assert(film.on and film.x)
+    local still=0
+    for _=1,12 do local x,y=film.x,film.y time+=17 tick(.017) if film.x==x and film.y==y then still+=1 end end
+    assert(still==0,"the camera stood still for "..still.." of 12 frames")
+    assert(film.on==true and film.cam)
+    enter("ENTER") advance(4)
+    assert(not view.tour and not film.on and not film.cam and not film.focus,"the camera stayed behind")
+    local quiet=blocks advance(2) assert(blocks==quiet,"controls stayed blocked after a walkthrough")
+    -- Another mod's reset ends it as well.
+    enter("HOME") setting("tours","Your first job") enter("ENTER") advance(6) assert(view.tour)
+    neighbors["vise.mods.restore_all"]() advance(2)
+    assert(not view.tour and not film.on and not film.cam and not film.focus)
+    enter("HOME") setting("tours","Offer walkthroughs") enter("ENTER") assert(view.settings[view.selected][2]=="Off") enter("ENTER") enter("HOME")
+    print("PASS walkthroughs play over the menu and the map, and give the camera back")
+end
+do
+    -- A whole run in the real menu and main loop: choose, load, deliver, get paid.
+    local grow for i,s in ipairs(World.sites) do if s.label=="Industrial Weed Grow" then grow=i end end
+    local place=World.sites[grow]
+    local kept=w.bases[grow].owner
+    if w.job then S.pass(w) end
+    cfg.encounters=false w.event=nil w.warAt=w.t+9999 w.war=nil w.plan=nil w.claim=nil
+    w.bases[grow].owner=World.player w.bases[grow].vacantUntil=nil
+    player.x,player.y,player.z=place.x+900,place.y,place.z advance(20)
+    w.runs.stock.weed=20 w.runs.heat=0 w.runs.tip=nil w.runs.tipAt=w.t+9999
+    -- SHOT-ready
+    enter("HOME") for _=1,3 do enter("E") end
+    assert(view.tab==2 and not view.tabs) sees("Your product") sees("Choose a buyer")
+    -- SHOT-runs
+    assert(view.runs.pane=="product" and view.runs.sel==1 and view.runs.rows[1].have>=20)
+    enter("ENTER") enter("DOWN") enter("ENTER") assert(view.primary=="Drive it myself") sees("Send my crew")
+    -- SHOT-act
+    enter("BACKSPACE") assert(view.open and view.runs.pane=="buyer") enter("ENTER") enter("ENTER")
+    local a=assert(w.runs.active) assert(not view.open and a.stage=="collect") advance(3)
+    assert(store.runs and type(store.runs.main)=="string","the run was not saved")
+    assert(findMarker("Pick up - Industrial Weed Grow"),"no marker for the pickup")
+    assert(view.run and view.run.title=="Industrial Weed Grow")
+    -- SHOT-hud
+    a.ambush=false
+    local truck="CAR0000000000001" entities[truck]={x=place.x,y=place.y,z=place.z,model="truck"} player.ride=truck
+    player.x,player.y=place.x,place.y advance(35)
+    assert(a.stage=="deliver" and w.runs.stock.weed<20,"the load was not picked up") assert(findMarker("Deliver - "..a.to))
+    -- Reloading a save in the middle of a run is covered by the save test.
+    local spot for _,q in ipairs(require("../src/venues")) do if q.label==a.to then spot=q end end
+    local due=w.pending
+    player.x,player.y,player.z=spot.x,spot.y,spot.z entities[truck].x,entities[truck].y,entities[truck].z=spot.x,spot.y,spot.z
+    advance(35)
+    assert(not w.runs.active and w.pending==due+a.pay,"the run did not pay") assert(not findMarker("Deliver - ") and w.runs.heat>0)
+    player.ride=nil entities[truck]=nil advance(3)
+    -- H explains the page, and Contracts only puts everything away.
+    enter("HOME") for _=1,3 do enter("E") end enter("H") advance(4) assert(view.tour and view.tour.title=="Drug runs") enter("BACKSPACE") advance(4)
+    w.bases[grow].owner=kept advance(3)
+    assert(w.runs.stock.weed==0)
+    print("PASS a drug run goes from the menu to the pickup, the buyer and BuckMe")
+end
+do
+    -- A closing button that never reads as let go must not keep looking and fighting blocked.
+    enter("HOME") assert(view.open)
+    held="BACKSPACE" advance(1,"BACKSPACE") assert(not view.open)
+    advance(2) assert(next(controls),"the closing press leaked into the game")
+    advance(14)
+    assert(not next(controls) and not next(prompts),"controls stayed blocked")
+    held=nil advance(2)
+    print("PASS controls come back after closing, even with a stuck button")
+end

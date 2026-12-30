@@ -3,7 +3,7 @@
 local C=require("../src/catalog")
 local cfg=require("../src/config")
 local S=require("../src/sim")(C,cfg)
-local People=require("../release/Perpetuity/scripts/lib/inperpetuity_people").people
+local People=require("../release/Extended/scripts/lib/perpetuityextended_people").people
 local w=S.new(81)
 local rt={me="player",x=0,y=0,z=0}
 local rows,notes={},{}
@@ -41,7 +41,8 @@ end
 local function none() return false end
 local P=People(C,S,w,journal,rt,native,function(h) return rows[h]~=nil end,none,
     function() return 160,0,0 end,none,none,{},string.upper,cfg.leaveRange,npc)
-local i=S.command(w,"S4S")[1]
+-- The second site belongs to a Captain, so nothing here is special without a job.
+local i=S.command(w,"S4S")[2]
 local scene={i=i}
 local head=w.bases[i].head
 local uid,name,seed=head.uid,head.name,w.rng
@@ -113,13 +114,32 @@ w.job=job("Boss")
 head.tier=1
 a,row=spawn("already rival","S4S")
 site()
-assert(row.hp==200 and S.accept(w))
+untouched(row)
+assert(S.accept(w))
 site()
-assert(row.hp==200 and row.kits==1 and row.writes==1)
+assert(row.hp==400 and row.kits==1 and row.writes==1)
 head.tier=nil
 a,row=spawn("public target","S4S")
 P.street(street,a,true)
 assert(row.hp==400 and row.kits==1 and not head.tier)
+-- The head of a gang is special without a contract. Their officers are not.
+w.job=nil
+local top=S.command(w,"S4S")[1]
+a,row=spawn("gang boss","S4S")
+P.site({i=top},a,false,false)
+assert(row.hp==400 and row.kits==1,"a gang boss was ordinary")
+head.tier=3
+a,row=spawn("officer with a history","S4S")
+site()
+untouched(row)
+head.tier=nil
+-- A contract's own bodyguard is special. Anyone else at the site is not.
+for _,escort in ipairs({true,false}) do
+    a,row=spawn("guard "..tostring(escort),"S4S")
+    a.role="guard" a.escort=escort a.identity=S.identity(w,"S4S")
+    site()
+    if escort then assert(row.hp==200,"a target's bodyguard was ordinary") else untouched(row) end
+end
 print("PASS contract offers and acceptance, existing and public targets, tier floor, player and injury exclusions, no stacking")
 
 -- A revealed raid names its site and points to the right menu on either input.
@@ -128,11 +148,22 @@ w.plan={attacker="S4S",site=1,at=14400}
 for _,pad in ipairs({false,true}) do
     local who=spawn(if pad then "controller" else "keyboard","S4S")
     who.identity=S.identity(w,"S4S")
-    local t={h=who.h,actor=who,uid=who.identity.uid,owner="S4S",site=i,role="Member",row=1,
-        items={{topic="orders"}},chances={},resolve=100}
-    w.rng=100
-    assert(P.reply(t,pad)==1)
-    assert(t.revealed:find(C.sites[1].label,1,true) and t.revealed:find(if pad then "Menu > Map" else "F3 > Map",1,true))
-    assert(not P.reply(t,pad) and not t.revealed)
+    w.t+=10
+    local t={h=who.h,actor=who,uid=who.identity.uid,owner="S4S",site=i,role="Member",name="Someone",group="S4S",trait="Cautious"}
+    P.open(t)
+    local function pick(topic)
+        for n,x in ipairs(t.items) do if x.choice.topic==topic then t.row=n return P.reply(t,pad) end end
+    end
+    -- Ask calmly first, then for the raid.
+    for _=1,4 do
+        if pick("orders") then break end
+        for n,x in ipairs(t.items) do if x.choice.way==2 or (x.choice.to and not x.choice.way) then t.row=n break end end
+        P.reply(t,pad)
+    end
+    assert(t.told==1 and t.prompt:find(C.sites[1].label,1,true),t.prompt)
+    assert(t.revealed:find(C.sites[1].label,1,true) and t.revealed:find("> Map",1,true))
+    t.row=#t.items
+    P.reply(t,pad)
+    assert(not t.revealed)
 end
-print("PASS raid disclosure, keyboard and controller navigation hints, refusal clears the hint")
+print("PASS raid disclosure, keyboard and controller navigation hints, the next line clears the hint")

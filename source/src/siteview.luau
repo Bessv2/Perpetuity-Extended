@@ -1,3 +1,4 @@
+local Theme=Theme or require("./theme")
 -- Site presentation. Reads the active roster, never discovers or spawns peds.
 local M={}
 -- The locator is a schematic. Scan-convert the shoreline once, including the lake.
@@ -40,7 +41,7 @@ M.coastline,M.bands,M.shore,M.land=coastline,landBands,shore,landColor
 -- coastline and pins at the same aspect ratio at both sizes.
 function M.locator(rect,line,label,face,muted,x,y,w,h,z)
     local ox,oy=x+w*.5-152*z,y+h*.5-190*z
-    rect(x,y,w,h,{.078,.12,.134},15)
+    rect(x,y,w,h,Theme.colors.water,15)
     for _,b in ipairs(landBands) do rect(ox+z*b[1],oy+z*b[2],z*b[3],3*z+.46,landColor) end
     for u=x+20,x+w-10,44 do rect(u,y+12,1,h-24,shore,0,.09) end
     for t=y+24,y+h-10,44 do rect(x+12,t,w-24,1,shore,0,.09) end
@@ -251,7 +252,7 @@ function M.draw(info,face,width,rect,dot,line,label,emblems,colors,night,white,b
     label(info.owner,47,12,175,tone,face(20,true))
     label(info.action,223,13,139,if info.action=="Alerted" then red else gold,face(18,true),1)
     label(info.title,17,41,344,white,if width(info.title,face(24,true))>344 then face(20,true) else face(24,true))
-    line(17,76,361,76,{.25,.27,.32})
+    line(17,76,361,76,Theme.colors.rule)
     if info.attackers then
         local left=info.attackers..(if info.attackers==1 then " raider standing" else " raiders standing")
         local right=info.remaining..(if info.remaining==1 then " defender standing" else " defenders standing")

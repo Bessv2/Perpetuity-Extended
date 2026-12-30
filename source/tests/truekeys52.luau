@@ -43,7 +43,7 @@ assert(not next(blocked),"E release guard failed to expire")
 tick(true,"SPACE") tick(false)
 assert(not next(blocked),"Space started an E release guard")
 
-local pad=Controller(input,{padOpen=true},call,function() end)
+local pad=Controller(input,{padOpen=true,key="F3",menuKeys={"F3"}},call,function() end)
 local function sample(k,id,b)
     key,alias,button=k,id,b
     pad.sample(true,false,.02)

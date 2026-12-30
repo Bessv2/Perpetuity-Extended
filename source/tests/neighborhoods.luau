@@ -4,6 +4,8 @@ local C=require("../src/catalog")
 local config=require("../src/config")
 local data=require("../src/givennames")
 local Journal=require("../src/history")
+-- A log carried over from an older release.
+Journal.limit=10000
 local Mail=require("../src/mail")
 local S=campaign(C,config)
 local function slot()

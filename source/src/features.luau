@@ -10,26 +10,49 @@ local rows={
     {"raids","Raids on your crew","Let rival gangs target your operations. Home stays protected. Off cancels planned attacks on your crew. Active fights still finish.","wars"},
     {"income","Operation income","Turning this off pauses site income and Trust gains. You get no back pay for missed cycles. Pending BuckMe payments and contract rewards still arrive.","sites"},
     {"intrigue","Leadership challenges","Allow veterans to replace a living leader. Vacant posts still get filled when a family loses a leader.","sites"},
+    {"runs","Drug runs","Sites make weed, pills and contraband that you or your crew can sell from the Runs tab. Rivals move loads too. Off pauses all of it and keeps your product, heat and any run underway."},
     {"street","Street encounters","Allow random meetings, patrols, deals and other street scenes. Turning this off ends the current encounter. Contract parties are separate."},
     {"revenge","Reprisals","Let old enemies stage ambushes and revenge attacks. They keep their histories and can still appear in peaceful reunions.","street"},
     {"drive","Drive-bys","Allow drive-bys during street encounters. Off keeps new encounters on foot.","street"},
     {"funerals","Funerals","Let families gather after a death. Off also removes funeral tips and markers.","street"},
-    {"questions","Questioning","Show the prompt and allow questioning with U or L2 / LT + D-pad Right. Other interactions still work."},
+    {"questions","Conversations","Talk to John Dog's targets and wounded gang members with the Talk prompt, U or L2 / LT + D-pad Right. Other interactions still work."},
     {"ambient","Bystander records","Record people and wildlife you meet in free roam. Off skips new bystanders and hides their labels. Your crew, contracts and encounters still keep their records."},
     {"news","News feed","Collect new stories about gang activity and events in Leonida. Your archive and personal history stay saved."},
+    {"tough","Tougher targets","Contract targets, their bodyguards and gang bosses have 2 to 4 times the usual health and better aim. Everyone else, police included, stays as GTA made them. Off makes these people normal too. It affects people you haven't met yet."},
 }
+local brief={
+    only="Just John Dog's jobs. Everything else pauses until you turn this off.",
+    contracts="John Dog sends you jobs.",
+    sites="Gang sites, crew income and everything that happens at them.",
+    claims="Take out a leader and win their site.",
+    wars="Turf wars, raid tips and raids you order.",
+    raids="Rivals can attack the sites you hold.",
+    income="Your sites pay you and build Trust.",
+    intrigue="Veterans can push out their own leader.",
+    runs="Sell weed, pills and contraband from your sites.",
+    street="Meetings, patrols and deals happen around you.",
+    revenge="Old enemies come looking for you.",
+    drive="Street encounters can include drive-bys.",
+    funerals="Families gather after someone dies.",
+    questions="Talk to John's targets and wounded gang members.",
+    ambient="Keep a record of strangers and wildlife you meet.",
+    news="New stories about the gangs and about you.",
+    tough="Targets, their guards and bosses are harder to kill.",
+}
+local groups={[1]="Play style",[3]="Territory",[10]="Encounters",[14]="People, news and fights"}
+local starts={1,3,10,14}
 local index={}
 for _,r in ipairs(rows) do index[r[1]]=r end
 function F.on(w,key)
     local f=w.features
     if key=="only" then return f~=nil and f.only==true end
     if not f then return true end
-    if f.only==true then return key=="contracts" end
+    if f.only==true then return key=="contracts" or (key=="tough" and f.tough~=false) end
     local parent=index[key][4]
     return f[key]~=false and (not parent or F.on(w,parent))
 end
 local function locked(w,row)
-    if row[1]~="only" and F.on(w,"only") then return "Turn off Contracts only to edit individual settings." end
+    if row[1]~="only" and row[1]~="tough" and F.on(w,"only") then return "Turn off Contracts only to edit individual settings." end
     if row[4] and not F.on(w,row[4]) then return "Turn on "..index[row[4]][2].." first." end
 end
 local function busy(w,key)
@@ -60,17 +83,28 @@ function F.change(w,i,cfg,save,crew)
 end
 function F.view(v,ui,w)
     v.settings={}
-    v.featureGroups={[1]="Play style",[3]="Territory",[9]="Encounters",[13]="Interaction and news"}
+    v.featureGroups,v.featureStarts=groups,starts
     v.selected=ui.features
     v.tabs=false v.nav="Feature" v.back="Options"
     for i,row in ipairs(rows) do
         local reason=locked(w,row) or busy(w,row[1])
-        v.settings[i]={row[2],if F.on(w,row[1]) then "On" else "Off",row[3],reason}
+        v.settings[i]={row[2],if F.on(w,row[1]) then "On" else "Off",row[3],reason,short=brief[row[1]]}
         if i==ui.features then
             v.featureNote=ui.featureError or reason
-            if not reason then v.primary="Toggle" end
+            if not reason then v.primary=if F.on(w,row[1]) then "Turn off" else "Turn on" end
         end
     end
+end
+function F.count(w)
+    local n=0
+    for _,r in ipairs(rows) do if r[1]~="only" and F.on(w,r[1]) then n+=1 end end
+    return n,#rows-1
+end
+-- Left and Right go to the start of a neighbouring group.
+function F.jump(i,dx)
+    local at=1
+    for k,s in ipairs(starts) do if i>=s then at=k end end
+    return starts[math.clamp(at+dx,1,#starts)]
 end
 function F.move(i,dy)
     return math.clamp(i+dy,1,#rows)

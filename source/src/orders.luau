@@ -50,6 +50,7 @@ function M.commit(ui,w,S,C,rt,save)
     local funds,change,reason=f.funds,f.change,f.reason
     w.war={site=q.i,uid=q.uid,attacker=C.player,ends=w.t+window,defeated=0,lost=0}
     S.bank.launch(w)
+    if S.tactics then S.tactics.fortify(w,w.war) end
     -- Persist the launch and charge together before the next world tick.
     if funds-f.funds~=q.price or not save() then
         w.war=nil

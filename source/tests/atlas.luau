@@ -146,7 +146,7 @@ assert(read(upgraded).partial and read(upgraded).transfers==97)
 local function render(a)
     local pins,words={},{}
     local rings=0
-    local function bounds(x,y) assert(x>=0 and x<=1440 and y>=116 and y<786) end
+    local function bounds(x,y) assert(x>=0 and x<=1440 and y>=108 and y<=846) end
     local function rect(x,y,w,h,c)
         assert(c and w>0 and h>0)
         bounds(x,y)
@@ -167,8 +167,8 @@ local function render(a)
         rect(x,y,w,f,c)
     end
     draw({sites=C.sites,atlas=a},rect,dot,bounds,label,font,font,C.groups,{},{},1,1,1,1,1,1,1)
-    assert(words["Territory history"] and words["CAMPAIGN"] and words["38 operations"])
-    assert(words.START and words.NOW and words.NET and #pins==38 and rings==a.touched)
+    assert(words["Territory history"] and words["This campaign"] and words["38 operations"])
+    assert(words.Start and words.Now and words.Change and #pins==38 and rings==a.touched)
     assert(words[if a.partial then "Earlier transfers are missing from this save." else "A takeover counts once the new owner moves in."])
     return words
 end

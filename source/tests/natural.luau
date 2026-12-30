@@ -1,0 +1,61 @@
+-- The routine, the suspicion and the guards working as one, with an off switch.
+local Natural=require("../src/natural")
+local function test(name,f) local ok,e=pcall(f) assert(ok,name.." : "..tostring(e)) print("PASS "..name) end
+local function same(a,b) if a~=b then error("expected "..tostring(b)..", got "..tostring(a),2) end end
+local function setup()
+    local e={len={x=0,y=0,z=0},g1={x=4,y=1,z=0},g2={x=-9,y=-2,z=0}}
+    local f={e=e,tasks={},said={},w={t=50,options={}},rt={me="me",x=0,y=25,z=0},sees=false,speed=0,armed=false}
+    f.g={lead="len",ready=true,anchor={x=0,y=0,z=0},job={name="Len Massey"},hunt={x=0,y=0,z=0,radius=140,seed=77,found=true},
+        actors={{h="len",slot=0,p=e.len},{h="g1",slot=1,p=e.g1,identity={name="Ray Cole"}},{h="g2",slot=2,p=e.g2}}}
+    f.n=Natural({exists=function(h) return e[h]~=nil end,dead=function(h) return e[h].dead==true end,pos=function(h) return e[h].x,e[h].y,e[h].z end,
+        street=function(x,y) return 0,x,y end,wander=function(h) f.tasks[h]="wander" end,pose=function(h) f.tasks[h]="pose" return true end,
+        spots=function() return f.sees end,say=function(_,who,text) table.insert(f.said,who..": "..text) end,
+        call=function(n,_,a,b,c) n=n:match("::(.+)")
+            if n=="GET_ENTITY_SPEED" then return f.speed elseif n=="IS_PED_ARMED" then return f.armed elseif n=="IS_PED_USING_ANY_SCENARIO" then return true end
+            f.tasks[a]=n if n=="TASK_GO_TO_COORD_ANY_MEANS" then f.tasks[a.."at"]={b,c} end end})
+    function f.run(s,talk) for _=1,s*20 do f.w.t+=.05 f.n.tick(f.g,f.w,f.rt,.05,talk) end end
+    return f
+end
+test("they settle in, and hanging back shows a calm bar",function()
+    local f=setup() f.run(2) same(f.tasks.len,"TASK_USE_NEAREST_SCENARIO_TO_COORD") same(f.tasks.g1,"pose")
+    local v={} f.n.view(v,f.g) same(v.tail.title,"Following Len Massey") same(v.tail.level,0)
+end)
+test("the nearest guard looks, steps between you and warns you by name",function()
+    local f=setup() f.run(1) f.rt.y=8 f.sees=true
+    f.run(5) same(f.tasks.g1,"TASK_TURN_PED_TO_FACE_COORD") same(f.tasks.g2,"pose")
+    f.run(3) same(f.tasks.g1,"TASK_GO_TO_COORD_ANY_MEANS") local p=f.tasks.g1at assert(p[2]>1 and p[2]<8,"not between you")
+    f.run(3) same(#f.said,1) assert(f.said[1]:find("Ray Cole",1,true),f.said[1]) same(f.g.alert,nil)
+    f.rt.y=6 f.run(14) same(f.g.alert,true)
+end)
+test("backing off sends the guard back to his post",function()
+    local f=setup() f.run(1) f.rt.y=8 f.sees=true f.run(6) f.rt.y=30 f.sees=false f.run(16) same(f.tasks.g1,"pose")
+end)
+test("without guards he does the noticing himself",function()
+    local f=setup() f.e.g1.dead=true f.e.g2.dead=true f.run(1) f.rt.y=8 f.sees=true f.run(12)
+    assert(f.said[1]:find("Len Massey",1,true),f.said[1])
+end)
+test("a talk holds everything, and he only moves again once it has closed",function()
+    local f=setup() f.run(1) f.rt.y=3 f.sees=true f.tasks={} f.run(60,{target=true}) same(next(f.tasks),nil) same(#f.said,0)
+    f.w.t+=.05 f.n.tick(f.g,f.w,f.rt,.05,nil) same(f.tasks.len,nil) f.run(1) assert(f.tasks.len,"left standing")
+end)
+test("talking to someone else changes nothing",function() local f=setup() f.run(1,{target=nil}) same(f.g.held,nil) end)
+test("two stops teach you the routine and save it",function()
+    local f=setup() f.run(1) f.g.life.visits=2 f.run(1) same(f.g.hunt.tailed,true) same(#f.said,1) assert(f.rt.dirtyAt)
+end)
+test("the switch turns all of it off, even halfway",function()
+    local f=setup() f.run(2) f.w.options.routines=false f.rt.y=5 f.sees=true f.run(30)
+    same(f.tasks.len,"wander") same(f.g.life,nil) same(f.g.alert,nil) same(#f.said,0) local v={} f.n.view(v,f.g) same(v.tail,nil)
+    f.w.options.routines=nil f.run(2) assert(f.g.life,"did not start again")
+end)
+test("you can only draw him away once you know the routine",function()
+    local f=setup() f.run(1) same(f.n.can(f.g,f.w,f.rt),false) f.g.hunt.tailed=true same(f.n.can(f.g,f.w,f.rt),true)
+    f.w.options.routines=false same(f.n.can(f.g,f.w,f.rt),false)
+end)
+test("asked during a talk, he leaves once it has closed, with one guard",function()
+    local f=setup() f.run(1) f.g.hunt.tailed=true f.run(1,{target=true}) same(f.n.lure(f.g,f.w,f.rt),true) f.run(1,{target=true})
+    assert(f.tasks.len~="TASK_GO_TO_COORD_ANY_MEANS","left in the middle of a sentence")
+    f.run(1) same(f.tasks.len,"TASK_GO_TO_COORD_ANY_MEANS") same(f.g.life.lured,true)
+    local n=0 for _,h in ipairs({"g1","g2"}) do if f.tasks[h]=="TASK_GO_TO_ENTITY" then n+=1 end end same(n,1)
+    same(#f.said,1) same(f.n.can(f.g,f.w,f.rt),false)
+end)
+test("asked by text he sets off straight away",function() local f=setup() f.run(1) f.g.hunt.tailed=true same(f.n.lure(f.g,f.w,f.rt),true) same(f.g.life.lured,true) end)

@@ -1,18 +1,21 @@
 -- All open screens share a 1440 x 900 design area centered in the live viewport.
 -- Rendering is read-only. Only the game tick talks to native game functions.
 local Display={}
-local white,body,muted={.985,.987,1},{.862,.878,.91},{.659,.685,.737}
-local ink,panel,tile,rule={.058,.063,.08},{.105,.111,.139},{.166,.179,.216},{.216,.23,.26}
-local mint,gold,red={.30,.87,.70},{1,.76,.285},{1,.409,.383}
-local focusBlue={.086,.427,.859}
-local pink,lilac={.34,.692,1},{.763,.79,.864}
+local palette=Theme.colors
+local white,body,muted=palette.white,palette.body,palette.muted
+local ink,panel,tile,rule=palette.ink,palette.panel,palette.tile,palette.rule
+local mint,gold,red=palette.mint,palette.gold,palette.red
+local focusBlue,main,onMain=palette.focus,palette.main,palette.onMain
+local pink,lilac=palette.accent,palette.lilac
+-- Family colors are made for dark pages. Leave them out of text on paper or a button.
+local plainInk={[ink]=true,[onMain]=true,[palette.paperText]=true,[palette.paperMuted]=true,[palette.paperSign]=true,[palette.headEnd]=true}
 local night,slate,highlight,hairline=ink,panel,tile,rule
 local signalColor={War=red,Planned=red,Takeover=mint,Down=gold,Objectives={1,.57,.24},Contract=gold,Pinned={.32,.87,1},Intel={.91,.89,.79}}
 local officerPerk={Cautious="Spots threats from farther away",Hotheaded="Spots threats sooner",
     Loyal="Stronger on defense",Bold="Stronger in turf wars",Resourceful="Brings in extra family funds"}
-local questioning={Cautious="More open to a way out",Hotheaded="Resists demands from you",
-    Loyal="Less likely to give up a tip",Bold="Harder to intimidate",Resourceful="Often spots a bluff"}
-local scarlet={.84,.15,.23}
+local questioning={Cautious="Wants a way out",Hotheaded="Talks when you stay calm",
+    Loyal="Protects their own first",Bold="Respects a straight question",Resourceful="Everything has a price"}
+local scarlet=palette.scarlet
 local symbolPrefix={Cross="",Circle="",["A/Cross"]="A/",["B/Circle"]="B/"}
 local colors={Crew=mint,S4S={1,.46,.73},M7={.99,.62,.26},Kingfishers={.27,.77,1},
     FinalChapter={.74,.60,1},Kolt={.93,.87,.37},Polilla={.26,.85,.86},PTT={.64,.86,.33},
@@ -43,25 +46,12 @@ local function mentions(s)
     if hits and #hits>1 then table.sort(hits,function(a,b) return a[1]<b[1] end) end
     return hits
 end
-local tabs={[1]="Contracts",[3]="Crew",[4]="Map",[5]="People",[6]="News",[7]="Options"}
-local categories={"All","Gang members","Civilians","Animals","Dead","Rivals"}
-local categoryWidths={65,161,109,107,81,122}
-Display.order={1,3,4,5,6,7}
+local tabs={[1]="Contracts",[2]="Runs",[3]="Crew",[4]="Map",[5]="People",[6]="News",[7]="Options"}
+local categories={"All","Gangs","Civilians","Animals","Dead","Rivals","Leads"}
+local categoryWidths={60,92,113,106,82,92,94}
+Display.order={1,3,4,2,5,6,7}
 Display.tabCount=#Display.order
 Display.noticeCount=4
-local portrait={}
-do
-    local spans="__CONTACT_SPANS__"
-    local x,y=0,0
-    for i=1,#spans,4 do
-        local n,r,g,b=string.byte(spans,i,i+3)
-        local stop=x+n-35
-        table.insert(portrait,{x,y,stop,(r-35)/85,(g-35)/85,(b-35)/85})
-        x=stop
-        if x==80 then x=0 y+=1 end
-    end
-    assert(x==0 and y==80,"Portrait data incomplete")
-end
 local sites=components.siteView
 local shore,landColor,coastline,landBands=sites.shore,sites.land,sites.coastline,sites.bands
 local fontCache={}
@@ -70,23 +60,59 @@ local function font(ui,px,bold)
     local key=if bold==2 then 1000+px elseif bold then -px else px
     if fontCache[key]==nil then
         local file=if bold==2 then "BarlowCondensed-Bold.ttf" elseif bold then "Inter-SemiBold.ttf" else "Inter-Regular.ttf"
-        local ok,id=pcall(ui.load_font,"InPerpetuityFonts/"..file,px)
+        local ok,id=pcall(ui.load_font,"PerpetuityExtendedFonts/"..file,px)
         fontCache[key]=if ok and id then id else false
+        -- VISE has 32 font places. Resized screen items can use them up, so
+        -- take the closest size already loaded instead of the default font.
+        if not fontCache[key] then
+            local gap
+            for k,v in pairs(fontCache) do
+                if v and (k>1000)==(key>1000) and (k<0)==(key<0) and (not gap or math.abs(k-key)<gap) then
+                    gap=math.abs(k-key) fontCache[key]=v
+                end
+            end
+        end
     end
     local id=fontCache[key]
     if id and ui.measure_text("M",id)>0 then return id end
     return nil
 end
 
-function Display.draw(ui,v,angle)
-    if not v.open and not v.toast and not v.notices and not v.tags and not v.contact and not v.talk and not v.ask and not v.siteCard and not v.diagnostic then return end
+local function still(_,to) return to end
+local function nothing() end
+local function paint(ui,v,angle)
+    if not v.open and not v.toast and not v.notices and not v.tags and not v.contact and not v.talk and not v.ask and not v.siteCard and not v.diagnostic and not v.tour and not v.app and not Hud.any(v) then return end
     local sw,sh=ui.viewport_size()
     if sw<320 or sh<200 then return end
     local scale=math.min(sw*.90/1440,sh*.845/900)
     local left,top=(sw-1440*scale)/2,(sh-900*scale)/2
+    -- The menu adds a rail beside the page. Squarer screens get the narrow one.
+    local menu=v.open and not v.arranging
+    local railSpan=if sw/sh<1.5 then Navigation.narrow else Navigation.wide
+    if menu then
+        scale=math.min(sw*(if railSpan==Navigation.narrow then .97 else .9354)/(1440+railSpan),sh*.889/947)
+        left=(sw-(1440+railSpan)*scale)/2+railSpan*scale
+        top=(sh-947*scale)/2-Header.top*scale
+    end
     local alpha=if v.open or v.talk then 1 else v.opacity or 1
+    local soft=Theme.icons and not menu
+    -- Set by the recorder in motion.luau. What stays on screen in play is drawn without it.
+    local glide,part=ui.glide or still,ui.part or nothing
+    local marks={}
+    -- A highlight that glides from row to row, under the text of every row.
+    local function mark(id,i,active,draw)
+        if i==1 and ui.hold then marks[id]=ui.hold(2) end
+        if not active then return end
+        if marks[id] then ui.fill(marks[id],draw) else draw() end
+    end
     local function rect(x,y,w,h,c,r,a)
+        -- The new looks have crisp corners. Circles and pills stay round.
+        if r and not soft and not menu and r>5 and r*2<math.min(w,h)-.5 then r=5 end
         ui.draw_rect(left+x*scale,top+y*scale,w*scale,h*scale,c[1],c[2],c[3],(a or 1)*alpha,(r or 0)*scale)
+    end
+    -- Says whether VISE drew the picture file.
+    local function image(path,x,y,w,h)
+        return ui.draw_image~=nil and ui.draw_image(path,left+x*scale,top+y*scale,w*scale,h*scale,1,1,1,alpha)==true
     end
     local function dot(x,y,r,c) rect(x-r,y-r,r*2,r*2,c,r) end
     local function line(x,y,u,z,c,thick)
@@ -95,7 +121,7 @@ function Display.draw(ui,v,angle)
     -- Limit near-identical sizes across tabs. VISE has 32 custom font slots.
     local function face(n,bold)
         if bold==2 then
-            n=if n<=24 then 23 elseif n<=27 then 26 elseif n<=30 then 29 elseif n<=34 then 31 elseif n<=40 then 37 else 43
+            n=if n<=24 then 23 elseif n<=27 then 26 elseif n<=30 then 29 elseif n<=34 then 31 elseif n<=40 then 37 elseif n<=50 then 43 else 59
         elseif bold then
             n=if n<20 then 18 elseif n<=21 then 20 elseif n<=23 then 22 elseif n<=26 then 24 elseif n<=30 then 28 elseif n<=36 then 32 elseif n<=40 then 37 else 42
         else
@@ -103,8 +129,14 @@ function Display.draw(ui,v,angle)
         end
         return font(ui,math.clamp(math.floor(n*scale+.5),10,128),bold)
     end
-    local small,normal,strong,big=face(23),face(26),face(28,true),face(39,true)
-    local function heading(n) return face(n,true) end
+    local small,normal,strong,big=face(23),face(26),if soft then face(28,true) else face(31,2),if soft then face(39,true) else face(43,2)
+    local function heading(n) return if soft then face(n,true) else face(n*1.12,2) end
+    local function gradient(x,y,w,h,a,b)
+        -- Whole pixels, so two blends side by side meet without a seam.
+        local from,to=math.floor(left+x*scale+.5),math.floor(left+(x+w)*scale+.5)
+        if ui.draw_rect_gradient then ui.draw_rect_gradient(from,top+y*scale,to-from,h*scale,a[1],a[2],a[3],alpha,b[1],b[2],b[3],alpha,0)
+        else rect(x,y,w,h,a) end
+    end
     local function width(s,f) return ui.measure_text(s,f)/scale end
     local function fit(s,span,f)
         if width(s,f)<=span then return s end
@@ -164,17 +196,23 @@ function Display.draw(ui,v,angle)
         end
     end
     local onBlue=false
-    local function label(s,x,y,w,c,f,align)
+    -- Change names once, on whole text. A line cut from it is already changed.
+    local function shown(s)
+        return if Display.show and not v.naming then Display.show(s) else s
+    end
+    local bare=false -- descriptions of settings: no family colors
+    local function plain(s,x,y,w,c,f,align)
         if not s or s=="" then return end
         -- Keep family-colored names legible on white selections in both palettes.
-        local hits=if c==ink or c==night then nil else mentions(s)
+        local hits=if plainInk[c] or bare or onBlue and menu then nil else mentions(s)
         s=fit(s,w,f)
         if align then x+=(w-width(s,f))*align end
         local function draw(a,b,tone)
             if b<a then return end
             local px=x+(if a==1 then 0 else width(s:sub(1,a-1),f))
             local r,g,bv=tone[1],tone[2],tone[3]
-            if onBlue then
+            if onBlue and menu then r,g,bv=onMain[1],onMain[2],onMain[3]
+            elseif onBlue then
                 if tone==white or tone==ink or tone==night then r,g,bv=1,1,1
                 elseif tone==muted or tone==body or tone==lilac then r,g,bv=.87,.93,1
                 else r,g,bv=.68+.32*r,.68+.32*g,.68+.32*bv end
@@ -193,7 +231,9 @@ function Display.draw(ui,v,angle)
         end
         draw(start,#s,c)
     end
+    local function label(s,x,y,w,c,f,align) plain(shown(s),x,y,w,c,f,align) end
     local function paragraph(s,x,y,w,c,f,row,limit,align)
+        s=shown(s)
         local n,part=1,""
         local hits=mentions(s)
         if hits then
@@ -205,11 +245,11 @@ function Display.draw(ui,v,angle)
             if hits then word=word:gsub("\1"," ") end
             local t=if part=="" then word else part..gap..word
             if n<limit and part~="" and width(t,f)>w then
-                label(part,x,y,w,c,f,align)
+                plain(part,x,y,w,c,f,align)
                 y+=row n+=1 part=word
             else part=t end
         end
-        label(part,x,y,w,c,f,align)
+        plain(part,x,y,w,c,f,align)
         return y+row
     end
     local function attitude(d)
@@ -238,78 +278,25 @@ function Display.draw(ui,v,angle)
             dot(x,y,7.5,bg)
         end
     end
+    if v.app then
+        return JohnView(v.app,{sw=sw,sh=sh,rect=rect,label=label,paragraph=paragraph,face=face,width=width,image=image,
+            at=function(x,y,s,a) left,top,scale,alpha=x,y,s,a end,
+            fill=function(x,y,w,h,c,r) ui.draw_rect(left+x*scale,top+y*scale,w*scale,h*scale,c[1],c[2],c[3],alpha,(r or 0)*scale) end})
+    end
     if v.talk then
-        local t=v.talk
-        local tone=colors[t.owner] or mint
-        local items=if t.sub then t.approaches else t.items
-        -- Keep the camera and the subject visible. Both columns share one baseline.
-        local y=734-45*#items
-        local l,w=-left/scale,sw/scale
-        for i=1,20 do rect(l,y-146+6*i,w,6,night,0,.042*i) end
-        rect(l,y-20,w,(sh-top)/scale-y+20,night,0,.88)
-        local function signed(n) return if n==0 then "0" else (if n>0 then "+" else "")..n end
-        label(t.name,28,y-3,451,white,if width(t.name,big)>451 then strong else big)
-        label(t.group,29,y+47,450,tone,face(24,true))
-        label(t.rank.."  /  "..t.trait.."  /  "..(if t.down==false then "Wounded" else "Incapacitated"),29,y+81,461,body,face(20))
-        local mood=if t.fear>=80 then "Terrified" elseif t.fear>=55 then "Shaken" else "Guarded"
-        label("Fear  "..t.fear,28,y+137,127,gold,face(22,true))
-        label(mood..(if t.cue then "  /  "..t.cue else ""),160,y+140,315,body,face(19),1)
-        rect(29,y+175,446,6,hairline,3)
-        rect(29,y+175,4.46*t.fear,6,gold,3)
-        label("Willingness   "..(t.resolve or t.fear).." / 100",28,y+202,451,white,face(22,true))
-        label("Trust   "..signed(t.trust or 0).."     /     Loyalty   "..signed(t.loyalty or 0),28,y+235,451,muted,face(20))
-        if t.sub and questioning[t.trait] and (t.actor.identity.tier or (t.trait~="Hotheaded" and t.trait~="Resourceful")) then
-            label(t.trait.."    /    "..questioning[t.trait],28,y+273,470,lilac,face(20))
-        end
-        if t.revealed and not t.sub then
-            label(t.revealed,550,y,842,mint,face(22,true))
-            paragraph(t.prompt,550,y+32,842,white,face(20),23,3)
-        else
-            paragraph(t.prompt,550,y+4,842,white,normal,31,3)
-        end
-        for i,item in ipairs(items) do
-            local y=y+109+45*(i-1)
-            local active=i==(t.sub or t.row)
-            local chance=not t.sub and t.chances[i]
-            local note,style=nil,muted
-            if chance then
-                local why=chance.reason
-                if not why then note=chance.odds.."% chance" style=gold
-                elseif why=="told" then note="Answered" style=mint
-                elseif why=="wait" then note="Wait   "..chance.seconds.."s"
-                elseif why=="unknown" then note="0%   /   No raid intel"
-                elseif why=="noVacancy" then note="0%   /   No vacancies"
-                elseif why=="vacant" then note="0%   /   No boss"
-                elseif why=="noLead" then note="No new leads"
-                elseif chance.required then
-                    note="0%   /   "..(if why=="repeatAsk" then "Retry at " else "Need ")..chance.required.." fear"
-                else note="0%   /   Refused" end
-            elseif item.press and t.press then note="Already used" end
-            if active then
-                rect(526,y,888,41,focusBlue,10)
-            elseif i>1 and i-1~=(t.sub or t.row) then line(550,y-2,1390,y-2,rule) end
-            local title=if item.mercy and t.confirmMercy then "Confirm truce   /   Close contract without payment" elseif item.topic=="locate" then t.lookup or item[1] else item[1]
-            onBlue=active
-            label(title,550,y+7,if note then 542 else 840,if active then white else body,face(22,active))
-            if note then label(note,1110,y+8,280,if active then white else style,face(20,true),1) end
-            onBlue=false
-        end
-        local f=face(20)
-        local back=if t.sub then "Back" else "Leave"
-        if v.buttons then
-            local parts={"D-pad    Move",v.buttons.accept,"Select",v.buttons.back,back}
-            local gaps={48,15,48,15,0}
-            local x=970
-            for i,key in ipairs(parts) do x-=(keyWidth(key,f)+gaps[i])/2 end
-            for i,key in ipairs(parts) do
-                local w=keyWidth(key,f)
-                keyText(key,x,858,w,white,f,night)
-                x+=w+gaps[i]
-            end
-        else
-            label("Arrows    Move         Enter    Select         Backspace    "..back,526,858,888,muted,f,.5)
-        end
-        return
+        return TalkView(v.talk,{glide=glide,part=part,mark=mark,sw=sw,left=left,scale=scale,rect=rect,line=line,label=label,paragraph=paragraph,face=face,width=width,
+            tone=colors[v.talk.owner],pad=v.buttons~=nil,accept=v.buttons and v.buttons.accept,back=v.buttons and v.buttons.back,focus=v.buttons and v.buttons.focus,
+            shade=function(y)
+                local a=math.max(0,top+y*scale)
+                if ui.draw_rect_gradient then
+                    local m=a+(sh-a)*.42
+                    ui.draw_rect_gradient(0,a,sw,m-a,night[1],night[2],night[3],0,night[1],night[2],night[3],.9,1)
+                    ui.draw_rect(0,m,sw,sh-m,night[1],night[2],night[3],.9,0)
+                else
+                    for i=1,20 do ui.draw_rect(0,a+i*6*scale,sw,6*scale,night[1],night[2],night[3],.044*i,0) end
+                    ui.draw_rect(0,a+126*scale,sw,sh-a-126*scale,night[1],night[2],night[3],.88,0)
+                end
+            end})
     end
     -- Placement uses pixel coordinates so a crowded group stays readable at low resolutions.
     local function tagText(s,x,y,c,f)
@@ -389,258 +376,175 @@ function Display.draw(ui,v,angle)
             end
         end
     end
-    if not v.open and v.contact then
-        local p=v.contact
-        local x,y=.86*sw,.953*sh
-        local f=face(20,true)
-        reserve(x-math.max(ui.measure_text(p.name,f),ui.measure_text(p.disposition or "",face(18))),y-24*scale,44*scale)
-        tagText(p.name,x-ui.measure_text(p.name,f),y-24*scale,white,f)
-        f=face(18)
-        if p.disposition then tagText(p.disposition,x-ui.measure_text(p.disposition,f),y,attitude(p.disposition),f) end
-    end
-    local function alerts()
-        if v.ask then
-            local prompt="Question     "..v.ask.." or LT/L2 + D-pad Right"
-            local f=face(21,true)
-            local span=width(prompt,f)+36
-            left=sw-(span+29)*scale
-            top=sh-217*scale
-            reserve(left,top,46*scale)
-            rect(0,0,span,46,night,23,.82)
-            label(prompt,0,11,span,white,f,.5)
-        end
-        local bottom=if v.contact or v.ask then 242 else 36
-        if v.diagnostic then
-            left=sw-477*scale
-            top=sh-(bottom+120)*scale
-            reserve(left-15*scale,top-10*scale,140*scale)
-            rect(-15,-10,464,140,night,15,.91)
-            for n,t in ipairs(v.diagnostic) do
-                label(t,0,(n-1)*24,433,if n==1 then mint else body,face(if n==1 then 21 else 18,n==1))
-            end
-            bottom+=162
-        elseif v.siteCard then
-            left=sw-407*scale
-            local height=if v.siteCard.attackers then 145 else 119
-            top=sh-(bottom+height)*scale
-            reserve(left,top,height*scale)
-            sites.draw(v.siteCard,face,width,rect,dot,line,label,content.emblems,colors,night,white,body,mint,red,gold)
-            bottom+=height+9
-        end
-        local notices=v.notices or (v.toast and {v.toast})
-        if not notices then return end
-        Notices.draw(notices,Display.noticeCount,bottom,face,width,rect,line,label,paragraph,badge,
-            function(w,offset,h,opacity,dx)
-                left=sw-(w+29-dx)*scale
-                top=sh-offset*scale
-                alpha=opacity
-                reserve(left,top,h*scale)
-            end)
+    if v.tour and not v.open then
         alpha=1
+        return TourView(v.tour,{glide=glide,part=part,over=function(a) alpha=a end,sw=sw,sh=sh,scale=scale,left=left,top=top,rect=rect,dot=dot,label=label,paragraph=paragraph,face=face,width=width,
+            pad=v.pad,accept=v.buttons and v.buttons.accept,back=v.buttons and v.buttons.back,
+            fill=function(x,y,w,h,c,a) ui.draw_rect(x,y,w,h,c[1],c[2],c[3],a,0) end,
+            locator=function(x,y,w,h,z) return sites.locator(rect,line,label,face,muted,x,y,w,h,z) end})
     end
-    if not v.open then
+    if not v.open or v.arranging then
         alpha=1
-        alerts()
+        local kit
+        kit={arrange=Display.arrange,sw=sw,sh=sh,scale=scale,rect=rect,line=line,dot=dot,label=label,paragraph=paragraph,face=face,width=width,
+            reserve=reserve,tag=tagText,attitude=attitude,badge=badge,
+            at=function(x,y,s,a) left,top,scale,alpha=x,y,s,a end,
+            site=function(info) sites.draw(info,face,width,rect,dot,line,label,Emblems,colors,night,white,body,mint,red,gold) end,
+            notices=function(list,bottom,anchor,limit) Display.noticeFit=Notices.draw(list,Display.noticeCount,bottom,face,width,rect,line,label,paragraph,badge,anchor,limit) end}
+        if v.arranging then
+            ui.draw_rect(0,0,sw,sh,.008,.012,.028,.42,0)
+            Hud.draw(setmetatable({arranging=true},{__index=Hud.sample}),kit)
+            Hud.edit(v,kit)
+            return
+        end
+        Hud.draw(v,kit)
         alpha=v.opacity or 1
         if v.tags then nameplates(v.tags) end
         return
     end
+    part("back")
     ui.draw_rect(0,0,sw,sh,.008,.012,.028,.52,0)
+    part("frame")
     local section=heading(29)
     local function headingFit(text,x,y,span,fg,size,align)
         local f=heading(size)
+        text=shown(text)
         if width(text,f)>span then f=heading(math.max(17,math.floor(size*span/width(text,f)))) end
-        label(text,x,y,span,fg,f,align)
+        plain(text,x,y,span,fg,f,align)
     end
-    rect(-1,-1,1442,892,rule,32,.78)
-    rect(0,0,1440,890,night,31)
-    content.brand(rect,dot,line,night,white)
-    local split=if v.naming or v.atlas then nil elseif v.inbox then 490 elseif v.settings then 812 elseif v.inspect then 848
-        elseif v.tree then nil else 682
-    if split then
-        rect(1,108,split-1,681,panel,0,.66)
-        line(split,108,split,789,rule)
-    end
-    line(34,106,1406,106,rule)
-    line(34,790,1406,790,rule)
-    local prev,nextTab=(if v.buttons then v.buttons.tabs else "Q / E"):match("(%w+)%s*/%s*(%w+)")
-    local function shoulder(x,s)
-        if not s then return end
-        rect(x,35,37,35,tile,10)
-        label(s,x,42,37,body,face(18,true),.5)
-    end
-    shoulder(216,prev) shoulder(1144,nextTab)
-    content.navigation(v,tabs,rect,dot,line,label,face,night,muted,white,focusBlue,pink,rule,Display.order)
-    if v.alert then
-        
-        paragraph(v.alert,1200,14,230,red,face(20),23,3)
-    elseif v.conflict then
-        local e=v.conflict
-        local c=signalColor[e.kind]
-        local hot=e.kind=="War"
-        line(1194,20,1194,86,rule)
-        badge(e.kind,1222,27,16)
-        headingFit(if hot then "Turf war" else "Raid tip",1245,15,96,c,22)
-        if hot then label(e.time,1359,17,67,white,face(22,true),1) end
-        local lines=width(e.place,face(20,true))>218
-        if hot then paragraph(e.place,1212,if lines then 49 else 56,218,white,face(20,true),23,2)
-        else
-            label(e.short,1337,18,96,white,face(18),1)
-            paragraph(e.place,1212,if lines then 40 else 46,218,white,if lines then face(18,true) else face(20,true),20,2)
-            label(e.time,1212,if lines then 81 else 72,218,body,face(19))
-        end
-    elseif v.crewLabel then
-        label(v.crewLabel,1194,22,210,mint,face(24,true),1)
-        label(v.held..(if v.held==1 then " operation" else " operations"),1194,57,210,muted,face(19),1)
+    -- The window: the rail on the left, then the page in the space the pages have always used.
+    rect(-railSpan-1,Header.top-1,1442+railSpan,Header.foot-Header.top+2,rule,25,.78)
+    rect(-railSpan,Header.top,1440+railSpan,Header.foot-Header.top,night,24)
+    rect(0,Header.top+Header.height,1440,Header.foot-Header.top-Header.height,panel,24)
+    rect(0,Header.top+Header.height,1440,48,panel) rect(0,Header.foot-48,48,48,panel)
+    do
+        local a,b,q=left,top,if railSpan==Navigation.narrow then .58 else 1
+        left-=(railSpan-(if q<1 then 4 else 8))*scale top+=(Header.top+(if q<1 then 8 else 0))*scale
+        scale*=q
+        Brand({rect=rect,dot=dot,line=line,night=night,white=white,label=label,face=face,image=image},q<1)
+        scale/=q left,top=a,b
     end
     local pad=v.buttons
     local find=v.people and v.find
     local confirm=if pad then pad.accept else "Enter"
     local back=if pad then pad.back elseif v.naming then "Esc" else "Backspace"
-    local function keycap(x,key,verb,w,primary)
-        local button=pad and (key==confirm or key==back)
-        local f=face(20,true)
-        local dpad=pad and (key=="Up" or key=="Down" or key=="Left" or key=="Right" or key=="Left / Right" or key=="Up / Down" or key=="D-pad")
-        local kw=if dpad then 38 else math.max(38,keyWidth(key,f)+(if button then 15 else 18))
-        local span=w-kw-15
-        local vf=face(if primary then 22 else 21,true)
-        if width(verb,vf)>span then vf=face(18,true) end
-        if primary then
-            x+=math.max(0,span-width(verb,vf))
-            rect(x-10,815,kw+math.min(span,width(verb,vf))+39,57,focusBlue,19)
+    local parts={rail=railSpan,rect=rect,dot=dot,line=line,label=label,paragraph=paragraph,face=face,width=width,gradient=gradient,glide=glide,
+        keyWidth=keyWidth,keyText=keyText,pad=pad~=nil,confirm=confirm}
+    local kit=Controls(parts)
+    Navigation.draw(v,tabs,Display.order,parts)
+    do
+        local prev,nextTab=(if pad then pad.tabs else "Q / E"):match("(%w+)%s*/%s*(%w+)")
+        local x=-railSpan+(if railSpan==Navigation.narrow then 24 else 22)
+        for _,s in ipairs({prev or "Q",nextTab or "E"}) do
+            rect(x,859,36,36,tile,9) label(s,x,866,36,white,face(18,true),.5) x+=46
         end
-        rect(x,825,kw,37,if primary then white else body,if button then 19 else 9)
-        if dpad then
-            local function arm(name,a,b,w,h)
-                rect(x+a,825+b,w,h,if key=="D-pad" or key:find(name,1,true) then night else {.71,.72,.77},1)
-            end
-            arm("Up",14,4,10,10) arm("Down",14,23,10,10)
-            arm("Left",5,14,10,9) arm("Right",23,14,10,9)
-            rect(x+14,839,10,9,if key=="D-pad" then night else {.71,.72,.77})
-        else keyText(key,x,832,kw,night,f,white) end
-        label(verb,x+kw+12,832,span,if primary then white else body,vf)
+        if railSpan~=Navigation.narrow then label("Change tab",x,867,180,muted,face(18)) end
     end
-    if v.inbox then
-        if v.pane=="payment" then
-            keycap(40,back,v.back,227)
-            keycap(285,confirm,"Review payment",330)
-            label(v.ledger,620,832,440,body,face(20),1)
-            rect(1090,818,310,50,white,15)
-            label(v.review,1096,827,298,ink,heading(26),.5)
+    Header.draw(v,parts)
+    -- Say which keys work. Whatever Enter presses is the one in the accent color.
+    local hints,primary,note={},{},nil
+    local function keycap(key,verb,hot)
+        if not verb then return end
+        table.insert(if hot==nil then hints else primary,{key,verb,hot})
+    end
+    if v.tabs then
+        keycap("Up / Down","Change tab") keycap(confirm,"Open "..tabs[v.tab],true)
+    elseif v.inbox then
+        if v.pane=="payment" then keycap(confirm,"Review payment",true)
         elseif v.pane=="review" then
-            keycap(40,back,"Cancel",274)
-            label(v.review.."    /    Check BuckMe before confirming",311,830,555,gold,face(21))
-            keycap(875,if v.secondarySelected then "<" else confirm,v.paid,248,not v.secondarySelected)
-            keycap(1141,if v.secondarySelected then confirm else ">",v.retry,259,v.secondarySelected)
-        else
-            keycap(40,back,v.back,227)
-            if v.tabs then
-                keycap(285,"Down","Inbox",255)
-                keycap(570,confirm,"Open Contracts",321,true)
-            else
-                if v.pane~="text" and v.pane~="tools" then keycap(285,confirm,"Select",195) end
-                if v.pane=="text" then
-                    keycap(285,"Left","List",182)
-                    keycap(490,"Up / Down",if v.scroll.last>0 then "Scroll" else "Move",274)
-                    if v.primary then keycap(770,confirm,"Actions",212) end
-                elseif v.pane=="actions" then
-                    keycap(490,"Left","List",168)
-                    keycap(678,"Up",if v.scroll.last>0 then "Letter" else "Tabs",254)
-                elseif v.pane=="list" then keycap(490,"Right","Open contract",358)
-                else keycap(490,"Up","List",271) end
-            end
-            label(v.ledger,950,if v.review or v.credit then 817 else 832,447,body,face(20),1)
-            label(if v.review then "Down    "..v.review else v.credit,997,847,400,if v.review then gold else muted,face(19),1)
-        end
+            keycap(if v.secondarySelected then "Left" else confirm,v.paid,not v.secondarySelected)
+            keycap(if v.secondarySelected then confirm else "Right",v.retry,v.secondarySelected==true)
+        elseif v.pane=="text" then
+            keycap("Up / Down",if v.scroll.last>0 then "Scroll" else "Move") keycap("Left","Jobs")
+            if v.primary then keycap(confirm,"Answer",true) end
+        elseif v.pane=="actions" then
+            keycap("Left / Right","Choose") keycap("Up",if v.scroll.last>0 then "Read the letter" else "Tabs")
+        elseif v.pane=="list" then keycap("Up / Down","Job") keycap("Right",if v.primary then "Answer" else "Read the letter")
+        elseif v.total>0 then keycap("Up","Jobs") end
+        if v.review and v.pane~="payment" and v.pane~="review" then keycap("Down",v.review) end
     else
-        keycap(40,back,v.back,258)
         if v.atlas then
-            if v.tabs then keycap(316,"Down","Owners",260)
-            elseif v.atlas.selectedSite then
-                keycap(316,"Up / Down","Site",305)
-                keycap(668,"Right","Owners",315)
-            else
-                keycap(316,"Up / Down","Owner",305)
-                keycap(668,"Left","Sites",315)
-            end
+            if v.atlas.selectedSite then keycap("Up / Down","Site") keycap("Right","Owners")
+            else keycap("Up / Down","Owner") keycap("Left","Sites") end
         elseif v.tree then
-            if v.tree.focus then
-                keycap(316,"Up / Down",v.nav,352)
-                keycap(705,"Left","Sites",302)
+            if v.tree.focus then keycap("Up / Down",v.nav) keycap("Left","Sites")
             elseif v.tree.operation then
-                keycap(311,"Up / Down",v.nav,310)
-                if not v.tree.crew then keycap(646,"Left","Raid",200) end
-                keycap(868,"Right","Officers",225)
+                keycap("Up / Down",v.nav)
+                if not v.tree.crew then keycap("Left","Raid") end
+                keycap("Right","Officers")
             end
-        elseif v.tabs then keycap(316,if pad then "D-pad" else "<  >","Change tab",410)
+        elseif v.runs then
+            if v.nav then keycap(if v.across then "Left / Right" else "Up / Down",v.nav) end
+            if not pad and not v.runs.off then keycap("H","How runs work") end
         elseif v.naming then
-            if pad then keycap(316,"D-pad","Move",330) else keycap(316,"Backspace","Erase",330) end
+            if pad then keycap("D-pad","Move") else keycap("Backspace","Erase") end
         elseif v.team then
             if v.team.cash and v.team.cash.picking then
-                if not v.team.cash.confirm then keycap(313,"Up / Down","Amount",316) end
-            elseif v.team.cursor then keycap(313,"Down","Open",295)
-            else keycap(313,"Up / Down","Move",295) end
-            if not v.team.posting and not v.team.manage and not (v.team.cash and v.team.cash.picking) then keycap(626,"Left / Right","Section",389) end
+                if not v.team.cash.confirm then keycap("Up / Down","Amount") end
+            elseif v.team.cursor then keycap("Down","Open") else keycap("Up / Down","Move") end
+            if not v.team.posting and not v.team.manage and not (v.team.cash and v.team.cash.picking) then keycap("Left / Right","Section") end
         elseif v.inspect then
-            if v.selectHit then keycap(316,"Up / Down","Choose hit",420)
-            else
-                keycap(316,"Left / Right","Rotate",364)
-                keycap(713,"Up / Down","Zoom",334)
-            end
+            if v.selectHit then keycap("Up / Down","Choose hit") else keycap("Left / Right","Rotate") keycap("Up / Down","Zoom") end
         elseif v.nav then
             local across=v.editing or v.filterCursor or (find and find.col and find.enabled and not find.choices)
-            keycap(316,if across then "Left / Right" elseif find and find.choices then "Up / Down" elseif pad then "D-pad" else "Up / Down",v.nav,478)
-            if find and not v.filterCursor and not find.col and v.first==1 and v.selected==1 then
-                keycap(792,"Up","Sort & filter",287)
-            end
-        elseif v.secondary then keycap(316,"<  >","Choose",390) end
-        if v.tabs then
-            keycap(1055,confirm,if v.atlas then "Choose owner" else "Open "..tabs[v.tab],345,true)
+            keycap(if across then "Left / Right" elseif v.cards then "Arrows" else "Up / Down",v.nav)
+            if v.featureGroups then keycap("Left / Right","Group") end
+            if v.people and v.filterCursor then keycap("Down","Results")
+            elseif v.people and not (find and find.col) then keycap("Left / Right","Category") end
+            if find and not v.filterCursor and not find.col and v.first==1 and v.selected==1 then keycap("Up","Sort and filter") end
+        elseif v.secondary then keycap("Left / Right","Choose") end
+        if v.runs and #(v.runs.buttons or {})>0 and v.runs.pane=="act" then -- the button on the page shows the key
         elseif v.primary and v.secondary then
-            keycap(856,if v.secondarySelected then "<" else confirm,v.primary,245,not v.secondarySelected)
-            keycap(1123,if v.secondarySelected then confirm else ">",v.secondary,277,v.secondarySelected)
-        elseif v.primary then
-            keycap(1095,confirm,v.primary,305,true)
-        elseif v.foot then label(v.foot,if v.earlier then 1000 else 866,831,if v.earlier then 400 else 534,muted,small,1) end
+            keycap(if v.secondarySelected then "Left" else confirm,v.primary,not v.secondarySelected)
+            keycap(if v.secondarySelected then confirm else "Right",v.secondary,v.secondarySelected==true)
+        elseif v.primary then keycap(confirm,v.primary,true)
+        elseif not v.primary then note=v.foot end
     end
+    keycap(back,v.back)
+    Header.keys(hints,primary,note,parts)
 
+    part("body")
     local function rail(x,y,h,n,start,total)
         if not total or total<=n then return end
         local thumb=math.max(28,h*n/total)
-        rect(x-1,y+(h-thumb)*(start-1)/(total-n),5,thumb,muted,3,.65)
+        rect(x-1,glide("rail"..x,y+(h-thumb)*(start-1)/(total-n),.14),5,thumb,muted,3,.65)
     end
     local function listRow(i,selected,y,w,h,inactive)
         local active=selected==i
         onBlue=active and not v.tabs and not inactive
+        local lit=onBlue
+        if menu then
+            if active then mark("row",i,true,function() kit.card(40,glide("row",y,.1),w,h,if lit then "hot" else "on") end)
+            else
+                if i==1 then mark("row",1,false) end
+                kit.card(40,y,w,h)
+            end
+            return active
+        end
+        mark("row",i,active,function()
+            local y=glide("row",y,.1)
+            rect(40,y,w,h,if lit then (if soft then focusBlue else tile) else if soft then tile else panel,13)
+            if lit and not soft then rect(40,y,6,h,pink) end
+        end)
         if active then
-            rect(40,y,w,h,if onBlue then focusBlue else tile,13)
+            if not soft then onBlue=false end
         elseif i+1~=selected then rect(59,y+h+2,w-33,1,muted,0,.22) end
         return active
     end
     local function pages(x,w,n)
         local unit=if v.ops then "sites" elseif v.people then (if n==1 then "person" else "people") else (if n==1 then "story" else "stories")
-        label(if n==v.total then n.." "..unit else v.first.." - "..(v.first+n-1).." of "..v.total,x,147,w,muted,small,1)
+        label(if n==v.total then n.." "..unit else v.first.." - "..(v.first+n-1).." of "..v.total.." "..unit,x,140,w,white,face(29,2))
     end
     local function locator(x,y,w,h,z)
         return sites.locator(rect,line,label,face,muted,x,y,w,h,z)
     end
     if v.order then return components.orders.draw(v.order,rect,line,dot,label,paragraph,face,headingFit,colors,locator,ink,white,muted,body,rule,mint,gold,red) end
-    if v.legend then return content.mapKey(v.legend,rect,dot,line,label,face,colors,night,white,body,muted,rule,badge) end
-    if v.atlas or v.ops then return content.atlas(v,rect,dot,line,label,face,heading,colors,landBands,coastline,shore,landColor,night,rule,white,muted,pink,badge,paragraph,width,rail,listRow,signalColor,mint,gold,body,locator) end
+    if v.legend then return MapKey(v.legend,rect,dot,line,label,face,colors,night,white,body,muted,rule,badge) end
+    if v.atlas or v.ops then return Atlas(v,rect,dot,line,label,face,heading,colors,landBands,coastline,shore,landColor,night,rule,white,muted,pink,badge,paragraph,width,rail,listRow,signalColor,mint,gold,body,locator) end
     if v.naming then return personnel.crewName.draw(v.naming,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac) end
-    if v.team then return content.crewPanel(v.team,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,v.tabs,locator,components.funds) end
+    if v.team then return CrewPanel(v.team,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,v.tabs,locator,components.funds,kit) end
     if v.inbox then
-        local function drawContact()
-            local px,py,step=math.round(left+523*scale),math.round(top+128*scale),64*scale/80
-            for _,s in ipairs(portrait) do
-                local dx=math.sqrt(1600-(s[2]+.5-40)^2)
-                local x,y=math.round(math.max(40-dx,s[1])*step),math.round(s[2]*step)
-                local w,h=math.round(math.min(40+dx,s[3])*step)-x,math.round((s[2]+1)*step)-y
-                if w>0 and h>0 then ui.draw_rect(px+x,py+y,w,h,s[4],s[5],s[6],1,0) end
-            end
-        end
-        return content.inbox(v,portrait,rect,dot,line,label,paragraph,face,width,rail,listRow,
-            white,body,muted,ink,panel,tile,rule,focusBlue,pink,mint,gold,red,scale,drawContact)
+        return Inbox(v,{rect=rect,dot=dot,line=line,label=label,paragraph=paragraph,face=face,width=width,kit=kit,mark=mark,glide=glide,scale=scale,contact=function(x,y) Incognito.show(image,rect,x,y,50) end,shown=shown,plain=plain})
     end
     local function affiliation(p)
         return if p.role=="Police officer" then p.role else p.group.."    /    "..p.role
@@ -700,9 +604,9 @@ function Display.draw(ui,v,angle)
                 label(if i==1 then "Latest" elseif frames[1].t==item.t then "Same second" else (frames[1].t-item.t).."s earlier",99,top+48,191,if active then white else muted,face(20))
             end
         end
-        local mode,direction,located,estimated=Figure.draw(line,dot,rect,41+offset,139,782-offset,575,hit,Figure.subject(p),state=="Dead",angle or .38,v.zoom)
-        label(mode or "Pose unavailable",45+offset,730,356,muted,small)
-        label(string.format("%.2fx",v.zoom),692,729,130,white,face(22,true),1)
+        local mode,direction,located,estimated=Figure.draw(line,dot,rect,41+offset,139,782-offset,650,hit,Figure.subject(p),state=="Dead",angle or .38,v.zoom)
+        label(mode or "Pose unavailable",45+offset,806,356,muted,small)
+        label(string.format("%.2fx",v.zoom),692,805,130,white,face(22,true),1)
         label("Encounter journal",873,141,359,muted,face(22,true))
         label("#"..p.uid,1234,145,154,muted,small,1)
         headingFit(p.name,873,176,515,white,43)
@@ -728,7 +632,7 @@ function Display.draw(ui,v,angle)
             label(if located then "Direction unavailable" else "Region only   /   No exact impact point",873,549,515,muted,face(21))
         end
         local y=if hit.region then 608 elseif caption then 478 else 447
-        local lines=math.floor((758-y-36)/24)
+        local lines=math.floor((832-y-36)/24)
         line(873,y-16,1388,y-16,rule)
         if r.answer and r.answer~="Refused to talk" then
             label("Questioning",873,y,512,muted,face(22,true))
@@ -740,7 +644,7 @@ function Display.draw(ui,v,angle)
             label("John Dog's file",873,y,512,white,face(24,true))
             paragraph(p.life..(if p.sighting then "  "..p.sighting.text else ""),873,y+34,512,body,face(21),24,lines)
         elseif p.sighting then
-            label("Binocular sighting",873,y,512,white,face(24,true))
+            label("Seen from a distance",873,y,512,white,face(24,true))
             paragraph(p.sighting.where..". "..p.sighting.text,873,y+34,512,body,small,27,3)
         else
             if v.selectHit then
@@ -753,14 +657,18 @@ function Display.draw(ui,v,angle)
     end
     if v.news then
         local stories=v.news
-        label("Leonida News",50,137,299,white,heading(32))
         local p=stories[v.history]
-        if not p then label("No activity yet",711,410,675,white,big,.5) return end
-        pages(337,293,#stories)
-        rail(657,194,569,#stories,v.first,v.total)
+        if not p then
+            label("Nothing to report yet",43,150,900,white,face(43,2))
+            paragraph("Stories appear when gangs fight, when someone important dies and when you make a name for yourself.",43,214,760,body,face(23),31,3)
+            return
+        end
+        pages(43,590,#stories)
+        rail(657,193,619,#stories,v.first,v.total)
         for i,r in ipairs(stories) do
-            local y=193+(i-1)*96
-            listRow(i,v.history,y,594,91)
+            local y=193+(i-1)*105
+            listRow(i,v.history,y,604,95,true)
+            y+=2
             local title=r.headline or r.place or r.who
             local span=width(title,face(24,true))
             local single=span<=552
@@ -783,7 +691,7 @@ function Display.draw(ui,v,angle)
         end
         line(717,y,1386,y,rule)
         y+=18
-        local bottom=if v.earlier then 660 else 765
+        local bottom=if v.earlier then 715 else 832
         local reserve=if p.context then 106 else 0
         local rows=math.floor((bottom-y-reserve)/35)
         local compact=width(p.body,normal)>rows*585
@@ -791,8 +699,8 @@ function Display.draw(ui,v,angle)
         y=paragraph(p.body,717,y,669,white,if compact then small else normal,step,math.max(1,math.floor((bottom-y-reserve)/step)))
         if p.context then y=paragraph(p.context,717,y+14,669,muted,small,28,math.max(1,math.floor((bottom-y-14)/28))) end
         if v.earlier then
-            local topY=math.min(y+23,664)
-            rect(708,topY,684,108,panel,15)
+            local topY=math.min(y+23,722)
+            rect(708,topY,684,108,ink,16)
             label("Earlier report",730,topY+12,599,pink,face(20,true))
             paragraph(v.earlier,730,topY+41,608,white,face(22,true),25,2)
             line(1356,topY+46,1364,topY+54,pink,2) line(1364,topY+54,1356,topY+62,pink,2)
@@ -801,33 +709,23 @@ function Display.draw(ui,v,angle)
     end
     if v.people then
         local items,sel=v.people,v.selected
-        label("People",50,140,299,white,section)
         do
-            local x,from,to=707,707,707
-            local previous=v.filterFrom or v.filter
+            local x=707
             local cursor=v.filterCursor or v.filter
-            rect(707,130,681,51,panel,12)
+            rect(707,130,681,51,ink,25.5)
+            for i=1,cursor-1 do x+=categoryWidths[i]+7 end
+            rect(glide("category",x,.14),131,categoryWidths[cursor],49,if v.filterCursor then palette.main else white,24.5)
+            x=707
             for i,name in ipairs(categories) do
                 local w=categoryWidths[i]
                 local selected=i==v.filter
                 local focused=i==v.filterCursor
-                if i==previous then from=x end
-                if i==cursor then to=x end
-                if focused then rect(x,131,w,49,focusBlue,11)
-                elseif selected then rect(x+2,132,w-4,47,tile,10) end
-                label(name,x,142,w,if focused or selected then white else body,face(20,true),.5)
+                label(name,x,144,w,if focused then onMain elseif selected and not v.filterCursor then ink else body,face(20,true),.5)
                 x+=w+7
             end
-            local p=1-(1-(v.filterSlide or 1))^3
-            local oldSpan=categoryWidths[previous]
-            rect(from+(to-from)*p+12,178,oldSpan+(categoryWidths[cursor]-oldSpan)*p-24,3,pink,1)
-            if v.filterCursor then
-                label("Up    Tabs        Down    Results",984,729,401,body,small,1)
-            elseif not (find and find.col) then
-                label("Left / Right    Categories",984,729,401,body,small,1)
-            elseif not find.choices then
-                label("Up    Categories        Down    Results",984,729,401,body,small,1)
-            end
+        end
+        if v.leads then
+            return LeadView.draw(v.leads,{colors=palette,label=label,paragraph=paragraph,face=face,rail=rail,listRow=listRow,away=v.filterCursor,plainInk=function() onBlue=false end})
         end
         local choices=find and find.choices
         if find then
@@ -835,8 +733,8 @@ function Display.draw(ui,v,angle)
             for i,w in ipairs({158,242,178}) do
                 local focused=find.col==i
                 local enabled=i==1 or find.enabled
-                local tone=if focused then white elseif not enabled then muted elseif i==2 then colors[find.color] or pink else pink
-                if focused then rect(x,187,w,45,focusBlue,10) else line(x,232,x+w,232,rule) end
+                local tone=if focused then onMain elseif not enabled then muted elseif i==2 then colors[find.color] or pink else pink
+                rect(x,187,w,45,if focused then palette.main else ink,22.5)
                 label(find.labels[i],x+14,198,w-49,tone,face(20,true))
                 if enabled then
                     local d=if focused and choices then -3 else 3
@@ -848,16 +746,16 @@ function Display.draw(ui,v,angle)
             end
             -- The menu replaces the result rows while open. Keep the count and preview in place.
             if choices then
-                rect(40,241,594,#choices*47+8,panel)
+                rect(40,241,604,#choices*47+8,ink,14)
                 for i,s in ipairs(choices) do
                     local y=245+(i-1)*47
                     local on=i==find.choice
                     if on then
-                        rect(44,y,586,46,focusBlue,9)
+                        rect(44,y,596,46,palette.main,10)
                     end
-                    label(s,66,y+10,502,if on then white else body,face(22,true))
+                    label(s,66,y+10,502,if on then onMain else body,face(22,true))
                     if i==find.committed then
-                        local c=if on then white else pink
+                        local c=if on then onMain else pink
                         line(590,y+22,597,y+29,c,3) line(597,y+29,612,y+14,c,3)
                     end
                 end
@@ -865,24 +763,27 @@ function Display.draw(ui,v,angle)
         end
         if find and (#items==0 or find.loading) then
             if not find.loading then label("0 results",337,147,293,muted,small,1) end
-            label(if find.loading then "Sorting..." elseif find.active then "No matches" elseif v.filter==6 then "No active rivals" else "No encounters here yet",710,405,672,white,big,.5)
+            label(if find.loading then "Sorting..." elseif find.active then "No matches" elseif v.filter==6 then "No active rivals" else "Nobody here yet",710,405,672,white,big,.5)
             if v.filter==6 and not find.active and not find.loading then
                 label("A rival must beat you once or survive two fights with you.",708,465,678,muted,small,.5)
             elseif find.active and not find.loading then
                 label("Try a different family or rank.",710,466,672,muted,normal,.5)
+            elseif not find.loading then
+                label("Look at people through binoculars, a camera or a scope, talk to them or fight them.",708,465,678,muted,small,.5)
             end
             return
         elseif #items==0 then
-            label("No encounters here yet",150,410,1140,white,big,.5)
+            label("Nobody here yet",43,150,900,white,face(43,2))
+            paragraph("Look at people through binoculars, a camera or a scope, talk to them or fight them. Everyone you meet is kept here.",43,214,760,body,face(23),31,3)
             return
         end
-        pages(337,293,#items)
-        if not choices then rail(657,if find then 244 else 200,if find then 516 else 551,#items,v.first,v.total) end
+        pages(43,590,#items)
+        if not choices then rail(657,if find then 244 else 198,if find then 566 else 616,#items,v.first,v.total) end
         for i,r in ipairs(items) do
             if choices then break end
-            local y=if find then 244+(i-1)*87 else 198+(i-1)*94
-            local active=listRow(i,sel,y,594,if find then 81 else 86,v.filterCursor or (find and find.col))
-            if find then y-=4 end
+            local y=if find then 244+(i-1)*96 else 198+(i-1)*104
+            local active=listRow(i,sel,y,604,if find then 86 else 94,v.filterCursor or (find and find.col))
+            if not find then y+=4 end
             label(r.name,66,y+10,if find then 383 else 448,if active then white else body,if width(r.name,strong)>383 then face(20,true) else strong)
             label(r.age,if find then 455 else 518,y+14,if find then 154 else 91,muted,face(20),1)
             local police=r.role=="Police officer"
@@ -928,7 +829,7 @@ function Display.draw(ui,v,angle)
             local r=p.report or {}
             local beside=rows>0 and #notes<=3 and not (p.life or p.sighting or r.outcome or r.region or r.answer or r.joined or r.personal)
             local step=math.min(32,math.floor(200/math.max(1,rows)))
-            local bottom=if rows==0 or beside then 710 else 702-rows*step
+            local bottom=if rows==0 or beside then 790 else 782-rows*step
             local y=bottom+13
             if rows>0 and not beside then
                 line(707,bottom,1388,bottom,rule)
@@ -968,177 +869,35 @@ function Display.draw(ui,v,angle)
                     y=paragraph(note[2],x,y+44,412,white,small,25,2)+3
                 end
             elseif (p.life or p.sighting) and y+80<=bottom then
-                label(if p.life then "John Dog's file" else "Through binoculars",x,y,412,white,face(24,true))
+                label(if p.life then "John Dog's file" else "From a distance",x,y,412,white,face(24,true))
                 paragraph(p.life or p.sighting.text,x,y+32,412,body,face(21),24,math.floor((bottom-y-32)/24))
             end
-            label(mode or "Pose unavailable",710,729,273,muted,small)
+            label(mode or "Pose unavailable",710,809,273,muted,small)
         end
         return
     end
 
+    if v.runs then
+        return RunsPage(v,{kit=kit,mark=mark,glide=glide,rect=rect,line=line,label=label,paragraph=paragraph,face=face,width=width,heading=heading,small=small})
+    end
     if v.settings then
-        local s,k=v.settings,v.selected
-        local groups=v.featureGroups or {[1]="Gameplay and display",[9]="Alerts and contracts",[13]="System"}
-        local switches=Display.switches or {}
-        Display.switches=switches
-        local y=if v.featureGroups then 119 else 106
-        local group,selectedGroup
-        for i,opt in ipairs(s) do
-            if groups[i] then
-                group=groups[i]
-                label(groups[i],57,y+7,370,muted,face(20,true))
-                if not v.featureGroups and i==13 then
-                    label(v.slot,461,y+8,194,muted,face(19),1)
-                    label("v"..v.installed,662,y+8,98,muted,face(19),1)
-                end
-                y+=if v.featureGroups then 30 else 27
-            end
-            local danger=not v.featureGroups and i==#s
-            if i==k then selectedGroup=group listRow(i,k,y,738,if v.featureGroups then 34 else 33)
-            elseif not groups[i] and i~=k+1 then line(58,y-2,760,y-2,rule) end
-            label(opt[1],58,y+5,363,if danger then red elseif v.featureGroups and opt[4] then muted else white,face(24,i==k))
-            local value=opt[2]
-            if (v.featureGroups or i>=9) and (value=="On" or value=="Off") then
-                local target=if value=="On" then 1 else 0
-                local channel=if v.featureGroups then -i else i
-                local p=if onBlue then target+((switches[channel] or target)-target)*.68 else target
-                switches[channel]=p
-                rect(702,y+3,58,31,{.29-.1*p,.3+.49*p,.33+.05*p},16)
-                dot(718+26*p,y+18.5,12.5,white)
-            elseif i==1 or i==15 then
-                local ink=if i==k then white else muted
-                line(748,y+12,754,y+18,ink,2)
-                line(754,y+18,748,y+24,ink,2)
-            else
-                local editing=i==k and v.editing
-                label(if editing then "<   "..value.."   >" else value,420,y+6,340,if danger then red else body,small,1)
-            end
-            onBlue=false
-            y+=if v.featureGroups then 36 else 33
-        end
-        local opt=s[k]
-        label(selectedGroup,853,140,530,pink,face(20,true))
-        label(opt[1],852,175,536,white,if width(opt[1],big)>536 then strong else big)
-        local nextY=paragraph(opt[3],853,231,534,if v.update and v.update.state=="Update available" then gold else body,small,29,7)
-        if v.update then
-            local u=v.update
-            line(853,nextY+16,1387,nextY+16,rule)
-            label("Installed",853,nextY+36,196,muted,small)
-            label(v.installed.." Alpha",1050,nextY+36,337,white,small,1)
-            label("Latest release",853,nextY+75,196,muted,small)
-            label(u.latest or "Unknown",1050,nextY+75,337,if u.latest then mint else muted,small,1)
-            if u.notes then
-                label("Release notes",853,nextY+141,534,pink,face(24,true))
-                paragraph(u.notes,853,nextY+185,534,body,small,29,8)
-            end
-            return
-        end
-        if v.featureGroups then
-            line(853,nextY+16,1387,nextY+16,rule)
-            label(opt[2],853,nextY+38,530,if opt[2]=="On" then mint else muted,face(28,true))
-            paragraph(v.featureNote or "Saved separately for each Story Mode slot.",853,nextY+92,531,if v.featureNote then gold else muted,small,29,4)
-            return
-        end
-        if k==1 then
-            line(853,nextY+16,1387,nextY+16,rule)
-            label("Contracts only",853,nextY+41,530,mint,face(25,true))
-            paragraph("Play John Dog's jobs without running territory, gang wars or street encounters. Switch back to restore your choices.",853,nextY+86,531,body,small,29,5)
-            return
-        end
-        if k==#s then
-            line(853,nextY+16,1387,nextY+16,rule)
-            label("Campaign",853,nextY+33,230,muted,small)
-            label(v.slot,1089,nextY+33,297,white,small,1)
-            return
-        end
-        if k==15 then return end
-        if k==16 then
-            local x=853
-            for _,key in ipairs(v.hotkeys) do
-                local span=if #key<3 then 72 else 140
-                local selected=key==opt[2]
-                rect(x,nextY+25,span,50,if selected then focusBlue else tile,11)
-                label(key,x,nextY+37,span,if selected then white else body,face(21,true),.5)
-                x+=span+9
-            end
-            label("Current key",853,nextY+103,230,muted,small)
-            label(v.activeKey,1089,nextY+103,297,white,small,1)
-            return
-        end
-        -- Preview follows the description, even for the one-line settings.
-        top+=math.min(0,nextY+33-461)*scale
-        label("Preview",853,461,228,white,face(22,true))
-        local valueColor=if opt[2]=="On" then mint elseif opt[2]=="Off" then muted else pink
-        label(opt[2],1077,458,310,valueColor,face(24,true),1)
-        line(853,498,1387,498,rule)
-        local x=1120
-        if k>=3 and k<=8 then
-            rect(853,520,534,165,panel,17)
-            if s[3][2]=="Off" and k<=6 then
-                label("Floating names are off",854,603,532,muted,small,.5)
-            else
-                local who=s[4][2]
-                local all=who=="Everyone nearby"
-                local target=who=="Contract targets"
-                if k==8 then
-                    for _,d in ipairs({-1,1}) do line(x+188*d,650,x+235*d,650,muted,2) end
-                end
-                alpha=v.opacity
-                nameplates({{name=if all then "Maya Cruz" else "Noel Pierre",owner=if all then "Civilian" else "S4S",
-                    info=if all then "Civilian / Met" elseif target then "Under escort" else "San4San / Captain",
-                    job=target,disposition=if all then "Likes you" else "Hates you",
-                    x=(left+x*scale)/sw,y=(top+650*scale)/sh}})
-                alpha=1
-            end
-            if k>=5 then
-                local n=if k==5 then (v.opacity-.2)/.8 elseif k==6 then (tonumber(opt[2]:match("%d+"))-15)/45
-                    elseif k==7 then (v.nameSize-70)/60 else (v.nameHeight+20)/80
-                rect(874,707,492,7,rule,4)
-                rect(874,707,492*n,7,pink,4)
-                dot(874+492*n,711,12,white)
-                label(({"20%","15 m","70%","-20"})[k-4],865,734,115,muted,face(18))
-                label(({"100%","60 m","130%","+60"})[k-4],1262,734,115,muted,face(18),1)
-            end
-        elseif k==2 or k==12 or opt[1]=="Contract sites" then
-            rect(853,522,534,211,panel,17)
-            for _,d in ipairs({-174,-75,35,151}) do line(x+d,526,x+d+44,729,rule,8) end
-            line(857,652,1383,573,rule,11)
-            line(857,725,1383,646,rule,7)
-            if k~=12 then
-                content.emblems.mask(955,660,19,{.32,.87,1},night,rect,dot,line)
-                if k==2 then badge("Planned",x,610,20) end
-                if opt[2]:find("^All") then
-                    content.emblems.draw("M7",1034,569,19,colors.M7,rect,dot,line)
-                    content.emblems.draw("Crew",1280,650,19,mint,rect,dot,line)
-                end
-            elseif opt[2]=="On" then
-                content.emblems.target(x,628,27,white,rect,dot,line)
-            else
-                rect(x-83,545,166,166,gold,83,.34)
-                dot(x,628,19,gold)
-                label("?",x-18,613,36,night,face(28,true),.5)
-            end
-        else
-            local sample=({
-                [10]={"BuckMe","Last credit   +$120"},[11]={"Search area","Look for the person in the letter."},
-                [14]={"Menu open","New message from John Dog","Promotion, loss or revenge"},
-                [13]={"Nova Auto Junkyard","GTA tasks 3   /   Regroup no","Defenders 8   /   Reassigned 0   /   Raiders 0"}})[k]
-            if opt[2]=="Off" then label("Hidden during play",854,556,532,muted,small,.5)
-            elseif k==9 then
-                left+=925*scale top+=522*scale
-                sites.draw({id="M7",owner="M7",title="Nova Auto Junkyard",action="Alerted",status="Leader active",remaining=8},
-                    face,width,rect,dot,line,label,content.emblems,colors,night,white,body,mint,red,gold)
-            else
-                rect(853,522,534,40+32*#sample,panel,18)
-                for i,text in ipairs(sample) do
-                    label(text,875,540+32*(i-1),490,if i==1 then white else body,face(if i==1 then 23 else 20,i==1))
-                end
-            end
-        end
-        return
+        bare=true
+        return SettingsPage(v,{kit=kit,mark=mark,symbol=function(i,x,y,c,bg) Navigation.symbol(i,x,y,c,bg,rect,dot,line) end,glide=glide,rect=rect,line=line,dot=dot,label=label,paragraph=paragraph,face=face,width=width,heading=heading,badge=badge,colors=colors,
+            small=small,strong=strong,big=big,listRow=listRow,
+            lit=function() return onBlue end,unlit=function() onBlue=false end,
+            shift=function(y) top+=y*scale end,
+            names=function(list,x,y,opacity)
+                for _,t in ipairs(list) do t.x,t.y=(left+x*scale)/sw,(top+y*scale)/sh end
+                bare=false alpha=opacity nameplates(list) alpha=1 bare=true
+            end,
+            siteCard=function(x,y)
+                left+=x*scale top+=y*scale
+                sites.draw(Hud.sample.siteCard,face,width,rect,dot,line,label,Emblems,colors,night,white,body,mint,red,gold)
+                left-=x*scale top-=y*scale
+            end})
     end
     if v.tree then
-        return personnel.familyView(v,rect,line,dot,label,paragraph,headingFit,face,width,badge,colors,ink,panel,rule,white,body,muted,
+        return FamilyView(v,rect,line,dot,label,paragraph,headingFit,face,width,badge,colors,ink,panel,rule,white,body,muted,
             focusBlue,mint,red,gold,pink,lilac,officerPerk,Team.management,locator)
     end
     label(v.kicker,55,162,1300,mint,normal)
@@ -1151,6 +910,12 @@ function Display.draw(ui,v,angle)
             y+=78
     end
 end
+
+local moving=Motion(paint)
+moving.order=Display.order
+-- clock: milliseconds. Without one, or with motion off, every page lands at once.
+function Display.pace(clock,on) moving.now=clock moving.enabled=on end
+function Display.draw(ui,v,angle) moving.draw(ui,v,angle) end
 
 return Display
 

@@ -3,7 +3,11 @@
 -- counts let the reader skip whole pages without decoding old encounters.
 local Journal = {}
 Journal.__index = Journal
-local KEY, MAX, BLOCK, BYTES = "inPerpetuityJournalV1", 10000, 128, 94
+local KEY, BLOCK, BYTES = "inPerpetuityJournalV1", 128, 94
+Journal.limit = 2500
+-- Releases before 1.0.0 RC11 kept up to 10,000 people. Those logs still open,
+-- then shrink a little at a time. Full injury detail stays with the newest 40.
+local OLD, STEP, FULL = 10000, 250, 40
 local category = {G="Gang", C="Civilian", A="Animal"}
 local states = {S="Seen", M="Met", W="Wounded", D="Dead", P="Promoted", R="Replaced", X="Departed"}
 local codes = {}
@@ -47,6 +51,17 @@ local function decode(s,personalName)
         owner=owner,name=name,role=if role=="Soldier" or role=="Second" then "Member" else role},g,code
 end
 
+-- Poses are nearly all of a report's size. Keep where, when and how bad.
+local function summary(r)
+    if type(r.track)~="string" then return false end
+    local region,tag,t,rest=(r.track:match("^[^|]+") or ""):match("^([^/]*)/(%d+)/(%d+)/(.*)$")
+    if not region then return false end
+    local short=region.."/"..tag.."/"..t.."/"..(rest:match("/.*$") or "")
+    if short==r.track then return false end
+    r.track=short
+    return true
+end
+
 local function load(self,items,limit)
     if items==nil then return true end
     if type(items)~="table" or #items>160 or (#items==0 and next(items)~=nil) then return false end
@@ -82,7 +97,7 @@ local function load(self,items,limit)
         self.blocks[i]=b
         self.total+=b.All
     end
-    return self.total<=MAX
+    return self.total<=OLD
 end
 
 -- The runtime calls this once per callback until all IDs are available.
@@ -105,7 +120,10 @@ function Journal.new(storage,log,incremental)
     self.reportsUnavailable=not read or (history~=nil and type(history)~="table")
     self.entries=if read and type(history)=="table" then history else {}
     self.byId={}
-    for _,row in ipairs(self.entries) do self.byId[row.uid]=row end
+    for i,row in ipairs(self.entries) do
+        self.byId[row.uid]=row
+        if i>FULL and summary(row) then self.reportsDirty=true end
+    end
     local ok,items=pcall(storage.get,KEY)
     if ok and items==nil and type(storage.keys)=="function" then
         local listed,keys=pcall(storage.keys)
@@ -140,6 +158,70 @@ local function compact(self,b)
     for uid in other.data:gmatch("~(%d+)|") do self.index[tonumber(uid)]=a end
     for _,k in ipairs({"All","Gang","Civilian","Animal","Dead"}) do a[k]+=other[k] end
     table.remove(blocks,i+1)
+end
+
+-- Make room without losing anyone who matters: strangers first, then people
+-- you once met, oldest first. The campaign names those it still needs.
+function Journal:shrink(n)
+    if self.locked or self.loading or n<1 then return 0 end
+    local keep=if self.protect then self.protect() else {}
+    local blocks,gone=self.blocks,0
+    for pass=1,2 do
+        for i=#blocks,1,-1 do
+            if gone>=n then break end
+            local b=blocks[i]
+            local rows,cut={},false
+            for row in b.data:gmatch("~[^~]+") do table.insert(rows,row) end
+            for k=#rows,1,-1 do
+                if gone>=n then break end
+                local id,g,code=rows[k]:match("^~(%d+)|([GCA])([SMWDPRX])|")
+                local uid=tonumber(id)
+                local stranger=code=="S" or g=="A" or (g=="C" and code~="M")
+                if not uid or keep[uid] or self.byId[uid] or rows[k]:sub(-16)=="|Contract target"
+                    or (pass==1 and not stranger) then continue end
+                table.remove(rows,k)
+                self.index[uid]=nil
+                count(b,g,code,-1)
+                gone+=1 cut=true
+            end
+            if cut then b.data=table.concat(rows) end
+        end
+        if gone>=n then break end
+    end
+    if gone==0 then return 0 end
+    -- Join what is left so the saved list stays short.
+    local joined={}
+    for _,b in ipairs(blocks) do
+        local a=joined[#joined]
+        if b.All==0 then continue
+        elseif a and a.All+b.All<=BLOCK then
+            a.data..=b.data
+            for uid in b.data:gmatch("~(%d+)|") do self.index[tonumber(uid)]=a end
+            for _,k in ipairs({"All","Gang","Civilian","Animal","Dead"}) do a[k]+=b[k] end
+        else table.insert(joined,b) end
+    end
+    self.blocks=joined
+    self.total-=gone
+    self.search=nil
+    self.dirty=true
+    return gone
+end
+-- One small step for a log from an older release. True while there is more to do.
+function Journal:tidy()
+    return self.total>self.limit and self:shrink(math.min(STEP,self.total-self.limit))>0
+end
+-- VISE also refuses writes while a script reloads. Only a lack of space may
+-- cost anybody their place, so ask whether a tiny value still goes in.
+function Journal:tight()
+    local ok,small=pcall(self.storage.set,"room",1)
+    if not ok or not small then return false end
+    pcall(self.storage.set,"room",nil)
+    return true
+end
+function Journal:bytes()
+    local n=0
+    for _,b in ipairs(self.blocks) do n+=#b.data+3 end
+    return n
 end
 
 -- Earlier builds stored a discoverable family label in the personal-name field.
@@ -224,16 +306,12 @@ function Journal:record(row)
         b.data=b.data:sub(1,start-1)..b.data:sub(stop)
         count(b,group,status,-1)
         compact(self,b)
-    elseif self.total>=MAX then
-        local tail=blocks[#blocks]
-        local pos=tail.data:match("()~[^~]+$",-BYTES)
-        local old,group,status=decode(tail.data:sub(pos))
-        if not old then return false end
-        self.index[old.uid]=nil
-        tail.data=tail.data:sub(1,pos-1)
-        count(tail,group,status,-1)
-        compact(self,tail)
     else
+        if self.total>=self.limit then
+            -- A few at once, so a busy street does not repeat the search.
+            if self:shrink(math.min(STEP,self.total-self.limit+64))==0 then return false end
+            blocks=self.blocks
+        end
         self.total+=1
     end
     local front=blocks[1]
@@ -256,7 +334,7 @@ local order={"Recent","Name A-Z","Family","Rank"}
 local roles={"All ranks","Boss","Captain","Lieutenant","Enforcer","Member","Raider","Foreman"}
 local ordinals={}
 for i,role in ipairs(roles) do ordinals[role]=string.char(64+i) end
-local types={"All","Gang","Civilian","Animal","Dead","Rivals"}
+local types={"All","Gang","Civilian","Animal","Dead","Rivals","Leads"}
 local fields={"order","family","rank"}
 
 -- Rivalries can change without a journal entry. Snapshot only membership,
@@ -406,7 +484,7 @@ end
 function Journal:page(filter,first,limit)
     local rows,total={},0
     local skip=math.max(0,math.floor(first or 1)-1)
-    limit=math.clamp(math.floor(limit or 10),0,MAX)
+    limit=math.clamp(math.floor(limit or 10),0,OLD)
     for _,b in ipairs(self.blocks) do
         local n=b[filter]
         if type(n)~="number" then return {},0 end
@@ -436,6 +514,7 @@ function Journal:detail(uid,write)
     else r={uid=uid} self.byId[uid]=r end
     table.insert(self.entries,1,r)
     if #self.entries>96 then self.byId[table.remove(self.entries).uid]=nil end
+    if self.entries[FULL+1] then summary(self.entries[FULL+1]) end
     self.reportsDirty=true
     return r
 end
@@ -452,6 +531,7 @@ function Journal:save(part)
     if not ok or not stored then
         if not self.warned then self.log("Journal save deferred. Records remain in memory.") end
         self.warned=true
+        if ok and self:tight() then self:shrink(STEP) end
         return false
     end
     self.dirty,self.warned=false,false

@@ -1061,77 +1061,28 @@ test("John Dog acknowledges actual terms, with no fee for a failed job", functio
         assert(not w.reply and w.pending==expected and w.jobs==1)
     end
 end)
-test("Fear gates replies per rival and topic, with a ten-point retry and no free reroll",function()
+test("One person answers each question once, and answers survive a reload",function()
     local s=setup({wars=true})
     local w=s.new(645)
     local person=s.identity(w,"S4S")
     local r={}
-    person.trait="Loyal"
     local seed=w.rng
-    assert(not s.question(w,person,"S4S","Officer","orders",45,r))
-    local answers,due=s.answers(r)
-    assert(answers[1]==55 and answers[2]==0 and due==2.5)
-    local saved=table.clone(r)
-    local function blocked(topic,score,reason)
-        local intel,answer,rng=saved.intel,saved.answer,w.rng
-        local odds,why=s.questionChance(w,person,"S4S","Officer",topic,score,saved)
-        assert(odds==0 and why==reason and w.rng==rng and saved.intel==intel and saved.answer==answer)
-    end
-    blocked("boss",100,"wait")
-    assert(not s.question(w,person,"S4S","Officer","boss",100,saved))
-    assert(w.rng==seed)
-    w.t=3
-    blocked("orders",54,"repeatAsk")
-    blocked("orders",55,"fear")
-    assert(not s.question(w,person,"S4S","Officer","orders",54,saved))
-    assert(w.rng==seed and not w.plan and r.intel==saved.intel)
-    w.rng=100
-    assert(s.question(w,person,"S4S","Officer","boss",100,saved))
-    assert(not w.plan and s.answers(saved)[2]==-1)
-    w.t=6 w.rng=100
-    blocked("boss",100,"told")
-    assert(s.question(w,person,"S4S","Officer","orders",100,saved))
-    assert(s.answers(saved)[1]==-1 and w.plan)
+    assert(s.knows(w,person,"S4S","boss",r) and w.rng==seed and not next(r))
+    local site,_,key=s.tell(w,person,"S4S","boss",r)
+    assert(site==s.command(w,"S4S")[1] and key=="name" and w.rng==seed)
+    r=table.clone(r)
+    local again,_,why=s.tell(w,person,"S4S","boss",r)
+    assert(not again and why=="told" and not s.knows(w,person,"S4S","boss",r))
+    assert(s.tell(w,person,"S4S","orders",r) and w.plan and s.answers(r)[1]==-1)
 end)
-test("Intel previews leave the next roll untouched and match all 100 outcomes for both topics",function()
-    local s=setup({wars=true})
-    local w=s.new(645)
-    local p=s.identity(w,"S4S")
-    p.trait="Resourceful"
-    local function chances(role,fear,topic)
-        topic=topic or "boss"
-        local count=0
-        local odds,why=s.questionChance(w,p,"S4S",role,topic,fear,{})
-        assert(why==(if fear==25 then "fear" else nil))
-        -- The first roll for seeds 1 through 100 visits every percentile once.
-        for seed=1,100 do
-            w.rng=seed
-            local r,seq={},w.seq
-            assert(s.questionChance(w,p,"S4S",role,topic,fear,r)==odds)
-            assert(w.rng==seed and w.seq==seq and not w.plan and not w.war and not next(r))
-            local site,_,key=s.question(w,p,"S4S",role,topic,fear,r)
-            assert((site~=nil)==(seed*48271%100+1<=odds))
-            if site then
-                if topic=="boss" then assert(site==s.command(w,"S4S")[1] and key=="name")
-                else assert(site==w.plan.site and key=="tip") w.plan=nil end
-                count+=1
-            else assert(key==topic) end
-        end
-        assert(count==odds)
-        return count
-    end
-    assert(chances("Member",25)==0 and chances("Member",60)==17)
-    assert(chances("Member",99)==39 and chances("Member",100)==40 and chances("Officer",100)==33)
-    assert(chances("Member",60,"orders")<chances("Member",100,"orders"))
-end)
-test("Unavailable intel has zero odds at full fear",function()
+test("Nobody can answer what they do not know",function()
     local s,cfg=setup()
     local w=s.new(645)
     local p=s.identity(w,"S4S")
     local function unavailable(topic,reason)
         local rng,plan,r=w.rng,w.plan,{}
-        local odds,why=s.questionChance(w,p,"S4S","Member",topic,100,r)
-        assert(odds==0 and why==reason and w.rng==rng and w.plan==plan and not next(r))
+        local site,why=s.knows(w,p,"S4S",topic,r)
+        assert(not site and why==reason and w.rng==rng and w.plan==plan and not next(r))
     end
     unavailable("orders","unknown") -- wars disabled
     cfg.wars=true
@@ -1155,9 +1106,9 @@ test("A gang member can reveal a real plan, without stacking raids",function()
     w.rng=100
     local person=s.identity(w,"S4S")
     local note={}
-    local site=s.question(w,person,"S4S","Member","orders",100,note)
+    local site=s.tell(w,person,"S4S","orders",note)
     assert(site and w.plan and w.plan.site==site and w.plan.attacker=="S4S" and not w.war)
-    assert(not s.question(w,person,"S4S","Member","orders",100,note))
+    assert(not s.tell(w,person,"S4S","orders",note))
     assert(w.plan.at>=3*3600 and w.plan.at<=6*3600 and w.plan.at%3600==0)
     assert(w.feed[1].text:find("at "..s.raidTime(w),1,true))
     w.offerAt=w.plan.at+10
@@ -1166,7 +1117,7 @@ test("A gang member can reveal a real plan, without stacking raids",function()
     step(s,w,1)
     assert(w.war and w.war.site==site and w.war.attacker=="S4S" and not w.plan)
     w.rng=100
-    assert(s.question(w,person,"S4S","Member","orders",100,{})==site and not w.plan)
+    assert(s.tell(w,person,"S4S","orders",{})==site and not w.plan)
     assert(w.feed[1].text:find(catalog.sites[site].label,1,true))
     w.news={}
     s.offer(w,pos.x,pos.y)
@@ -2134,11 +2085,10 @@ test("Interviews remember all three answers and an old two-topic refusal after r
     local wait="about "..math.ceil((empty.head.due-w.world)/3600).." hours"
     local seed=w.rng
     w.t=2
-    local odds,_,_,i=s.questionChance(w,p,b.owner,"Member","successor",100,r)
-    assert(i==home and odds==40 and w.rng==seed)
+    assert(s.knows(w,p,b.owner,"successor",r)==home and w.rng==seed)
     for _,key in ipairs({"successor","boss","orders"}) do
         w.rng=100
-        local site,tip=s.question(w,p,b.owner,"Member",key,100,r)
+        local site,tip=s.tell(w,p,b.owner,key,r)
         assert(site and tip,key)
         if key=="successor" then
             assert(site==home and tip:find(place,1,true) and tip:find(wait,1,true))
@@ -2152,14 +2102,9 @@ test("Interviews remember all three answers and an old two-topic refusal after r
     reach(s,w,empty.head.due)
     local fresh={}
     local before=w.rng
-    local n,why=s.questionChance(w,p,b.owner,"Member","successor",100,fresh)
-    local site,_,reason=s.question(w,p,b.owner,"Member","successor",100,fresh)
-    assert(n==0 and why=="noVacancy" and not site and reason==why and before==w.rng and not next(fresh))
-    p.grudge=4
-    local trust,loyalty=s.attitude(p,"Officer")
-    assert(trust==-8 and loyalty==21)
-    s.peaceful=function() return "Ally" end
-    assert(s.attitude(p,"Officer")==16)
+    local n,why=s.knows(w,p,b.owner,"successor",fresh)
+    local site,_,reason=s.tell(w,p,b.owner,"successor",fresh)
+    assert(not n and why=="noVacancy" and not site and reason==why and before==w.rng and not next(fresh))
 end)
 test("John Dog freezes a personal aside on the letter and clears it on the next cycle",function()
     local s=setup()

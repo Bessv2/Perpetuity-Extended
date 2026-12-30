@@ -1,4 +1,4 @@
-local Systems,C,cfg,_,_,mail=table.unpack(require("../release/Perpetuity/scripts/InPerpetuity"))
+local Systems,C,cfg,_,_,mail=table.unpack(require("../release/Extended/scripts/PerpetuityExtended"))
 local s=Systems(C,cfg)
 local stories=require("../src/cases")
 local originals=require("../src/dispatches")

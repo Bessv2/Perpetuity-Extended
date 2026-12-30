@@ -1,3 +1,4 @@
+local Lines=Lines or require("./lines")
 -- One reserve travels with the current protagonist. All handles are session-local.
 return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambient)
     local g={}
@@ -5,6 +6,9 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
     local pass,retry,stream=0,0,nil
     local zero=string.rep("\0",16)
     local name=S.displayName or function(p) return p.name end
+    local said=0
+    local kit=S.gear and S.gear.kit(call,exists)
+    local function quote(kind) said+=1 return '"'..Lines.crew(kind,said)..'"' end
     local function ped(name,...)
         return call("PED::"..name,...)
     end
@@ -189,6 +193,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
         return true,"First aid attempted. Checking for recovery."
     end
     function g.clear()
+        if kit then kit.clear() end
         local a=rt.guard
         local killed
         if stream then call("STREAMING::SET_MODEL_AS_NO_LONGER_NEEDED","u64->",model) end
@@ -533,6 +538,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
     end
     function g.tick(dt)
         if not who and not dir then return end
+        if kit then kit.tick(dt) end
         if rt.guard then
             delay-=dt
             if delay>0 then return end
@@ -577,11 +583,11 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
                     end
                     people.memory.aid(who)
                     rt.dirtyAt=w.t
-                    notify("Bodyguard",name(who).." is back on their feet.")
+                    notify("Bodyguard",name(who).." is back on their feet.",nil,nil,quote("up"))
                 end
             elseif a.needsAid and not was and not a.usedAid and not a.warned then
                 a.warned=true
-                notify("Bodyguard",name(who).." is down. Move close and open Crew / Roster for first aid.")
+                notify("Bodyguard",name(who).." is down. Move close and open Crew / Roster for first aid.",nil,nil,quote("down"))
             end
             recall(a)
             return
@@ -648,6 +654,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
         reply=nil
         delay=.25
         bonuses(h)
+        if kit then kit.start(h,who,model) end
         if rejoin then
             local hp=call("ENTITY::GET_ENTITY_HEALTH","h->i32",h)
             if type(hp)=="number" and hp>rejoin.hp then setHP(h,rejoin.hp) end
@@ -655,7 +662,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
             rejoin=nil
         end
         people.guard(rt.guard,false)
-        notify("Bodyguard",name(who).." joined you.")
+        notify("Bodyguard",name(who).." joined you.",nil,nil,quote("follow"))
     end
     return g
 end

@@ -38,7 +38,7 @@ local function run(mode)
         if opts.parent then
             check(rows[opts.parent] and not rows[opts.parent].parent,"invalid nesting")
         else
-            check(opts.label=="Perpetuity" and not next(rows),"unexpected root")
+            check(opts.label=="Perpetuity Extended" and not next(rows),"unexpected root")
         end
         return add(rows,name,opts)
     end

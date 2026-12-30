@@ -1,5 +1,6 @@
 -- Archive all distinct dispatches. Only a counter and compact job details need to be saved.
 -- 0.1.2 story IDs start at 101. Retain them separately from the numbered sequence.
+local Guests=Guests or require("./guestjobs")
 local Mail={}
 local function put(w)
     w.dogSent+=1
@@ -26,7 +27,7 @@ function Mail.init(w)
         end
     end
     w.oldMail=w.oldMail or {}
-    if w.job and not w.job.chapter then
+    if w.job and not w.job.chapter and not w.job.added then
         w.job.chapter=Mail.open(w)
         w.job.note=Mail.preview(2*w.job.chapter-1)
     end
@@ -35,6 +36,7 @@ function Mail.snapshot(w)
     local out=table.clone(w)
     out.news=nil
     out.letters=nil
+    Guests.store(out)
     if out.oldMail and #out.oldMail==0 then out.oldMail=nil end
     -- History is stored independently. Keep a short fallback for 0.1.2 readers.
     if #w.feed>8 then
@@ -81,8 +83,36 @@ local function unpackRows(s)
     end
     return rows
 end
+-- Runs keep several small lists. One string each keeps them far below the
+-- node limit, whatever else the campaign holds.
+local function packRuns(r)
+    local main={}
+    for k,v in pairs(r) do if type(v)~="table" then main[k]=v end end
+    for _,k in ipairs({"stock","made"}) do for kind,n in pairs(r[k] or {}) do main[k..kind]=n end end
+    local taken,buyers={},{}
+    for label,n in pairs(r.taken or {}) do table.insert(taken,{label=label,n=n}) end
+    for kind,b in pairs(r.buyers or {}) do table.insert(buyers,{kind=kind,from=b.from,untilTime=b.untilTime,a=b.list[1],b=b.list[2],c=b.list[3]}) end
+    return {main=pack({main}),active=r.active and pack({r.active}),tip=r.tip and pack({r.tip}),last=r.last and pack({r.last}),
+        crew=pack(r.crew or {}),taken=pack(taken),buyers=pack(buyers)}
+end
+local function unpackRuns(s)
+    local r={stock={},made={},taken={},buyers={},crew=unpackRows(s.crew) or {}}
+    for k,v in pairs(unpackRows(s.main)[1]) do
+        local list,kind=k:match("^(stock)(%w+)$")
+        if not list then list,kind=k:match("^(made)(%w+)$") end
+        if list then r[list][kind]=v else r[k]=v end
+    end
+    for _,k in ipairs({"active","tip","last"}) do if s[k] then r[k]=unpackRows(s[k])[1] end end
+    for _,t in ipairs(unpackRows(s.taken) or {}) do r.taken[t.label]=t.n end
+    for _,b in ipairs(unpackRows(s.buyers) or {}) do r.buyers[b.kind]={from=b.from,untilTime=b.untilTime,list={b.a,b.b,b.c}} end
+    return r
+end
 function Mail.storage(w)
     local out=Mail.snapshot(w)
+    if type(w.runs)=="table" then
+        local ok,s=pcall(packRuns,w.runs)
+        out.runs=if ok then s else nil
+    end
     -- Pack small groups so a long history stays below the per-value node
     -- limit and never needs a separate write or a separate reset key.
     if w.links then
@@ -123,6 +153,12 @@ function Mail.storage(w)
     return out
 end
 function Mail.restore(w)
+    Guests.restore(w)
+    if type(w.runs)=="table" and w.runs.main then
+        -- A damaged run must never keep the campaign from loading.
+        local ok,r=pcall(unpackRuns,w.runs)
+        w.runs=if ok then r else nil
+    end
     if w.contacts then
         w.links={}
         for _,s in ipairs(w.contacts) do
@@ -211,9 +247,14 @@ end
 -- previous receipt remains readable until this chapter is completed again.
 function Mail.rows(w)
     local n=w.dogSent
-    return math.min(50,math.floor(n/2))+n%2+#w.oldMail
+    return math.min(50,math.floor(n/2))+n%2+#w.oldMail+(if w.job and w.job.added then 1 else 0)
 end
 function Mail.thread(w,i)
+    -- A job from another mod sits on top while it lasts. Its key is 0.
+    if w.job and w.job.added then
+        if i==1 then return 0,false end
+        i-=1
+    end
     local n=w.dogSent
     if n%2==1 and i==1 then return n%100,false end
     local k=i-n%2

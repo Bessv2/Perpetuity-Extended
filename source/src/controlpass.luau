@@ -30,9 +30,8 @@ return function(vise,log)
         0xF8CBAFB5,0xF03EE151,0xB341E812,0xD8DFCAB3,0xE67E1E57,0x3C8AB570,
         0x084DFF95,0x7232BAB3,0x31589AD1,0xBD143FC6,0x307FC4C1,0x52F25C96,
     }
-    -- Reserve gameplay actions rather than the equivalent physical buttons.
-    local reserve={0x080B8809,0xAC4BD4F1,0xD0842EDF,0xF78D7337,0x9469BE68,
-        0xD9D0E1C0,0x8FFC75D6,0xCEFD9220,0xE30CD707,0xDE794E3E,0xFEFAB9B4}
+    -- Only ever block an action for the current frame. Reserving one could outlast
+    -- the menu and take the fight buttons that share it.
     local call=vise.native.call
     local warned={}
     local function attempt(name,sig,...)
@@ -98,10 +97,10 @@ return function(vise,log)
             end
         end
     end
-    local function blockGame()
-        for _,h in ipairs(actions) do attempt("PAD::DISABLE_CONTROL_ACTION","i32,u32,b->",0,h,true) end
+    -- light: only the buttons, so the player keeps walking and driving.
+    local function blockGame(light)
+        for _,h in ipairs(if light then {} else actions) do attempt("PAD::DISABLE_CONTROL_ACTION","i32,u32,b->",0,h,true) end
         disable(gameplay)
-        for _,h in ipairs(reserve) do attempt("PAD::SET_INPUT_EXCLUSIVE","i32,u32->",0,h) end
     end
     return blockGame,guardKeys
 end
