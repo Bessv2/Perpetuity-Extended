@@ -16,6 +16,7 @@ local Incognito=Incognito or require("./incognito")
 local Moods=Moods or require("./johnmoods")
 local App=JohnApp or require("./johnapp")
 local Chat=Chat or require("./chat")
+local SmallTalk=SmallTalk or require("./smalltalk")
 return function(vise,log,o)
     local P={}
     local tries=12 -- times VISE may say "not yet" to his picture
@@ -28,6 +29,7 @@ return function(vise,log,o)
     local since,report,resting,read,touched -- the running job, the unsaid "It's done", a full conversation
     local recent={}
     local spoke -- his latest text
+    local letters={} -- jobs whose letter is in the conversation
     local checkAt -- when the buttons are looked at again
     local shots={} -- a picture key for each kind of text, or false
     local work -- the picture being made: name, step()
@@ -167,9 +169,9 @@ return function(vise,log,o)
         return true
     end
     -- Start the conversation again with its last few texts.
-    local function trim()
+    local function trim(n)
         clear()
-        for i=math.max(1,#recent-keep+1),#recent do
+        for i=math.max(1,#recent-(n or keep)+1),#recent do
             if post(recent[i]) and not recent[i].mine then unread=true end
         end
         resting=false
@@ -180,6 +182,8 @@ return function(vise,log,o)
         if sendAt and w.t<sendAt then return false end
         while outbox[1] do
             local m=outbox[1]
+            -- The letter also stays in Contracts. A full conversation goes without.
+            if m.story and open(w) and count+#outbox>most-4 then table.remove(outbox,1) continue end
             if not m.at or m.at-w.t>10 then m.at=w.t+(m.wait or 0) end
             if w.t<m.at or not (m.mine or dressed(w,m.mood)) then return false end
             if count>=most and not open(w) then trim() end
@@ -209,15 +213,31 @@ return function(vise,log,o)
             m.wait=if first and #out==0 then 0 else math.clamp(1+#s*.02,1.2,3.5)
             table.insert(out,m)
         end
+        for _,s in ipairs(node.story or {}) do
+            local m=john(s,node.mood)
+            m.story,m.wait=true,math.clamp(1+#s*.02,1.2,3.5)
+            table.insert(out,m)
+        end
         return out
     end
     local function step(w,rt)
         local _,s=o.steps.step(w,rt)
         return john(s,"go")
     end
-    -- His letter has the only directions. Never repeat them here.
+    -- The whole job in one text: who, why, where and how much.
     local function offer(j)
-        return john((if j.added then "Passing this on for "..j.added.client..". " else "").."Kill "..j.name.." at "..j.hunt.label..". "..o.steps.dollars(j.fee)..". My letter has the rest.","letter")
+        local p,pay=o.about and o.about(j),o.steps.dollars(j.fee)
+        return john((if j.added then "Passing this on for "..j.added.client..". " else "").."Kill "..j.name
+            ..(if p then ". "..p.lie.." Look for him at "..j.hunt.label else " at "..j.hunt.label)..". It pays "..pay..".","letter")
+    end
+    -- His letter comes first, once for each job.
+    local function letter(j)
+        local out={}
+        if letters[j.uid] then return out end
+        letters[j.uid]=true
+        local p=if j.added then {j.added.letter} elseif o.letter and j.chapter then o.letter(j.chapter*2-1) else nil
+        for _,s in ipairs(chat.letter(p)) do local m=john(s,"letter") m.story=true table.insert(out,m) end
+        return out
     end
     local function finished(w,node)
         report,asks=nil,nil
@@ -237,14 +257,14 @@ return function(vise,log,o)
             if was=="active" and r and r.uid==old.uid and type(r.amount)=="number" then
                 -- The money is settled. He still likes to hear it from you.
                 report={r=r,at=w.t,since=w.receipt and w.receipt.at or 0}
-            elseif was=="active" and w.retired and w.retired.status=="Let go" and w.retired.name==old.name then
+            elseif was=="active" and w.retired and (w.retired.status=="Let go" or w.retired.status=="Died") and w.retired.name==old.name then
                 table.insert(out,john(w.retired.said or "Contract closed.","closed"))
-                if w.retired.said then asks=chat.letGo((w.retired.deal or 0)>0) end
+                if w.retired.said and w.retired.status=="Let go" then asks=chat.letGo((w.retired.deal or 0)>0) end
             elseif was=="offer" and w.retired==old and old.status=="Passed" then
                 table.insert(out,mine(no))
                 table.insert(out,john(if o.lines then o.lines.passed(old.uid) else "I'll check back in two hours.","later"))
             else
-                table.insert(out,john("Contract closed.","closed"))
+                table.insert(out,john(if was=="active" and w.retired and w.retired.status=="Abandoned" then SmallTalk.dropped else "Contract closed.","closed"))
             end
         end
         if j and report then
@@ -252,14 +272,15 @@ return function(vise,log,o)
             for _,m in ipairs(out) do m.wait=0 end
         end
         if now=="offer" then
+            add(letter(j))
             table.insert(out,offer(j))
             -- A letter brings questions with it. Leave room for them.
-            if count+#out>7 and cleared<clears and not open(w) then trim() end
+            if count+#out>6 and cleared<clears and not open(w) then trim(2) end
         elseif now=="active" then
             local _,s=o.steps.step(w,rt)
             if old==j then
                 table.insert(out,mine(yes))
-                add(lines(chat.taken(w,o.show(s))))
+                add(lines(chat.taken(w,s,j)))
             else table.insert(out,john(s,"go")) end
         end
         queue(out)
@@ -378,6 +399,35 @@ return function(vise,log,o)
         sync(w,rt)
         return stage=="offer" and flush(w) and P.alert(last)
     end
+    -- Gang news he would know about. True when his text has told the player, or
+    -- when it can wait: routine news comes a minute apart, and News has it all.
+    function P.news(w,ui,kind,text)
+        if ui.open or ui.talk or w.options.chat=="jobs" or not wanted(w) or not contact or resting then return false end
+        local urgent=kind=="war" and w.war~=nil and w.bases[w.war.site].owner==o.player
+        if not urgent and (#outbox>0 or spoke and w.t>=spoke and w.t-spoke<60) then return true end
+        if open(w) and count>=most-4 then return false end
+        local node
+        if kind=="war" then node=chat.war(w) else node=chat.radio(w,text) end
+        if not node then return false end
+        -- An open question of his keeps its answers.
+        if not asks and not report and stage~="offer" then asks=node.asks end
+        queue(lines(node,true))
+        return flush(w) and P.alert(last)
+    end
+    -- He was wrong about a target. This can't wait for a quiet moment. True when
+    -- his texts tell the player.
+    function P.twist(w,ui)
+        local j=w.job
+        if not wanted(w) or not contact or resting or not j or not j.hunt or not j.hunt.twist then return false end
+        if open(w) and count+#outbox>=most-2 then return false end
+        local node=chat.twist(j)
+        if not node then return false end
+        local list=lines(node,true)
+        for _,m in ipairs(list) do m.wait=math.min(m.wait or 0,1.5) end
+        queue(list,"always")
+        flush(w)
+        return true
+    end
     if o.lines then o.passed=o.lines.passed end
     P.app=App(vise,log,o)
     -- What the rest of the mod can tell him, once it has started.
@@ -399,7 +449,7 @@ return function(vise,log,o)
     local function forget()
         job,stage,asked,last=nil,nil,nil,nil
         since,report,resting,read,touched,asks=nil,nil,nil,nil,nil,nil
-        outbox,choices,recent={},{},{}
+        outbox,choices,recent,letters={},{},{},{}
         checkAt,spoke=nil,nil
         bindAt,sendAt,callAt=nil,nil,nil
         unread=false

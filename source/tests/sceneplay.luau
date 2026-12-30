@@ -55,8 +55,8 @@ local function visit(kind,manual)
     function c.notify(title,body,seconds)
         table.insert(rt.notices,{title=title,body=body,remaining=seconds})
     end
-    function c.pressed(key,button)
-        assert(key=="H" and button=="DPAD_LEFT")
+    function c.pressed(kind)
+        assert(kind==v.play.kind)
         return f.press and not f.menu
     end
     function c.engage(a,h)

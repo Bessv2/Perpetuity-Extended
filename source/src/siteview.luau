@@ -181,18 +181,22 @@ function M.requestedSite(request,ui,w,S,operations)
     end
 end
 
--- Count registered fighters currently standing at this site. A streamed-out
--- fighter is absent from this count but still occupies their arrival slot.
+-- Count registered fighters at this site: standing, down and dead. A
+-- streamed-out fighter counts as none of these but still fills an arrival slot.
 function M.raidCounts(war,s,actors)
     local attackers,defenders=0,0
+    local c={foesDown=0,foesDead=0,ownDown=0,ownDead=0}
     for _,p in ipairs(actors) do
-        if p.down or p.prone or p.killed then continue end
-        if p.role=="raider" then
-            if p.owner==war.attacker then attackers+=1 end
-        elseif p.owner==s.owner then defenders+=1 end
+        local foe=p.role=="raider"
+        if p.owner~=(if foe then war.attacker else s.owner) or (p.down and not p.killed) then continue end
+        local side=if foe then "foes" else "own"
+        if p.killed then c[side.."Dead"]+=1
+        elseif p.prone or p.out then c[side.."Down"]+=1
+        elseif foe then attackers+=1
+        else defenders+=1 end
     end
     local due=math.max(0,war.wave-(s.priorLosses or war.defeated or 0)-(s.raiders or 0))
-    return attackers,defenders,due
+    return attackers,defenders,due,c
 end
 
 -- Once a claim exists only its frozen list can affect the takeover roll.
@@ -204,6 +208,8 @@ function M.card(w,rt,C,S,cfg,d)
     local war=w.war and w.war.site==i and w.war
     if b.owner~=s.owner or b.vacantUntil or b.owner=="Vacant" or s.handoff then return end
     if s.owner==C.player and not war then return end
+    -- Only while there is a fight. A quiet visit keeps the screen clear.
+    if not claim and not b.tasks and not s.battle and not s.alert then s.hudInside=nil return end
     local range=if claim then cfg.exitRange elseif war then cfg.spawnRange else cfg.radius
     if d>range+(if s.hudInside and not claim then 18 else 0) then s.hudInside=nil return end
     s.hudInside=true
@@ -211,7 +217,7 @@ function M.card(w,rt,C,S,cfg,d)
     if claim then
         local odds,n,total=S.odds(claim)
         info.remaining=total-n
-        info.action=if claim.tasks then "Objectives "..claim.tasks else "Takeover "..odds.."%"
+        info.action=if claim.tasks and not claim.vacant then "Objectives "..claim.tasks else "Takeover "..odds.."%"
         info.status=if claim.tasks then "Finish the objectives" else "Leave to claim"
         return info
     elseif b.tasks then
@@ -221,13 +227,18 @@ function M.card(w,rt,C,S,cfg,d)
         return info
     end
 
-    local standing,guards,leader=0,{},nil
+    local standing,fallen,guards,leader=0,0,{},nil
     for _,p in ipairs(rt.actors) do
         if p.owner~=s.owner or p.role=="raider" then continue end
         local uid=if p.role=="head" then s.uid elseif p.identity then p.identity.uid else nil
         if not uid or guards[uid] then continue end
-        if p.role=="head" then leader=if p.killed then "down" elseif p.down then nil elseif war and p.prone then "wounded" else "active" end
-        if p.down or p.killed or (p.prone and p.role~="head" and cfg.countIncapacitated) then continue end
+        if p.role=="head" then leader=if p.killed then "down" elseif p.down then nil elseif p.out or (war and p.prone) then "wounded" else "active" end
+        if (p.prone or p.out) and not (p.down or p.killed) and cfg.countIncapacitated then
+            guards[uid]=true fallen+=1
+            if p.role~="head" then continue end
+            fallen-=1 guards[uid]=nil
+        end
+        if p.down or p.killed then continue end
         guards[uid]=true
         standing+=1
     end
@@ -236,18 +247,25 @@ function M.card(w,rt,C,S,cfg,d)
     info.status=if leader=="down" then "Leader down" elseif b.head.due then "Leader post vacant"
         elseif leader=="wounded" then "Leader wounded" elseif leader then "Leader active" else "Leader unconfirmed"
     if war then
-        info.action="Turf war"
+        local last=if w.t>=war.ends then s.left or 0 else nil
+        local n=math.ceil(last or war.ends-w.t)
+        info.action=(if last then "Last minute " else "Turf war ")..string.format("%d:%02d",math.floor(n/60),n%60)
         if war.wave and s.battle==war.attacker then
-            info.attackers,info.remaining,info.incoming=M.raidCounts(war,s,rt.actors)
+            info.attackers,info.remaining,info.incoming,info.fallen=M.raidCounts(war,s,rt.actors)
+            info.tall=168
         end
-    elseif s.alert then info.action="Alerted" end
+    else
+        if s.alert then info.action="Alerted" end
+        if S.vacantPost(w,i) and S.enabled(w,"claims") and standing>0 then info.action="Clear the site" end
+        if fallen>0 then info.down=fallen end
+    end
     return info
 end
 
 function M.draw(info,face,width,rect,dot,line,label,emblems,colors,night,white,body,mint,red,gold)
     local tone=colors[info.id] or body
     local small=face(18)
-    rect(0,0,378,if info.attackers then 145 else 119,night,16,.91)
+    rect(0,0,378,info.tall or 119,night,16,.91)
     emblems.draw(info.id,28,24,11,tone,rect,dot,line)
     label(info.owner,47,12,175,tone,face(20,true))
     label(info.action,223,13,139,if info.action=="Alerted" then red else gold,face(18,true),1)
@@ -258,13 +276,18 @@ function M.draw(info,face,width,rect,dot,line,label,emblems,colors,night,white,b
         local right=info.remaining..(if info.remaining==1 then " defender standing" else " defenders standing")
         label(left,17,86,160,white,if width(left,small)>160 then face(16) else small)
         label(right,180,86,181,white,if width(right,small)>181 then face(16) else small,1)
-        label(info.status,17,114,181,body,small)
-        if info.incoming>0 then label(info.incoming.." incoming",201,114,160,gold,small,1) end
+        local n=info.fallen
+        if n then
+            label(n.foesDown.." down, "..n.foesDead.." dead",17,108,165,body,face(16))
+            label(n.ownDown.." down, "..n.ownDead.." dead",196,108,165,body,face(16),1)
+        end
+        label(info.status,17,137,181,body,small)
+        if info.incoming>0 then label(info.incoming.." incoming",201,137,160,gold,small,1) end
         return
     end
     label(info.status,17,88,184,body,small)
     local n=info.remaining
-    local count=if n then n..(if n==1 then " defender left" else " defenders left") elseif info.pending then "Handoff on hold" else "Assessing"
+    local count=if n and info.down then n.." left, "..info.down.." down" elseif n then n..(if n==1 then " defender left" else " defenders left") elseif info.pending then "Handoff on hold" else "Assessing"
     label(count,199,87,162,if n==0 then mint else white,face(18,true),1)
 end
 return M

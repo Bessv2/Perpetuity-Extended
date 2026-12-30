@@ -27,6 +27,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         if #recent>96 then P.poses[table.remove(recent,1)]=nil end
     end
     local transient={}
+    P.transient=transient
     local identified,observing={},false
     P.identified=identified
     -- Keep the same short window as Recruit. One compact string costs a
@@ -56,7 +57,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     journal.personalName=S.personalName
     local nativeName=Names(call,S.factionLabels)
     local function encounter(h,owner,model)
-        local name,info,identified,faction=nativeName(h)
+        local name,info,identified,faction=nativeName(h,model)
         if owner=="Civilian" and faction and not name and call("PED::_IS_PED_A_COP","h->b",h)~=true then owner=faction end
         -- Reserve a separate UID range only for confirmed persistent records.
         -- Two people with the same name or ped model remain distinct.
@@ -98,7 +99,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
             return name~=nil and Figure.species(name)~="Dog"
         end
         if a and a.nativeName then return true end
-        local name,persistent,_,label=nativeName(h)
+        local name,persistent,_,label=nativeName(h,model or norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h)))
         return name~=nil or persistent~=nil,label
     end
     local pending={}
@@ -125,6 +126,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     local reports=Reports(w,journal,rt,call,pos,hit)
     local reactions=Reactions(w)
     P.downed=reports.downed
+    P.out=reports.out
     S.stillHere=function(id)
         if S.guard and S.guard.active()==id then return true end
         if pending[id] then return true end
@@ -483,6 +485,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         if p.staff then
             if not p.identity then
                 p.identity=fresh(p.h,p.owner)
+                p.unnamed=true
                 p.post="Member"
             end
             if not mine and not p.lastState and not hit(rt.me,p.h) and not (p.h==tracked and negative(p.h))
@@ -503,6 +506,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
                 for k=first,#s.line do
                     if C.isWoman(s.line[k])~=male then index=k break end
                 end
+                p.unnamed=index==nil or nil
                 p.identity=if index then table.remove(s.line,index) else fresh(p.h,p.owner,male,woman)
             end
         end
@@ -597,9 +601,19 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         if managed(h) then return end
         local a=affiliation(h,id)
         if a and (a.nativeName or a.crewSite) then return end
-        local name,persistent,_,label=nativeName(h)
+        local name,persistent,_,label=nativeName(h,id)
         if name or persistent then return end
         return if a and a.owner~="Civilian" then a.owner else label
+    end
+    -- Who is on this street right now. Live people only, never a saved sighting.
+    function P.streetMember(h)
+        if not P.subject(h) or dead(h)~=false then return end
+        local x,y,z=pos(h)
+        if not z or (x-rt.x)^2+(y-rt.y)^2+(z-rt.z)^2>32^2 then return end
+        local id=norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))
+        if id=="" then return end
+        local group=P.raidOwner(h,id)
+        if group and group~=C.player and w.families[group] then return group end
     end
     -- An actual attack matters even if the attacker has no gang label.
     -- Keep this independent of the journal, interaction lock and discoveries.
@@ -817,7 +831,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
                 or call("PED::IS_PED_A_PLAYER","h->b",h)~=false or call("PED::_IS_PED_A_COP","h->b",h)~=false
                 or call("PED::IS_PED_INCAPACITATED","h->b",h)~=false
                 or call("PED::GET_PED_RELATIONSHIP_GROUP_HASH","h->u32",h)==0x4FC29B0A then continue end
-            local name,persistent,_,label=nativeName(h)
+            local name,persistent,_,label=nativeName(h,id)
             if name or persistent then continue end
             local owner=if a and w.families[a.owner] then a.owner else label
             local rival=owner and owner~=C.player and w.families[owner] and S.relation(w,C.player,owner)<0
@@ -870,7 +884,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
             or call("PED::IS_PED_A_PLAYER","h->b",h)~=false or call("PED::_IS_PED_A_COP","h->b",h)~=false
             or call("PED::IS_PED_HUMAN","h->b",h)~=true or call("PED::IS_PED_INCAPACITATED","h->b",h)~=false then return end
         -- GTA sometimes identifies a faction on an otherwise generic model.
-        local name,persistent,_,label=nativeName(h)
+        local name,persistent,_,label=nativeName(h,id)
         local owner=if a then a.owner else label
         if name or persistent or not owner or owner==s.owner or not w.families[owner] or S.relation(w,s.owner,owner)>=0 then return end
         for _,r in ipairs(rt.actors) do
@@ -930,7 +944,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
                 a.post="Police officer"
             end
         elseif a.nameAt and w.t>=a.nameAt then
-            local name=nativeName(h)
+            local name=nativeName(h,id)
             if name then
                 a.identity.name=name a.nativeName=true a.nameAt=nil
                 if a.lastState then record(a.identity,a.owner,a.post or (if a.owner=="Civilian" then "Local" else "Member"),0,a.lastState) end
@@ -1237,14 +1251,15 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         end
         return found,if waiting then waiting.prompt else reason,waiting
     end
-    local hintAt,hint=0,false
+    local hintAt,hint,hintDown=0,false,false
     function P.hint()
         if w.t>=hintAt then
             local found=candidate()
             hint=if found then found.h else false
+            hintDown=found~=nil and found.down==true
             hintAt=w.t+.2
         end
-        return hint
+        return hint,hintDown
     end
     function P.question(retry)
         local found,reason,waiting=candidate(retry)

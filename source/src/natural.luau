@@ -3,7 +3,6 @@
 -- o: everything routine needs, plus spots(h,limit) and say(w,title,text)
 local Routine=Routine or require("./routine")
 local Tail=Tail or require("./tail")
-local none=string.rep("\0",16)
 return function(o)
     local N={}
     local call=o.call
@@ -29,7 +28,7 @@ return function(o)
             local x,y,z=o.pos(g.lead)
             local d=math.max(.1,math.sqrt((rt.x-x)^2+(rt.y-y)^2))
             local r=math.min(2.5,d*.5)
-            call("TASK::TASK_GO_TO_COORD_ANY_MEANS","h,v3,f32,h,u64,u32,f32->",a.h,x+(rt.x-x)/d*r,y+(rt.y-y)/d*r,z,1,none,0,0,-1)
+            routine.go(a.h,x+(rt.x-x)/d*r,y+(rt.y-y)/d*r,z)
         elseif e=="warn" then
             local who=a and a.identity and a.identity.name or (a and "Guard") or g.job.name
             o.say(w,who,"That's close enough. Back off.")
@@ -57,6 +56,11 @@ return function(o)
         if g.held then g.luring=true return true end
         return leave(g,w,rt)
     end
+    -- He gets down and stays there. The men around him keep their orders: a fight.
+    function N.hide(g)
+        g.life=nil
+        o.pose(g.lead,"sit_ground_depressed",180000)
+    end
     function N.tick(g,w,rt,dt,talk)
         if w.options.routines==false then
             routine.stop(g)
@@ -76,6 +80,7 @@ return function(o)
         if g.tailDt<.25 or not g.life or not rt.x then return end
         local step=math.min(g.tailDt,.5)
         g.tailDt=0
+        routine.onFoot(g,w.t)
         local x,y=o.pos(g.lead)
         if not x then return end
         local d=math.sqrt((x-rt.x)^2+(y-rt.y)^2)

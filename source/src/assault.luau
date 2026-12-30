@@ -38,7 +38,7 @@ function raid.discover(w,s,rt,call,exists,dead,pos,closest,ownerOf,register,radi
     for _,p in ipairs(rt.actors) do
         if p.down then continue end
         if p.role~="raider" then capacity+=1
-        elseif not p.prone then table.insert(attack,p.h) end
+        elseif not (p.prone or p.out) then table.insert(attack,p.h) end
     end
     local function sweep(u,v,q,flank)
         if not q or capacity>=18 or #rt.actors>=48 then return end
@@ -67,6 +67,30 @@ function raid.discover(w,s,rt,call,exists,dead,pos,closest,ownerOf,register,radi
     sweep(x,y,z,false)
 end
 
+-- At zero, whoever is still fighting gets one last minute. A group that
+-- arrived late gets its own. Seconds left of it, or nil before zero.
+local lastMinute=60
+function raid.left(w,a,s)
+    if w.t<a.ends then return end
+    return math.max(0,math.max(a.ends,s.lastArrival or 0)+lastMinute-w.t)
+end
+-- "held", "taken", "settle" (nobody saw it decided) or nil while it goes on.
+-- n: holding and attacking say who still stands, resting and foesDown count the
+-- wounded, gone counts raiders who left the world, down lets the wounded count,
+-- pending is true while someone is arriving.
+function raid.result(w,a,s,n)
+    if a.wave and not n.pending then
+        local lost=a.lost+(if n.down then n.resting else 0)
+        local beaten=a.defeated+n.gone+(if n.down then n.foesDown else 0)
+        if not n.attacking and beaten>=a.wave then return "held" end
+        if not n.holding and n.attacking and (n.down or n.resting==0) and lost>0 and lost>=(s.defenseSize or 0)
+            and (a.leaderDown or s.engaged) and (lost>=(a.posts or 3) or (s.guardFailures or 0)>=3) then return "taken" end
+    end
+    if raid.left(w,a,s)==0 then
+        return if a.wave and (n.holding or not n.attacking) then "held" else "settle"
+    end
+end
+
 -- A combat order can be accepted even when the actor has no shot and
 -- never moves. Let the game's pathfinder close the gap to a living target.
 function raid.advance(w,s,rt,call,pos,engage)
@@ -74,7 +98,7 @@ function raid.advance(w,s,rt,call,pos,engage)
     s.assaultAt=w.t+.44
     local attack,defend={},{}
     for _,p in ipairs(rt.actors) do
-        if p.down or p.prone or p.killed or s.roster[p.h]~=p or p.h==rt.me or (rt.guard and p.h==rt.guard.h) then continue end
+        if p.down or p.prone or p.out or p.killed or s.roster[p.h]~=p or p.h==rt.me or (rt.guard and p.h==rt.guard.h) then continue end
         if p.role=="raider" then
             if p.owner==s.owner or (s.battle and p.owner~=s.battle) then continue end
         elseif p.owner~=s.owner then continue end

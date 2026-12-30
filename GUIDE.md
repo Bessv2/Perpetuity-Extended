@@ -1,4 +1,4 @@
-# Perpetuity Extended 1.0.0 RC20
+# Perpetuity Extended 1.0.0 RC24
 
 Based on Perpetuity 0.5.16 by wShimp.
 
@@ -12,8 +12,9 @@ The install notes that come with the mod explain setup. The game keeps running w
 | Change tabs | Q / E from anywhere, or Left to reach the tabs and Up / Down | L1 / R1 or LB / RB, or the D-pad in the same way |
 | Navigate | Arrow keys | D-pad or left stick |
 | Select or go back | Enter / Backspace | Cross / Circle or A / B |
-| Help when prompted | H | D-pad Left |
-| Talk to John’s target or a wounded gang member | The Talk prompt, hold right mouse, or U | The Talk prompt, hold L2 / LT, or L2 / LT + D-pad Right |
+| Help someone in a street encounter | Hold right mouse, or U | Hold L2 / LT |
+| Start a walkthrough when one is offered | H | Hold D-pad Left |
+| Talk to John’s target, or question a gang member who is down | Hold right mouse, or U | Hold L2 / LT |
 
 The menu opens with **Page Down**. Campaigns that still used the old F3 move to it once, because many mods use F3 and F4. In **Options → Controls → Menu hotkey**, press Enter, choose Page Down, Page Up, Home, End, Insert or F1 to F11 with Left and Right, then press Enter to apply. Backspace cancels the change. Each campaign remembers its own key. To set the key before you start the game, run the setup file and choose **4**. Whichever you used last wins.
 
@@ -21,7 +22,7 @@ The controller shortcut is **R3 + D-pad Up**, because Driver's HUD also uses R3 
 
 ## Walkthroughs
 
-Short tours show how things work by cutting between the real places, with a caption for each. They are optional. When one fits the moment, a message names it: press **H** or **D-pad Left** within 12 seconds to start. Each is offered once, and you can play any of them from **Options → Walkthroughs**, where you can also switch the offers off.
+Short tours show how things work by cutting between the real places, with a caption for each. They are optional. When one fits the moment, a message names it: press **H** or hold **D-pad Left** within 12 seconds to start. Each is offered once, and you can play any of them from **Options → Walkthroughs**, where you can also switch the offers off.
 
 | Walkthrough | What it covers |
 |---|---|
@@ -76,14 +77,14 @@ For a custom setup, leave Contracts only off and choose individual features.
 |---|---|
 | Hitman contracts | John Dog holds an unanswered offer. You can finish an accepted job. New letters wait until you switch it back on. |
 | Operations | GTA handles the sites. Perpetuity pauses operation spawns, site income, leadership changes, handoffs, takeovers and wars. |
-| Site takeovers | Killing a leader leaves the family in control. Existing claims and handoffs can finish. Turf wars can still change ownership. |
+| Site takeovers | Killing a leader leaves the family in control, and sites without a leader can’t be taken. Existing claims and handoffs can finish. Turf wars can still change ownership. |
 | Gang wars | No new automatic wars, raid tips or crew raid orders. An active battle plays out. |
 | Raids on your crew | Rivals can still attack one another. Your crew gets no new attacks. |
 | Operation income | Your sites pause pay and Trust cycles. Pending payments still arrive. Missed cycles earn no back pay. |
 | Leadership challenges | Veterans stop ousting living leaders. Vacancies can still be filled. |
 | Street encounters | Random street scenes end. Contract parties stay in place. |
 | Reprisals, Drive-bys, Funerals | Turn off each type of future encounter separately. Funerals also controls tips and markers for gatherings. |
-| Conversations | You can’t talk to targets or question wounded gang members. The prompt and both shortcuts turn off. |
+| Conversations | You can’t talk to targets or question wounded gang members. The hint and the talk button turn off. |
 | Bystander records | People stops recording new bystanders and wildlife. Characters involved in jobs, crew and encounters still keep their records. |
 | News feed | New stories stop. Earlier reports stay in the archive. |
 | Tougher targets | Contract targets, their bodyguards and gang bosses keep the health, aim and protection GTA gave them. This works with Contracts only too. People you have already met keep their extra health until they leave the area. |
@@ -171,9 +172,9 @@ Check a family’s balance and most recent transaction after a deployment. Inter
 
 ## Approach a white question mark
 
-Spontaneous encounters happen about half as often as before. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
+Spontaneous encounters are rare, about a quarter as often as in RC20. After a fight, a job or another encounter, nothing new starts for about **two and a half minutes**. A group can appear close by or up to about 100 m away, always out of view. If only one gang is around, that is the gang you meet. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
 
-Travel away from busy sites and contract parties. Slow below about 18 mph and get a clear view within **24 m** to reveal the scene. You can pull over and come back if you pass it at speed. For a **Help** action, get out of your vehicle, close the menu, keep a clear view and tap **H** or **D-pad Left**.
+Travel away from busy sites and contract parties. Slow below about 18 mph and get a clear view within **24 m** to reveal the scene. You can pull over and come back if you pass it at speed. For a **Help** action, get out of your vehicle, close the menu, keep a clear view and hold **L2 / LT** or the **right mouse button**.
 
 | Scene | What to try |
 |---|---|
@@ -206,21 +207,33 @@ Routine member and raider deaths stay in **People**. Higher ranks and your assig
 
 ## Work a contract
 
-John Dog pays you to kill people. His letters tell the story behind each job. **What to do**, beside the letter in **Contracts**, gives your next step in plain words, and the four steps under the letter show how far along you are. The same step appears on GTA’s objective line for ten seconds whenever it changes, and again when you close the menu from Contracts.
+John Dog is an anonymous man who watches people who hurt others and get away with it. He picks the names himself, tells you what they did and pays you out of his own pocket. You never learn who he is. His letters tell one story across all 50 jobs, and you still decide what happens when you find someone. You can play every job from your phone and the map without opening the menu. If you do open it, **What to do**, beside the letter in **Contracts**, gives your next step in plain words, and the four steps under the letter show how far along you are. The same step appears on GTA’s objective line for ten seconds whenever it changes, and again when you close the menu from Contracts.
 
-1. **Take the job.** Open John’s letter under **Contracts** and choose **Take the job**. **Not now** puts the offer off for two game hours. The GPS route is set as soon as you accept.
+1. **Take the job.** John texts you who, why, where and how much. Answer **I’ll do it** in **Messages**, or use his app or his picture on the map. **Not now** puts the offer off for two game hours. The GPS route is set as soon as you accept.
 2. **Go to the search area.** Choose **GPS area** to set the route again. Read below John’s signature for the landmark, direction and guard count.
 3. **Find the target.** Look around the lot and nearby paths. Get within 25 m of the target and keep them in clear view for a second, or use binoculars, a camera or a rifle scope from farther away. Getting close works even where GTA won’t let you raise binoculars, such as **The Rusty Anchor**. The mod then says who you found and marks them. The letter can update once the party arrives. Binoculars, cameras and scopes need **Floating names** on in Options. Getting close doesn’t.
-4. **Kill the target, or talk first.** Every one of John’s targets has something to say. See **Talk to people** below. Each job has two bonuses. The step names the ones you can still earn, and a bonus disappears from it once you lose it.
+4. **Kill the target, or talk first.** Almost every one of John’s targets has something to say. See **Talk to people** below. Each job has two bonuses. The step names the ones you can still earn, and a bonus disappears from it once you lose it.
 5. **Get clear.** Your fee and bonuses arrive in BuckMe at 9 AM. A short summary shows what you earned and why you missed a bonus.
 
 If you die during a job, it stays open and the route is set again when you return. Once your target or a gang boss is hurt, a bar at the top of the screen shows the health they have left.
 
-Turn off **Options → Jobs and alerts → Job guidance** to work from John’s letters alone. If GTA has its own objective on screen, the step waits up to 30 seconds for it and then stays in Contracts.
+Turn off **Options → Jobs and alerts → Job guidance** to work from John’s texts alone. If GTA has its own objective on screen, the step waits up to 30 seconds for it and then stays in Contracts.
 
 All 50 contracts can use indoor locations once you’re inside. The game must confirm a loaded room and a walkable surface on your floor. The guards must arrive in the same room and on the same level as the target. At **Status Auto Imports**, check the showroom if you can walk inside. If the building is inaccessible, check the frontage by the EV chargers and reread the letter. The search circle stays the same size. At **Gino’s Ice Cream**, the party avoids a section of the parking garage where the floor was unusable.
 
-If nobody appears, stand near the entrance or outside at street level (nobody waits on a roof) and choose **Contracts → active letter → Right → Retry spawn**. **Easy contract mode** under **Options → Jobs and alerts** shows a crosshair from acceptance.
+If nobody appears, stand near the entrance or outside at street level (nobody waits on a roof) and text John **I can’t find them**. The same button is in his app under **More**, and in **Contracts** as **Retry spawn**. **Easy contract mode** under **Options → Jobs and alerts** shows a crosshair from acceptance.
+
+## When John has half the story
+
+In five of the 50 jobs, the people around the target aren't bodyguards. They came to kill him. The letter doesn't tell you which jobs, because John doesn't know yet.
+
+1. **Watch him for about five seconds** once you have found him, or start the fight. John texts you that he got it wrong. If his texts are off, you get an alert instead.
+2. **Stop the people around him.** Your step, the map marker and the health bar change to protecting him. Shooting them down without killing them counts too. They leave you alone until you attack, walk right up to them where they can see you, or wait about 90 seconds. Then the fight starts, and one of them goes for him.
+3. **Tell John.** You get the full fee and your bonuses. The man you saved walks away, and you learn something from him under **People → Leads**. Hurting the attackers doesn't count against your bonuses, but hurting a bystander does.
+
+If he dies after John's warning, there is no fee and the story goes on without him. If you kill him before the warning, John pays as agreed and tells you it was his mistake.
+
+You can't talk to these five or lure them away, because the men with them won't leave them alone.
 
 ## Watch, follow and lure a target
 
@@ -228,7 +241,7 @@ Targets don’t just stand there. They sit, lean, smoke or take a call at spots 
 
 **Guards warn you first.** Crowd the target and a guard looks at you, then steps in, then tells you to back off. Leave and they calm down. Stay close after the warning and it turns into a fight. A weapon in your hand makes them nervous much faster, and shooting still starts the fight at once.
 
-**Follow a target.** Once you have found them, stay within 60 m but out of sight. A small **Following** card shows how suspicious they are. Being seen, coming closer than 12 m or running near them raises it. Follow them for two stops and you know their routine, which may come up if you talk.
+**Follow a target.** Once you have found them, stay within 60 m. A small **Following** card shows how suspicious they are. Being seen within 20 m, coming closer than 12 m or running near them raises it. From farther away you are just someone on the street. If you lose them, you have 45 seconds to catch up. Targets stay on foot while they go about their day, and they don’t take your car. Follow them for two stops and you know their routine, which may come up if you talk.
 
 **Lure a target.** Once you know the routine, reply **Get them alone** to John on GTA’s phone. The target walks to a quiet spot with one guard and waits there for about two minutes.
 
@@ -236,7 +249,7 @@ To have targets wait in one place as before, turn off **Options → Jobs and ale
 
 ## Talk to people
 
-Walk up to one of John’s targets, within about 3.5 m, and use the **Talk** prompt. The camera moves behind your shoulder and you pick what to say. All 50 have their own conversation.
+Walk up to one of John’s targets, within about 3.5 m, and use the **Talk** prompt. The camera moves behind your shoulder and you pick what to say. Everyone has their own conversation, except the five in [When John has half the story](#when-john-has-half-the-story).
 
 | Keyboard | Controller | Action |
 |---|---|---|
@@ -244,7 +257,9 @@ Walk up to one of John’s targets, within about 3.5 m, and use the **Talk** pro
 | Enter | A or Cross | Say it |
 | Backspace | B or Circle | Walk away |
 
-**Hold to talk.** You can also face them with your weapon away and hold **L2 / LT**, or the **right mouse button**. The talk stays open while you hold it. Choose with the D-pad or left stick and say it with A or Cross. With the mouse, choose with W and S and say it with E. Let go to walk away. Hold again within 8 seconds to carry on from the same line. With a weapon out, the button aims as usual.
+**Hold to talk.** You can also face them with your weapon away and hold **L2 / LT**, or the **right mouse button**. The talk stays open while you hold it. Choose with the D-pad or left stick and say it with A or Cross. With the mouse, choose with W and S and say it with E. Let go to walk away. Hold again within 8 seconds to carry on from the same line. With a weapon out, the button aims as usual, with one exception: aim at someone who is down for about a second to question them.
+
+This is the only talk button. To see GTA’s own Talk prompt as well, turn on **Options → Jobs and alerts → GTA’s Talk button**.
 
 There are no dice. What you can say depends on what you have learned, and a note beside a line shows why it is there or what it costs. Talking means being seen, so it ends the **Stay unseen** bonus. A fight, a wound or walking off ends the talk, and you can pick it up again later.
 
@@ -274,15 +289,18 @@ John is a contact on GTA’s phone, and you talk to him in **Messages**. Tap an 
 
 | When | What you can say |
 |---|---|
-| A letter arrives | **I’ll do it**, **Who are they?**, **What pays extra?**, **Not now** |
-| On a job | **What now?**, **What pays extra?**, and **Get them alone** once you know enough |
+| A job arrives | **I’ll do it**, **Who are they?**, **What pays extra?**, **Not now** |
+| On a job | **What now?**, **What pays extra?**, and **Get them alone** once you know enough, **I can’t find them** near the search area, **I can’t do this one** |
 | After a kill | **It’s done**, or a second answer that fits how it went |
 | Between jobs | **Any work?**, **When do I get paid?**, **Heard anything?**, **How are you, John?** |
 
 - **Asking is free.** Only **I’ll do it** takes a job. An answer here also updates **Contracts**, where his letters and directions stay.
+- **What now?** gives your next step and, until you find the target, where to look first.
+- **I can’t do this one** asks you to confirm. Dropping a job pays nothing.
 - **It’s done.** If you don’t tell him, he asks once things are quiet. Your money never waits for the answer.
 - **Any work?** brings his next letter closer, once between two letters.
-- **Tip-offs.** He warns you about planned raids, and mentions turf wars, families without a leader, full stockrooms, police interest in your deliveries and where his supplier is. It is always something that is really going on. For a gang site you can reply **Set my GPS**.
+- **Gang news.** He texts you when somebody attacks one of your places, with the time you have, and when families fight, change leaders or take a site. Routine news comes at least a minute apart, and **News** has all of it. If you choose **Jobs only**, or his texts are off, you get the usual alerts instead.
+- **Tip-offs.** He warns you about planned raids, and mentions turf wars, families without a leader, full stockrooms, police interest in your deliveries and where to find a supplier. It is always something that is really going on. For a gang site you can reply **Set my GPS**.
 - **Pay and reminders.** You get one text for a payday, before or after it. If a letter or a job sits for a while, he asks about it once.
 - **Small talk.** Now and then he just writes, and you can answer. He stays quiet while you are wanted, fighting, taking a site, talking to someone or in the menu.
 
@@ -296,8 +314,8 @@ All you ever see is a hat, mirrored glasses and a turned-up collar. His picture 
 
 | Page | Buttons |
 |---|---|
-| A job is waiting | **Take the job**, **Not now**, **Read his letter** |
-| On a job | **Set GPS**, **Get them alone** once you know enough, **Read his letter** |
+| A job is waiting | **Take the job**, **Not now**, **Who is it?** |
+| On a job | **Set GPS**, **Get them alone** once you know enough, **More**: **What now?**, **I can’t find them**, **Drop the job** |
 | Between jobs | **Any work?** |
 
 Use **A / X / Y** on Xbox, **Cross / Square / Triangle** on PlayStation, or **1 / 2 / 3** on a keyboard. **B**, **Circle** or **Backspace** goes back. You can keep walking or driving while it is open. Moving to another app closes it.
@@ -336,11 +354,17 @@ Your crew can respond to a nearby attacker while your weapon is holstered. Your 
 
 **Scouts.** Before a family raids you, it may send people to watch the site. Take out their leader to delay the raid.
 
-With **Options → Jobs and alerts → Brief alerts** on, entering a hostile site shows its owner, leader status and confirmed defenders. The count can grow as people arrive. After the leader falls, the panel uses the same defender count as your takeover attempt. During a turf war, the panel shows active raiders at the site and lists pending arrivals separately as **incoming**.
+With **Options → Jobs and alerts → Brief alerts** on, a panel shows the owner, leader status and confirmed defenders of a hostile site as soon as there is a fight or its people are alerted. It stays hidden while you only look around. The count can grow as people arrive. After the leader falls, the panel uses the same defender count as your takeover attempt. During a turf war, the panel shows who is standing, down and dead on both sides, and lists pending arrivals separately as **incoming**.
 
-New attacks on your crew give you five minutes plus 15 seconds per kilometer of travel, up to seven minutes. If you never show up and the attackers win, they now have a 65% chance of taking the site, up from 50%. Home stays protected.
+**Someone who is down is out of the fight.** You don’t have to finish people you shot in the legs or knocked out. They count for takeovers and turf wars. Walk up and hold the talk button to question them. One more hit or a kick kills them.
 
-If the clock runs out while you’re at a contested site, the timer reads **Live**. Neither side wins by having more people there. The fight stays open until one side runs out of fighters, including any remaining waves. Defeating the defending leader preserves your chance to claim the site while the fight continues.
+**A site without a leader can be taken too.** Put every guard down, at least one of them yourself. The chance starts at 25%, and each guard you put down adds 3 points. Guards you already know by name add more.
+
+Guards and raiders arrive at separate places around a site, away from each other and from you. An ally who gets promoted to lead a rival site ends your alliance.
+
+New attacks on your crew give you five minutes plus 15 seconds per kilometer of travel, up to seven minutes. If you never show up and the attackers win, they now have a 65% chance of taking the site, up from 50%. Home stays protected. Rivals don’t attack a site while you are still standing in the fight you just finished.
+
+If the clock runs out while you’re at a contested site, a **last minute** starts. It ends as soon as one side has nobody standing. After that minute, the site is held if a defender still stands or no raiders are left. Otherwise the campaign settles the fight. Defeating the defending leader preserves your chance to claim the site while the fight continues.
 
 When you leave, the campaign can settle the fight as usual. Surviving defenders keep their identities through a takeover. Results already recorded in your campaign stand.
 

@@ -1,6 +1,7 @@
 -- Archive all distinct dispatches. Only a counter and compact job details need to be saved.
 -- 0.1.2 story IDs start at 101. Retain them separately from the numbered sequence.
 local Guests=Guests or require("./guestjobs")
+local Twists=Twists or require("./twists")
 local Mail={}
 local function put(w)
     w.dogSent+=1
@@ -152,8 +153,31 @@ function Mail.storage(w)
     out.memory18=mem
     return out
 end
+-- John tells a different story since RC22, and one target has a new name.
+-- A save keeps its job, money and receipts, and drops his old words.
+local function renamed(s) return if type(s)=="string" then (s:gsub("Owen Finch","Owen Frost")) else s end
+function Mail.retell(w,rows)
+    if w.tale==2 then return end
+    for i=#rows,1,-1 do
+        local r=rows[i]
+        if type(r.who)=="string" and r.who:sub(1,8)=="John Dog" then table.remove(rows,i)
+        else r.text=renamed(r.text) end
+    end
+end
 function Mail.restore(w)
     Guests.restore(w)
+    if w.tale~=2 then
+        for _,j in ipairs({w.job or {},w.retired or {},w.reply or {}}) do
+            if j.added then continue end
+            j.name=renamed(j.name)
+            if j.note and j.chapter then j.note=Mail.preview(2*j.chapter-1) end
+            j.aside=nil
+        end
+        if w.reply and w.reply.chapter then w.reply.text=Mail.preview(w.reply.chapter*2) end
+        w.dogLedger=renamed(w.dogLedger)
+        w.dogNotes=nil w.echoPending=nil
+        if w.retired and w.retired.said then w.retired.said=nil end
+    end
     if type(w.runs)=="table" and w.runs.main then
         -- A damaged run must never keep the campaign from loading.
         local ok,r=pcall(unpackRuns,w.runs)
@@ -188,13 +212,16 @@ function Mail.open(w)
     if w.dogSent%2==0 then put(w) end
     return math.ceil(w.letters[1]/2)
 end
-function Mail.read(key)
+-- how: "saved" or "lost", when a job ended another way than John's letter expects.
+function Mail.read(key,how)
     if key>100 then return Legacy.read(key) end
-    return Dispatches[key]
+    local p=Dispatches[key]
+    local t=how and key%2==0 and Twists[key/2]
+    local last=t and (if how=="saved" then t.alive elseif how=="lost" then t.dead else nil)
+    return if last then {p[1],p[2],last,p[4]} else p
 end
-function Mail.preview(key)
-    local p=Mail.read(key)
-    if key==69 then return p[4] end
+function Mail.preview(key,how)
+    local p=Mail.read(key,how)
     local text=p[1]
     if #text>77 then
         local first=text:match("^.-[%.%?!]")
@@ -227,7 +254,6 @@ function Mail.finish(w,j,fee,count,street)
     if j.aside then notes="~"..chapter.."|"..j.aside:gsub("~"," ")..notes end
     w.dogNotes=if notes~="" then notes else nil
     w.lastReceipt=w.world
-    if key==98 then w.echoPending=true end
     -- Keep the latest receipt for each story installment. No simulated money enters the bank here.
     Mail.receipt(w,chapter,if j.hunt then (if j.hunt.edition==2 then 200 else 100)+j.hunt.index else j.site,j.name,fee,count,street)
     return chapter

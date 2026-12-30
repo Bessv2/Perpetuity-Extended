@@ -15,7 +15,7 @@ local rows={
     {"revenge","Reprisals","Let old enemies stage ambushes and revenge attacks. They keep their histories and can still appear in peaceful reunions.","street"},
     {"drive","Drive-bys","Allow drive-bys during street encounters. Off keeps new encounters on foot.","street"},
     {"funerals","Funerals","Let families gather after a death. Off also removes funeral tips and markers.","street"},
-    {"questions","Conversations","Talk to John Dog's targets and wounded gang members with the Talk prompt, U or L2 / LT + D-pad Right. Other interactions still work."},
+    {"questions","Conversations","Talk to John Dog's targets and wounded gang members by holding L2 / LT or right mouse on them, or with U. Other interactions still work."},
     {"ambient","Bystander records","Record people and wildlife you meet in free roam. Off skips new bystanders and hides their labels. Your crew, contracts and encounters still keep their records."},
     {"news","News feed","Collect new stories about gang activity and events in Leonida. Your archive and personal history stay saved."},
     {"tough","Tougher targets","Contract targets, their bodyguards and gang bosses have 2 to 4 times the usual health and better aim. Everyone else, police included, stays as GTA made them. Off makes these people normal too. It affects people you haven't met yet."},

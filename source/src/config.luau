@@ -8,7 +8,9 @@ local Config = {
     exitRange = 185, vacancy = 86400, autoAccept = false,
     takeoverFloor = 50, countIncapacitated = true,
     payEvery = 600, firstWar = 20*60, warGap = 20*60, warWindow = 180, safeTime = 900,
-    firstEvent = 120, eventGap = 200, eventJitter = 70, eventTime = 105, visitRetry = 6,
+    breather = 150, -- quiet seconds after a fight, a job or an encounter before anything new
+    -- Scales only the wait before the first and next street encounter.
+    streetIntervalScale = 4, firstEvent = 120, eventGap = 200, eventJitter = 70, eventTime = 105, visitRetry = 6,
     arrivalQuiet = 30, -- playable seconds after rapid travel or stepping out of a vehicle
     allowRaids = true, raidCapture = 50,
     streetGroups = true, sightingChance = 35, -- only temporary encounters outside operations

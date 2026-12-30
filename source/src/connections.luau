@@ -91,7 +91,7 @@ local function connections(C,S,w,rivals)
             p.nickname=draw(work) or banks[work][p.uid%#banks[work]+1]
             return
         end
-        local past=if p.motive then p.motive elseif r.arc=="broken" or r.turn=="Truce broken" or r.turn=="Alliance broken" then "broken"
+        local past=if p.motive then p.motive elseif r.arc=="broken" or r.turn=="Truce broken" or r.turn=="Alliance broken" or (r.turn and r.turn:find("Alliance ended",1,true)) then "broken"
             elseif r.loss then "loss" elseif p.recruited then "local"
             elseif p.family and p.origin then "moved" elseif r.question then "asked" else nil
         p.nickname=draw(past) or draw(p.trait..(if p.originWin then "Win" else "")) or title(p)
@@ -387,14 +387,16 @@ local function connections(C,S,w,rivals)
         if r.peace and p.tier then change(p,r,"broken") end
         S.resent(p,true)
     end
-    function S.resent(p,personal)
+    function S.resent(p,personal,post)
         local r=index[p.uid]
-        if not r or not r.peace then return end
-        note(p,if r.ally then "Alliance broken" else "Truce broken",4)
+        if not r or not (r.peace or r.ally) then return end
+        local pawn=post and r.ally
+        note(p,if pawn then "Used you to take command"..place(post)..". Alliance ended" elseif r.ally then "Alliance broken" else "Truce broken",if pawn then 6 else 4)
         -- A faction can also break ties following a takeover or succession.
         -- Only a personal attack or provocation teaches distrust of the player.
         if personal then r.crossed=true end
         r.ally=nil r.peace=nil r.owes=nil
+        return pawn
     end
     -- Resolve a friend's current posting only on a personal loss. Promotions
     -- and a change of hands can separate the pair before either one dies.

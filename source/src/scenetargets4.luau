@@ -6,11 +6,11 @@ local function D(line) return {line,note="Hear the offer",tone="money",to="deal"
 return {
     {name="Bernard Bell",nodes={
         open={say="Hold that end, would you? Lovely. No, higher. You've done this before, or you've done something with your arms up.",ask={
-            J("You sell news of what I'm about to do.","advance"),{"Why hide a penny?",to="penny"},{"Put the paste down.",to="paste"}}},
+            J("You read the news before it happens.","advance"),{"Why hide a penny?",to="penny"},{"Put the paste down.",to="paste"}}},
         penny={say="So whoever strips it knows when we were here. I've found one from 1911. I said good morning to it. You've not come about pennies.",ask={
             {"Someone says you sell tomorrow.",to="advance"},D("I might have. How many have you got?")}},
         paste={say="Then it'll dry crooked, and that'll be the last thing I did. All right. What does it say I've done?",ask={
-            {"That you sell what hasn't happened.",to="advance"},D("What would you pay to finish the wall?")}},
+            {"That you sold what you read.",to="advance"},D("What would you pay to finish the wall?")}},
         advance={say="I line rooms with old newspaper first. This office sends its own. I read it as I go, everyone does. Some of it's dated next month.",ask={
             L("What did next month say?","wallpaper","notices"),
             L("Was it about Marsh?","wallpaper","marsh","lead:declared"),
@@ -25,30 +25,30 @@ return {
         again="It's dried. A bit crooked. You can see where I was talking to you."},
     {name="Amir Saad",nodes={
         open={say="Stand away from the tray. If you knock over the lowercase e, neither of us will ever be home for dinner.",ask={
-            J("You priced a man's fear.","fear"),{"You know people by their writing?",to="hand"},{"There's no dinner tonight.",to="dinner"}}},
+            J("You print letters that frighten people.","fear"),{"You know people by their writing?",to="hand"},{"There's no dinner tonight.",to="dinner"}}},
         hand={say="My daughters, yes. Leila crosses a t as if she's closing a door. I'd know yours. You press too hard. What did you come to read?",ask={
-            {"A proof that went to the wrong firm.",to="fear"},D("A check, ideally.")}},
+            {"A letter with a space for a name.",to="fear"},D("A check, ideally.")}},
         dinner={say="Then they'll set a place anyway. They're like that. You speak like something I've set in type before. Say it, and I'll tell you the page.",ask={
-            {"You set a price on my fear.",to="fear"},D("Set me a number instead.")}},
-        fear={say="Page two. I know that line. I set it. I set all of them. They come to me as forms, with a space where the name goes.",ask={
+            {"You print the letters people dread.",to="fear"},D("Set me a number instead.")}},
+        fear={say="Those. Yes. I set them. I set all of them. They come to me as forms, with a space where the name goes.",ask={
             L("Forms? The letters are forms?","proofs","forms"),
             L("Written in four hands first?","proofs","hands","lead:drafts"),
             {"You're lying to stay alive.",to="lying"}}},
-        lying={say="I am trying to stay alive. I'm not lying to do it. Yours has a drop of ink on the second line. They all do. It's a crack in my capital J.",ask={
+        lying={say="I am trying to stay alive. I'm not lying to do it. Look at the second line of any of them. There's a drop of ink. It's a crack in my capital M.",ask={
             L("Then who sends you the words?","proofs","forms"),D("What did they pay you to set it?")}},
-        forms={say="They come by messenger. A person, a kindness, an accusation, a space. I thought it was a novel. I've been waiting to see how it ends. Let me go home.",ask="ending"},
-        hands={say="You've seen the drafts! Then they gave up on handwriting and came to me. A person, a kindness, an accusation, a space. I thought it was a novel. Let me go home.",ask="ending"},
+        forms={say="They come by messenger. A person, a kindness, a date, a space. I thought it was a novel. I've been waiting to see how it ends. Let me go home.",ask="ending"},
+        hands={say="You've seen the drafts! Then they gave up on handwriting and came to me. A person, a kindness, a date, a space. I thought it was a novel. Let me go home.",ask="ending"},
         deal={say="{deal}. It's by the word. The kindnesses are the same price as the rest.",ask="ending"}},
         free="Leila will ask who you were. I'll say you had a heavy hand and lifted it.",
         paid="Then I'll set something for nothing tonight. A menu. We'll have a menu.",
         again="You pressed less hard on the door that time."},
     {name="Aaron Croft",nodes={
         open={say="If it's got a sticker with somebody's name on it, I keep that. Kids forget who they were. What've you got?",ask={
-            J("Someone's paid for more than one turn.","turns"),{"You keep the stickers?",to="stickers"},{"Game over, Aaron.",to="over"}}},
+            J("Your game asks children questions.","turns"),{"You keep the stickers?",to="stickers"},{"Game over, Aaron.",to="over"}}},
         stickers={say="Got a wall of them. DANNY, do not touch. Danny's about forty now. He came in once and just stood there. So who's mad at me?",ask={
-            {"A customer still paying for one turn.",to="turns"},D("What would you trade for the wall?")}},
+            {"Some parents. It's about a game.",to="turns"},D("What would you trade for the wall?")}},
         over={say="Ha. You know it always asks you if you want to continue. There's a little countdown and everything. What'd I do?",ask={
-            {"You sold a turn that won't end.",to="turns"},D("Put a coin in, then.")}},
+            {"You copied a game that asks things.",to="turns"},D("Put a coin in, then.")}},
         turns={say="That's not me, that's the cartridge. An office had me copy it. Free game for kids. It asks stuff between levels, and it won't let you quit till you tell it.",ask={
             L("What does it ask?","turns","asks"),
             L("How long before anyone would notice?","turns","notice","lead:survey"),
@@ -63,7 +63,7 @@ return {
         again="The countdown got to one. You pressed something, though."},
     {name="Douglas Fenn",nodes={
         open={say="Say 'fifty-five.' Go on. Good, they're yours. You'd be amazed who lies about it.",ask={
-            J("A second mouth is making claims.","mouth"),{"You sign them on the inside?",to="sign"},{"I came to shut one.",to="shut"}}},
+            J("You made a second set of teeth.","mouth"),{"You sign them on the inside?",to="sign"},{"I came to shut one.",to="shut"}}},
         sign={say="Where the tongue goes. D.F., very small. My patients say it's rough for a week, and then they'd miss it. Nobody else knows that. Who told you?",ask={
             {"The insurer who's paying twice.",to="mouth"},D("Somebody with a price.")}},
         shut={say="They all come to do that, in a manner of speaking. I've always tried to make it comfortable. Is this about the duplicate set?",ask={
@@ -82,7 +82,7 @@ return {
         again="Fifty-five. You said it on the way in. I heard you."},
     {name="Stefan Ruiz",nodes={
         open={say="Do you have your receipt? I'm legally required to ask, and then I'm legally allowed to sigh.",ask={
-            J("You turn a cancellation into an order.","cancel"),{"Best insult this week?",to="insult"},{"I'm returning you.",to="return"}}},
+            J("You look after a list of names.","cancel"),{"Best insult this week?",to="insult"},{"I'm returning you.",to="return"}}},
         insult={say="A lady called me a drawer that won't shut. I had it framed. You've got a good face for one. Go ahead, I collect them.",ask={
             {"You can't even cancel properly.",to="cancel"},D("How about a refund, then?")}},
         ["return"]={say="Is there anything wrong with me, or did you just change your mind? Sorry. It's a dropdown.",ask={
@@ -105,7 +105,7 @@ return {
         lids={say="Half a turn. If you do it all the way, they know. They'd rather think they did it. What brings you to the back of my van?",ask={
             {"Meals signed for by nobody.",to="meals"},D("What's the round worth to you?")}},
         company={say="Then you'll want the pie hot. You don't look like you've eaten since something happened. Go on. What have I done?",ask={
-            {"You deliver to a closed mouth.",to="meals"},D("You could pay me to skip it.")}},
+            {"You deliver to empty houses.",to="meals"},D("You could pay me to skip it.")}},
         meals={say="Nine stops, nobody answers. I leave it on the step, and next day it's still there. I told the office. They said keep going, and could I do Sundays.",ask={
             L("Why feed an empty house?","meals","smoke"),
             L("Do those houses have a film playing?","meals","film","lead:reels"),
@@ -139,12 +139,12 @@ return {
         again="Quarter past four. Told you. That's when everything complains."},
     {name="Dario Acosta",nodes={
         open={say="Don't drink that one. That one's fine, actually. It's just that it's tomorrow's, and I'm particular.",ask={
-            J("You forced a man to take his sample back.","sample"),{"What are the blue jars for?",to="jars"},{"I'm not thirsty.",to="dry"}}},
+            J("You know those wells were clean.","sample"),{"What are the blue jars for?",to="jars"},{"I'm not thirsty.",to="dry"}}},
         jars={say="My wife roots cuttings in them. The whole kitchen goes blue at five o'clock. I'm not supposed to take them. Is that what this is?",ask={
             {"No. It's a sample you gave back.",to="sample"},D("It could be. What would you pay?")}},
         dry={say="People always say that right before they tell me something about a well. Go on.",ask={
-            {"You poured one down a man's throat.",to="sample"},D("Yours has run out. Make an offer.")}},
-        sample={say="I put it in his hand and said, then you drink it. He'd dirtied it himself. Clean well, and he wanted a paper saying poison.",ask={
+            {"You know something about forty of them.",to="sample"},D("Yours has run out. Make an offer.")}},
+        sample={say="I do. A man brought me a sample he'd dirtied himself. He wanted a paper saying poison. I put it in his hand and said, then you drink it.",ask={
             L("Why fail a clean well?","well","price"),
             L("So the house would sell cheap?","well","cheap","lead:rooms"),
             {"You made him drink it?",to="drink"}}},
@@ -177,7 +177,7 @@ return {
         again="It gave you two. It does that when it likes somebody."},
     {name="Dennis Lowe",nodes={
         open={say="Tell me if this is too loud. TELL ME IF. Oh, good, you flinched. Your ears are lovely. Sit down.",ask={
-            J("You put a wire in an unborn child.","wire"),{"What do couples whisper?",to="whisper"},{"I'll stand.",to="stand"}}},
+            J("Your baby monitor calls two places.","wire"),{"What do couples whisper?",to="whisper"},{"I'll stand.",to="stand"}}},
         whisper={say="Filth. I tell them to. Forty years married, he hasn't heard her in ten, and that's the first thing he gets back. You ought to see his face.",ask={
             {"Someone else is listening too.",to="wire"},D("What would you pay to hear it again?")}},
         stand={say="You've got your weight on the back foot. People do that when they don't want to hear something. Neither do I. Go on.",ask={

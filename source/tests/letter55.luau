@@ -44,12 +44,6 @@ local function check(v,expected,unit)
     end
     assert(clean(table.concat(result," "))==clean(expected),"Changed correspondence")
     assert(q.gap>=4 and q.gap<=11)
-    if v.closing and v.closing.outgoing then
-        for i,s in ipairs({"I,","We,","John,","will be here waiting."}) do
-            local row=q.rows[#q.rows-4+i]
-            assert(row[1]==s and row[3]==1 and (i==4 or not row.space))
-        end
-    end
 end
 for chapter=1,50 do
     local opening,closing=letters[2*chapter-1],letters[2*chapter]

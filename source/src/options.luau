@@ -23,8 +23,9 @@ function M.load(w,padInput,C)
     w.options.diagnostics=o.diagnostics==true
     w.options.sounds=o.sounds~=false
     w.options.light=o.light==true
+    w.options.gamePrompt=o.gamePrompt==true
     -- Anything missing here is forgotten on the next load.
-    for _,k in ipairs({"motion","talkPrompts","talkFocus","talkCamera","routines","wages","addedJobs"}) do w.options[k]=o[k]~=false end
+    for _,k in ipairs({"motion","talkFocus","talkCamera","routines","wages","addedJobs"}) do w.options[k]=o[k]~=false end
     local key,mark=o.menuKey,nil
     if padInput.choose then key,mark=padInput.choose(o) end
     if padInput.bindPad then w.options.menuPad=padInput.bindPad(o.menuPad) end
@@ -59,7 +60,7 @@ M.brief={
     nameHeight="How far above the head they sit.",sites="Gang sites on GTA's map.",legend="What every crest and marker means.",
     searchTips="Your next step, on screen and in Contracts.",route="Sets the way as soon as you say yes.",
     summary="What you earned, and which bonus you missed.",easy="Marks the search area, then the target.",
-    texts="Get and answer jobs on GTA's phone.",chat="Jobs, tips, or whatever is on his mind.",talkPrompts="GTA's own button prompt beside people.",addedJobs="Jobs that other mods bring along.",
+    texts="Get and answer jobs on GTA's phone.",chat="Jobs, tips, or whatever is on his mind.",gamePrompt="Adds GTA's own Talk button beside people.",addedJobs="Jobs that other mods bring along.",
     routines="Targets move around, and guards warn you first.",
     talkFocus="Hold aim on someone, without a weapon, to talk.",talkCamera="Looks over your shoulder while you talk.",
     alerts="Jobs, disputes and takeovers.",receipts="Every BuckMe deposit as it arrives.",sounds="Short sounds for the menu, conversations and big news.",
@@ -108,12 +109,12 @@ function pages.jobs(c)
         {id="route",kind="toggle",name="GPS when you take a job",value=on(o.route~=false),about="Set the route as soon as you accept a contract, and again after you die during one."},
         {id="summary",kind="toggle",name="Job summary",value=on(o.summary~=false),about="After a job, show what you earned and why you missed a bonus."},
         {id="easy",kind="toggle",name="Easy contract mode",value=on(o.easy),about="Show the crosshair as soon as you accept a contract. It points to the search area from a distance and follows the target once they appear."},
-        {id="texts",kind="toggle",name=cfg.broker.."'s texts and app",value=on(o.texts~=false),about="Get jobs from "..cfg.broker.." in GTA's Messages app, or open his own app on your phone. Reply \"What now?\" or call him for your current step. Jobs always stay in Contracts too."},
-        {id="chat",kind="choose",name="What John writes about",value=topicNames[o.chat] or topicNames.all,about="Everything: jobs, tip-offs, payday and whatever is on his mind. Jobs and tips leaves out the small talk. With Jobs only he sends letters, reminders and what follows from them. You can always write to him between jobs."},
+        {id="texts",kind="toggle",name=cfg.broker.."'s texts and app",value=on(o.texts~=false),about="Get jobs from "..cfg.broker.." in GTA's Messages app, or open his own app on your phone. You can play every job from there. Ask \"What now?\" for your step and directions. Jobs always stay in Contracts too."},
+        {id="chat",kind="choose",name="What John writes about",value=topicNames[o.chat] or topicNames.all,about="Everything: jobs, gang news, payday and whatever is on his mind. Jobs and tips leaves out the small talk. With Jobs only he sends jobs, reminders and what follows from them. You can always write to him between jobs."},
         {id="addedJobs",kind="toggle",name="Jobs from other mods",value=on(o.addedJobs~=false),about="Let other installed mods bring jobs for "..cfg.broker.." to pass on. They take turns with his letters, and never use one up. Compatibility lists who brings them."},
-        {id="talkPrompts",kind="toggle",name="Talk prompts",value=on(o.talkPrompts~=false),about="Show GTA's own button prompt beside people who have something to say. Off uses a small hint on screen instead."},
+        {id="gamePrompt",kind="toggle",name="GTA's Talk button",value=on(o.gamePrompt==true),about="Add GTA's own button prompt beside people who have something to say. Off shows a small hint that says what to hold."},
         {id="routines",kind="toggle",name="Target routines",value=on(o.routines~=false),about="Targets sit, take calls and move between a few spots. Their guards look, step in and warn you before a fight. Off: they stay near one spot."},
-        {id="talkFocus",kind="toggle",name="Hold to talk",value=on(o.talkFocus~=false),about="Hold L2 / LT, or the right mouse button, on someone who has something to say. Let go to walk away. A drawn weapon still aims."},
+        {id="talkFocus",kind="toggle",name="Hold to talk",value=on(o.talkFocus~=false),about="Hold L2 / LT, or the right mouse button, on someone who has something to say. Let go to walk away. A drawn weapon still aims, unless they are down."},
         {id="talkCamera",kind="toggle",name="Conversation camera",value=on(o.talkCamera~=false),about="Look over your shoulder while you talk. Off keeps the camera where you left it."},
         {id="wages",kind="toggle",name="Crew wages",value=on(o.wages~=false),about="Hired crew cost a signing fee and wages, paid from what your operations earn. Off: everyone works for free. Your own money is never used."},
         {id="alerts",kind="toggle",name="Brief alerts",value=on(o.alerts),about="Show jobs, disputes and takeovers. At hostile sites, see the owner and remaining defenders."},

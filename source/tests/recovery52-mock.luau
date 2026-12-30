@@ -3018,7 +3018,7 @@ assert(view.enclosure:find(j.name,1,true) and view.enclosure:find(h.label,1,true
 assert(view.contract.tier==1 and view.contract.group=="2 guards")
 enter("ENTER")
 assert(j.active)
-local reminder="Check John Dog's email for directions."
+local reminder="John's texts and Contracts have the directions."
 assert(view.jobHint==reminder and view.enclosure:find("I'd start",1,true))
 assert(w.feed[1].text==reminder,"Accept should refer to the email")
 sees("GPS area")

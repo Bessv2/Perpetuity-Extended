@@ -17,7 +17,7 @@ local function setup(change)
     function f.make(uid) return {uid=uid or 7,name="Len Massey",fee=1250,reward=300,active=false,bonuses={"quiet","clean"},flags={quiet=true,clean=true},
         hunt={label="Status Auto Imports",x=0,y=0,z=0,radius=140,found=false,guards=2}} end
     local log=function(s) table.insert(f.logs,s) end
-    f.app=App(f.vise,log,{name="John Dog",steps=Steps(f.vise,log),
+    f.o={name="John Dog",steps=Steps(f.vise,log),
         enabled=function() return f.on end,passed=function() return "Two hours, then." end,
         answer=function(j,yes)
             table.insert(f.answers,j.uid..(if yes then " yes" else " no"))
@@ -26,7 +26,8 @@ local function setup(change)
             return true
         end,
         luring=function() return f.can==true end,lure=function() return not f.stuck end,
-        work=function() f.asked=(f.asked or 0)+1 return "Give me fifteen minutes." end})
+        work=function() f.asked=(f.asked or 0)+1 return "Give me fifteen minutes." end}
+    f.app=App(f.vise,log,f.o)
     function f.run(seconds) for _=1,math.floor((seconds or .1)*10+.5) do f.w.t+=.1 f.app.tick(f.w,f.rt,f.ui) end end
     function f.tile() for id,a in pairs(f.phone.apps) do if a.name=="perpetuity_john_dog" then return id,a end end end
     function f.launch() f.phone.launch((f.tile())) f.run() if f.ui.app then f.view() end end
@@ -53,9 +54,9 @@ test("a waiting job can be taken there",function()
     local f=setup() f.w.job=f.make() f.run() f.launch()
     local v=f.view() same(v.status,"Job waiting") same(v.title,"Len Massey") same(v.place,"Status Auto Imports")
     same(v.pay,"$1,250") same(v.extra,"Up to $600 more in bonuses")
-    same(f.labels(),"A Take the job | X Not now | Y Read his letter")
+    same(f.labels(),"A Take the job | X Not now | Y Who is it?")
     f.press("A") same(f.answers[1],"7 yes") same(f.view().status,"On the job")
-    same(f.labels(),"A Set GPS | Y Read his letter") same(f.view().text,"Go to Status Auto Imports and search the area.")
+    same(f.labels(),"A Set GPS | Y More") same(f.view().text,"Go to Status Auto Imports and search the area.")
     same(f.press("A").gps,f.w.job)
 end)
 test("not now passes and shows what he says",function()
@@ -69,14 +70,24 @@ test("a new job on an open page is never answered by a press meant for the last 
     f.w.job=f.make(8) f.press("A") same(#f.answers,0) f.view() f.press("A") same(f.answers[1],"8 yes")
 end)
 test("get them alone appears only when it can work",function()
-    local f=setup() f.w.job=f.make() f.w.job.active=true f.run() f.launch() same(f.labels(),"A Set GPS | Y Read his letter")
-    assert(not f.press("X")) f.can=true same(f.labels(),"A Set GPS | X Get them alone | Y Read his letter")
+    local f=setup() f.w.job=f.make() f.w.job.active=true f.run() f.launch() same(f.labels(),"A Set GPS | Y More")
+    assert(not f.press("X")) f.can=true same(f.labels(),"A Set GPS | X Get them alone | Y More")
     f.press("X") assert(f.view().text:find("Somewhere quiet",1,true))
     f.stuck=true f.press("X") assert(f.view().text:find("Not now",1,true))
     f.w.job.hunt.found=true same(f.view().status,"Target found")
 end)
-test("his letter opens the menu",function()
-    local f=setup() f.w.job=f.make() f.run() f.launch() local e=f.press("Y") assert(e.letter)
+test("nothing on the page needs the menu",function()
+    local T=require("../src/smalltalk")
+    local f=setup() f.w.job=f.make() f.o.about=function() return {life="He runs a temp agency.",lie="He signs loans in their names."} end
+    f.o.where=function() return "I'd start north of the shop." end f.o.near=function() return true end f.o.retry=function() f.tries=(f.tries or 0)+1 return not f.no,f.no end
+    f.o.there=function() return f.seen==true end f.o.drop=function(j) assert(j==f.w.job) f.w.job=nil return true end
+    f.run() f.launch() same(f.view().text,"He signs loans in their names.") f.press("Y") same(f.view().text,"He runs a temp agency. He signs loans in their names. Count on 2 guards.")
+    f.press("A") same(f.labels(),"A Set GPS | Y More") f.press("Y") same(f.labels(),"A What now? | X I can't find them | Y Drop the job")
+    f.press("A") same(f.view().text,"Go to Status Auto Imports and search the area. I'd start north of the shop.") same(f.labels(),"A Set GPS | Y More")
+    f.press("Y") f.press("X") same(f.tries,1) same(f.view().text,T.look)
+    f.no="Get closer first." f.press("Y") f.press("X") same(f.view().text,"Get closer first.") f.seen=true f.press("Y") f.press("X") same(f.tries,2) same(f.view().text,T.there)
+    f.press("Y") f.press("Y") assert(f.w.job) same(f.view().text,T.drop) same(f.labels(),"A What now? | X I can't find them | Y Yes, drop the job")
+    f.press("A") f.press("Y") f.press("Y") assert(f.w.job,"asking something else starts over") assert(f.press("Y").dropped) same(f.view().status,"Between jobs") same(f.view().text,T.dropped)
 end)
 test("the page closes with the phone, or when GTA's selection moves",function()
     local f=setup() f.run() f.launch() assert(f.app.valid(f.ui))
@@ -123,7 +134,7 @@ test("other mods' jobs say who sent them",function()
 end)
 test("an older officer job still opens the page",function()
     local f=setup() f.w.job={uid=1,name="Officer",fee=500,reward=50,site=3,active=true,bonuses={},flags={}} f.run() f.launch()
-    same(f.view().title,"Officer") same(f.labels(),"A Set GPS | Y Read his letter")
+    same(f.view().title,"Officer") same(f.labels(),"A Set GPS | Y More")
 end)
 test("his icon is made in small steps, and VISE saying later loses nothing",function()
     Incognito.slice=4000

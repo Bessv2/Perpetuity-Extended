@@ -5,6 +5,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
     function R.clear()
         if rt.visit and rt.visit.hunt then rt.visit=nil end
         current=nil
+        rt.captors=nil
         party.clear()
     end
     function R.near(w)
@@ -13,14 +14,24 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         local h=j.hunt
         return (h.x-rt.x)^2+(h.y-rt.y)^2<(h.radius+135)^2
     end
+    -- What John got wrong about this one, if anything. held: he has said so.
+    local function secret(j) return S.hunts and S.hunts.twist and S.hunts.twist(j) or nil end
+    local function held(g) return g.job.hunt.twist~=nil and secret(g.job)~=nil end
+    local function up(a) return dead(a.h)==false and call("PED::IS_PED_INCAPACITATED","h->b",a.h)~=true end
+    local function standing(g)
+        local n=0
+        for _,a in ipairs(g.actors) do if a.h~=g.lead and up(a) then n+=1 end end
+        return n
+    end
     local function actor(w,g,a)
+        if held(g) then a.post=if a.h==g.lead then "Protected" else "Captor" end
         if a.identity then return end
         local j=g.job
         local lead=a.h==g.lead
         a.huntLead=lead
         a.owner="Civilian"
         a.street=true
-        a.post=if lead then "Contract target" else "Private security"
+        a.post=a.post or (if lead then "Contract target" else "Private security")
         if lead then
             a.identity=S.identity(w,a.owner,j.uid,true,nil,nil,j.name)
         else
@@ -56,6 +67,55 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         g.look=if close then (g.look or 0)+dt else 0
         if g.look>=.95 then mark(w,j,g.lead,x,y,z,people) end
     end
+    -- You have seen him from a distance for a few seconds. So has John.
+    local function watched(g,x,y,z,dt,open,talk)
+        local d=(x-rt.x)^2+(y-rt.y)^2+(z-rt.z)^2
+        if not open and not talk and d<=90^2 and call("ENTITY::IS_ENTITY_ON_SCREEN","h->b",g.lead)==true
+            and (d<=12^2 or call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,g.lead,true,false)==true) then
+            g.known=(g.known or 0)+dt
+        end
+        return (g.known or 0)>=5
+    end
+    -- The men around him. They leave you alone until you act, crowd them or
+    -- take too long. Then one goes for him while the others deal with you.
+    local function captors(w,g,x,y,z,saw)
+        local n=standing(g)
+        rt.captors=n
+        g.toldAt=g.toldAt or w.t
+        if z and not g.turnAt and (x-rt.x)^2+(y-rt.y)^2<=90^2 then g.turnAt=w.t+90 end
+        if n>0 and not g.alert then
+            for _,a in ipairs(g.actors) do
+                if a.h==g.lead or not up(a) then continue end
+                local u,v,q=pos(a.h)
+                if q and (u-rt.x)^2+(v-rt.y)^2+(q-rt.z)^2<=6^2 and saw then g.alert=true end
+            end
+            if g.turnAt and w.t>=g.turnAt then g.alert=true end
+        end
+        if g.alert then
+            if not g.fightAt then
+                g.fightAt=w.t
+                g.turnAt=math.min(g.turnAt or math.huge,w.t+30)
+                if natural and natural.hide then natural.hide(g) end
+            end
+            if w.t>=g.turnAt then
+                for _,a in ipairs(g.actors) do
+                    if a.h~=g.lead and up(a) then a.turned=true engage(a,g.lead) break end
+                end
+            end
+        end
+        if not g.ready or n>0 or w.t<g.toldAt+3 or dead(g.lead)~=false then return end
+        -- Nobody could be placed beside him: walking up to him is enough.
+        local fought=(g.hunt.losses or 0)>0
+        for _,a in ipairs(g.actors) do if a.h~=g.lead then fought=true end end
+        if not fought and not (z and (x-rt.x)^2+(y-rt.y)^2+(z-rt.z)^2<=20^2) then return end
+        local j=g.job
+        if not S.rescue(w,j) then return end
+        rt.dirtyAt=w.t rt.captors=nil
+        g.saved,g.alert=true,false
+        call("TASK::CLEAR_PED_TASKS","h,b->",g.lead,true)
+        R.release(w)
+        R.depart(w)
+    end
     function R.tick(w,people,dt,open,talk)
         if current and current.untilTime and w.t>=current.untilTime then R.clear() return end
         local j=current and current.ended and current.job or w.job
@@ -84,6 +144,14 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
             S.say(w,"Contracts",S.hunts.reminder)
         end
         g.scan=g.scan or 0
+        local twist=secret(j)
+        if twist and not g.skip then g.skip={} end
+        if g.saved then
+            -- He is walking home. Whoever is on the ground stays out of it.
+            for _,a in ipairs(g.actors) do people.search(a,dead(a.h),false,j) end
+            if departure.tick(g,rt,w.t) then R.clear() end
+            return
+        end
         local sight,harm,assault=false,false,false
         for _,a in ipairs(g.actors) do
             actor(w,g,a)
@@ -91,10 +159,12 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
             local damage=hit(a.h,rt.me) or hit(a.h,rt.car) or (rt.guard and hit(a.h,rt.guard.h))
             if damage or (killed and responsible(a.h)) then
                 assault=true
-                if a.h~=g.lead then harm=true end
+                -- Men who came to kill him are nobody's bystanders.
+                if a.h~=g.lead and not twist then harm=true end
             end
+            if twist and a.h~=g.lead then g.skip[a.h]=true end
             if not killed then
-                if inCombat(a.h) then g.alert=true end
+                if inCombat(a.h) and not (a.h==g.lead and held(g)) then g.alert=true end
                 if spots(a.h,17) then sight=true end
             end
             people.search(a,killed,damage,j)
@@ -104,8 +174,24 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         -- reacts immediately, before closing that contract and issuing pay.
         local detected=g.alert or (assault and not g.ended)
         if assault then g.alert=true end
+        if twist and not h.twist and not g.ended and z and dead(g.lead)==false then
+            local saw=h.found and watched(g,x,y,z,dt,open,talk)
+            if saw or g.alert then
+                if not h.found then mark(w,j,g.lead,x,y,z,people) end
+                if S.reveal(w,j,saw and not g.alert) then
+                    rt.dirtyAt=w.t
+                    for _,a in ipairs(g.actors) do
+                        if a.h==g.lead then
+                            a.against=nil
+                            call("TASK::CLEAR_PED_TASKS","h,b->",a.h,true)
+                        end
+                    end
+                end
+            end
+        end
+        local safe=held(g)
         if g.alert then
-            for _,a in ipairs(g.actors) do hostile(a) end
+            for _,a in ipairs(g.actors) do if not (safe and a.h==g.lead) and not a.turned then hostile(a) end end
         end
         if g.released then
             -- They walk off while you watch, and stay gone. Killing them now breaks your word.
@@ -127,15 +213,18 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
             S.contracts.contact(j,rt.guard~=nil)
             if j.flags.clean and g.center and table.find(j.bonuses,"clean") and sample(g,g.lead) then harm=true end
             local stars=call("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",rt.me)
-            S.observe(w,0,g.seen,harm,stars and stars>0)
+            S.observe(w,0,g.seen and not safe,harm,stars and stars>0)
         end
         if dead(g.lead)==true then
             -- Close once, after issuing tasks even on a lethal first shot.
             g.ended=true
             g.untilTime=w.t+25
-            if responsible(g.lead) then S.completeHunt(w,j)
+            rt.captors=nil
+            if safe then S.loseTarget(w,j)
+            elseif responsible(g.lead) then S.completeHunt(w,j)
             else S.pass(w) S.say(w,"Contracts","Target lost. No fee.") end
             rt.dirtyAt=w.t
+        elseif safe then captors(w,g,x,y,z,sight)
         elseif j.hunt.found then
             S.contracts.survey(w,g,j,rt,g.lead,call,pos,open)
         end
@@ -158,7 +247,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
     -- The target, while they can still be spoken to.
     function R.talker(w)
         local g=current
-        if g and g.job==w.job and not g.ended and not g.alert and g.lead and g.job.hunt.found
+        if g and g.job==w.job and not g.ended and not g.alert and g.lead and g.job.hunt.found and not secret(g.job)
             and exists(g.lead) and dead(g.lead)==false then return g.lead end
     end
     function R.actor(h)
@@ -167,7 +256,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
     function R.view(v) if natural and current and not current.ended then natural.view(v,current) end end
     function R.lureable(w)
         local g=current
-        return natural~=nil and g~=nil and g.job==w.job and w.job.hunt.found==true and natural.can(g,w,rt)
+        return natural~=nil and g~=nil and g.job==w.job and not g.hunt.twist and w.job.hunt.found==true and natural.can(g,w,rt)
     end
     function R.lure(w) return R.lureable(w) and natural.lure(current,w,rt) end
     -- True while the routine decides what he does next.

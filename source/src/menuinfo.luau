@@ -1,7 +1,7 @@
 -- The live line under every tab and the band across every page.
 -- Reads the campaign, never changes it, apart from remembering the last story read.
 local about={
-    {"Contracts","John Dog sends work here. Read his letter, then take the job or pass."},
+    {"Contracts","Every job John texted you, and what it paid. You can answer him here or on your phone."},
     {"Runs","Turn product into cash. Pick what to sell, pick a buyer, then drive it or send crew."},
     {"Crew","Hire people, give them a site to run and choose who rides with you."},
     {"Map","See who holds every site in Leonida, then plan your next move."},
@@ -15,8 +15,7 @@ return function(v,o)
     local rail={}
     local hired=o.hired(w)
     local j=w.job
-    rail[1]=if w.transfer then {line="A payment needs a look",badge="1"}
-        elseif j and j.active then {line="Job in progress"}
+    rail[1]=if j and j.active then {line="Job in progress"}
         elseif not o.enabled(w,"contracts") then {line="Switched off"}
         elseif j then {line="A job is waiting",badge="1"} else {line="John is looking for work"}
     if not o.enabled(w,"runs") then rail[2]={line="Switched off"}

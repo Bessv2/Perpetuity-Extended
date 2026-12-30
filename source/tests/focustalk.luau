@@ -14,7 +14,11 @@ local function setup()
             f.asked=(f.asked or 0)+1
             if f.missing or not f.target then return if f.missing then nil else false end
             buffer.writestring(b,0,f.target,16) return true
-        elseif n=="WEAPON::IS_PED_ARMED" then same(a,"me") return f.armed end
+        elseif n=="WEAPON::IS_PED_ARMED" then same(a,"me") return f.armed
+        elseif n=="PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT" then
+            same(sig,"i32,buf->b") if not f.aim then return false end
+            buffer.writestring(b,0,f.aim,16) return true
+        end
         error("unknown "..n)
     end
     f.focus=Focus({call=call,log=function(s) table.insert(f.logs,s) end,
@@ -40,6 +44,25 @@ test("aiming a gun stays aiming, even if you put it away mid hold",function()
     local f=setup() f.armed=true f.held.LT=true same(f.run(1),nil)
     f.armed=false same(f.run(1),nil)
     f.held.LT=false f.run(.2) f.held.LT=true same(f.run(.5),"LT")
+end)
+test("someone on the floor can be questioned at gunpoint, but not in a hurry",function()
+    local f=setup() f.armed=true f.aim=len f.rt.talkerDown=true f.held.LT=true
+    same(f.run(.6),nil,"no time to shoot") same(f.run(.4),"LT") same(f.run(2),nil)
+    f=setup() f.armed=true f.aim=bob f.rt.talkerDown=true f.held.LT=true same(f.run(2),nil)
+    f=setup() f.armed=true f.aim=len f.held.LT=true same(f.run(2),nil)
+end)
+test("holding it helps people on the street too, once per hold",function()
+    local f=setup() local function helps(s) local n=0 for _=1,math.ceil(s/.05) do if f.focus.help(.05) then n+=1 end end return n end
+    same(helps(1),0) f.held.LT=true same(helps(.2),0) same(helps(2),1)
+    f.held.LT=false helps(.1) f.held.RMB=true same(helps(1),1)
+end)
+test("the words on screen say what to hold",function()
+    local say=Focus.words
+    same(say({pad="LT"}),"Hold LT or right mouse to talk")
+    same(say({pad="L2",down=true}),"They're down. Hold L2 or right mouse to question")
+    same(say({pad="LT",armed=true}),"Put your weapon away, then hold LT or right mouse to talk")
+    same(say({pad="LT",armed=true,down=true}),"They're down. Aim at them and hold to question")
+    same(say({pad="LT",key="U"}),"Press U to talk")
 end)
 test("without the game calls nothing happens",function()
     local f=setup() f.missing=true f.held.LT=true same(f.run(1),nil)

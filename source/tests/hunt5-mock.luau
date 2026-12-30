@@ -2810,7 +2810,7 @@ local function native(name,sig,...)
         routes+=1
         return 0
     end
-    if name=="TASK::TASK_GO_TO_COORD_ANY_MEANS" then ordered[a]="walk" return end
+    if name=="TASK::TASK_WANDER_IN_AREA" and e<=2 then ordered[a]="walk" return end
     if name=="TASK::TASK_WANDER_STANDARD" then ordered[a]="wander" return end
     if name=="MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD" then buffer.writef32(d,0,site.z) return true end
     if name=="ENTITY::GET_ENTITY_FORWARD_VECTOR" then return 0,1,0 end
@@ -3141,20 +3141,20 @@ sees("Get clear") sees("Not now") sees("John checks back in two hours.")
 assert(#objectives==0,"an offer already has its own alert")
 do
     local said,replies=texts()
-    assert(said[#said]:find("Kill "..j.name.." at "..h.label..". $",1,true)==1 and replies=="I'll do it | Who are they? | What pays extra? | Not now",replies.." / "..table.concat(said," / "))
+    assert(said[#said]:find("Kill "..j.name..". He",1,true)==1 and said[#said]:find(h.label,1,true) and said[#said]:find("It pays $",1,true) and #said>=2 and said[1]:find("You don't know me",1,true)==1 and replies=="I'll do it | Who are they? | What pays extra? | Not now",replies.." / "..table.concat(said," / "))
     assert(#gtaPhone.notices==0,"loading a save replayed an old offer")
 end
 enter("ENTER")
 assert(j.active)
 assert(view.answer.body=="Go to "..h.label.." and search the area. The letter ends with directions.",view.answer.body)
-local reminder="Check John Dog's email for directions."
+local reminder="John's texts and Contracts have the directions."
 assert(view.jobHint==reminder and view.enclosure:find("I'd start",1,true))
 assert(w.feed[1].text==reminder,"Accept should refer to the email")
 do
     local said,replies=texts()
-    assert(said[#said]=="me: I'll do it" and replies=="","he answered at once") advance(40) said,replies=texts()
+    assert(said[#said]=="me: I'll do it" and replies=="","he answered at once") advance(80) said,replies=texts()
     local go="Go to "..h.label.." and search the area."
-    assert(said[#said]:sub(-#go)==go and said[#said-1]=="me: I'll do it" and replies=="What now? | What pays extra?",replies.." / "..table.concat(said," / "))
+    assert(said[#said-1]:sub(-#go)==go and said[#said-2]=="me: I'll do it" and said[#said]:find("I'd start",1,true)==1 and replies:find("^What now%? | What pays extra%?") and replies:find("I can't do this one",1,true),replies.." / "..table.concat(said," / "))
 end
 sees("GPS area")
 enter("ENTER")
@@ -3602,18 +3602,19 @@ do
         advance(2)
         return job
     end
+    gtaPhone.close() advance(16)
     local alerts=#gtaPhone.notices
     local job=offer()
     assert(#gtaPhone.notices==alerts+1 and not table.find(drawn,"New message from John Dog"),"two alerts, or none")
     said,replies=texts()
-    assert(said[#said]:find("Kill "..job.name.." at ",1,true)==1 and replies:find("^I'll do it | ") and replies:find(" | Not now$"),replies)
+    assert(said[#said]:find("Kill "..job.name..". ",1,true)==1 and replies:find("^I'll do it | ") and replies:find(" | Not now$"),replies)
     -- Asking first costs nothing.
     gtaPhone.pick(john(),"Who are they?") advance(64) said,replies=texts()
-    assert(w.job==job and not job.active and said[#said]:find("guard",1,true) and said[#said-2]=="me: Who are they?",table.concat(said," / "))
+    assert(w.job==job and not job.active and said[#said]:find("guard",1,true) and said[#said-1]=="me: Who are they?",table.concat(said," / "))
     gtaPhone.pick(john(),"Not now") advance(40)
     assert(not w.job and w.retired==job and job.status=="Passed")
     said,replies=texts()
-    assert(said[#said]:lower():find("two hours",1,true) and replies:find("^Any work?") and replies:find("How are you, John?",1,true),#said,replies)
+    assert(said[#said]:lower():find("two hours",1,true) and replies:find("^Any work?") and replies:find("How are you, John?",1,true),replies.." / "..table.concat(said," / "))
     -- Between jobs you can write to him first. Everything he says comes from the running game.
     gtaPhone.close() advance(8) w.pending+=1250
     gtaPhone.close() advance(8) gtaPhone.pick(john(),"When do I get paid?") advance(40) said=texts() assert(said[#said]:find("9 AM",1,true) and said[#said]:find("$",1,true),said[#said])
@@ -3626,10 +3627,10 @@ do
     assert(said[#said-2]=="me: How are you, John?" and replies:sub(-9)=="Any work?",replies)
     gtaPhone.close() advance(8)
     job=offer()
-    gtaPhone.pick(john(),"I'll do it") advance(40)
+    gtaPhone.pick(john(),"I'll do it") advance(80)
     assert(w.job==job and job.active)
     said,replies=texts()
-    assert(said[#said]:find(" Go to ",1,true) or said[#said]:find(" Find ",1,true),said[#said])
+    assert(said[#said-1]:find(" Go to ",1,true) or said[#said-1]:find(" Find ",1,true),said[#said-1])
     enter("F3") sees("Get clear") sees("Job taken") enter("F3")
     print("PASS a job can be offered, passed, taken and followed on GTA's phone")
     -- Off in Options removes him. The popup comes back.
@@ -3670,8 +3671,10 @@ do
     w.offerWorld=nil S.offer(w,player.x,player.y) job=assert(w.job) advance(2) sees(job.name)
     enter("1") assert(job.active) sees("On the job") sees("Set GPS") PIC("app-job")
     advance(3,"1") advance(2) assert(not view.app,"GPS did not close the page")
-    -- His letter opens the menu on it.
-    advance(8) launch() enter("3") assert(view.open and view.tab==1 and not view.app) sees(job.name) enter("F3") assert(not view.open)
+    -- Directions and dropping the job are on its second page. The menu stays shut.
+    advance(8) launch() enter("3") sees("What now?") sees("Drop the job") enter("1") assert(view.app and not view.open and view.app.text:find("I'd start",1,true),view.app.text)
+    enter("3") enter("3") assert(w.job==job) sees("Yes, drop the job") PIC("app-drop") enter("3") assert(not w.job and w.retired.status=="Abandoned" and not view.open)
+    enter("BACKSPACE") advance(8) w.offerWorld=nil S.offer(w,player.x,player.y) job=assert(w.job) S.accept(w) advance(12)
     -- Closing: Backspace, putting the phone away, or GTA's selection moving.
     advance(8) launch() enter("BACKSPACE") assert(not view.app and not gtaPhone.overlay)
     advance(8) launch() gtaPhone.open=false advance(2) assert(not view.app)
@@ -3692,7 +3695,7 @@ do
     local _,area=findMarker("Search area - ") assert(area and selectedIcon==area,"GPS did not follow the job") assert(not findMarker("Job offer - "))
     advance(16) S.pass(w) advance(12)
     print("PASS a job can be taken from its icon on the map")
-    print("PASS John's app takes a job, sets GPS, opens his letter and gets out of the way")
+    print("PASS John's app plays a job without the menu and gets out of the way")
 end
 do
     -- A whole job without a shot: find them, talk, let them go, and John moves on.
@@ -3716,8 +3719,10 @@ do
     assert(h.found,"never identified up close")
     player.x,player.y=e.x,e.y-2
     advance(3)
+    assert(not talkPrompt and table.concat(drawn," "):find("or right mouse to talk",1,true),"no hint")
+    w.options.gamePrompt=true advance(3)
     assert(talkPrompt and talkPrompt.text=="Talk" and talkPrompt.on,"no prompt")
-    assert(not table.concat(drawn," "):find("Talk     U",1,true),"two hints at once")
+    assert(not table.concat(drawn," "):find("right mouse to talk",1,true),"two hints at once")
     table.clear(heard)
     talkPrompt.done=true advance(2)
     assert(film.on and film.cam and not talkPrompt)
@@ -3742,10 +3747,8 @@ do
         held=hold advance(5) assert(view.talk==on and on.row==row+1,"it started over")
         held=nil advance(3)
     end
-    -- The older LT + D-pad Right habit still leaves a talk open by itself.
-    held="LT" advance(5) advance(1,"DPAD_RIGHT") held=nil advance(5)
-    assert(view.talk,"the controller shortcut closed on letting go")
-    advance(1,"BACKSPACE") advance(3) assert(not view.talk)
+    -- D-pad Right belongs to GTA again.
+    held="LT" advance(5) advance(1,"DPAD_RIGHT") held=nil advance(5) assert(not view.talk)
     target=nil advance(8)
     -- The usual key works beside the prompt.
     advance(1,"U") advance(1)
@@ -3891,7 +3894,7 @@ do
     -- From here the target can be followed, and the card says how it is going.
     local e=entities[lead] player.x,player.y,player.z=e.x,e.y-35,e.z advance(6)
     assert(view.tail and view.tail.title=="Following Walt Avery",view.tail and view.tail.title or "no Following card")
-    sees("Following Walt Avery") sees("Stay out of sight for two stops.")
+    sees("Following Walt Avery") sees("Stop 1 of 2. Hang back and watch.")
     PIC("tail")
     local due=w.pending assert(S.completeHunt(w,j)) advance(4)
     assert(w.pending>due and not w.job)
@@ -3905,7 +3908,7 @@ end
 do
     -- The menu tour sits on top of the real pages.
     enter("HOME") setting("tours","The menu") assert(view.primary=="Start")
-    enter("ENTER") assert(view.tour and view.tour.tab==1 and view.tab==1 and view.open) sees("Contracts: John's letters.")
+    enter("ENTER") assert(view.tour and view.tour.tab==1 and view.tab==1 and view.open) sees("Contracts: John's files.")
     enter("ENTER") assert(view.tab==3 and view.tour.tab==3) sees("Crew: the people you hire.")
     enter("BACKSPACE") assert(not view.tour and view.open) enter("HOME") enter("HOME")
     assert(setting("tours","The menu")[2]=="New") enter("ENTER")
@@ -3914,7 +3917,7 @@ do
     -- A tour of places closes the menu, holds the controls and gives everything back.
     local madeBefore=film.made
     setting("tours","Your first job") enter("ENTER") advance(8)
-    assert(view.tour and not view.open,view.settings and view.settings[view.selected][3]) sees("John Dog has work for you.")
+    assert(view.tour and not view.open,view.settings and view.settings[view.selected][3]) sees("John Dog has a name for you.")
     assert(film.made==madeBefore+1 or view.tour.map)
     local held=blocks advance(2) assert(blocks>held,"the player could walk away during a walkthrough")
     for _=1,5 do
@@ -4040,6 +4043,19 @@ check("an offered walkthrough starts with its key",function()
     for _=1,700 do advance(1) if text():find("Walkthrough:",1,true) then break end end
     assert(text():find("Walkthrough:",1,true),"never offered") advance(1,"H") advance(8) assert(view.tour,"H did nothing") enter("BACKSPACE") advance(4)
 end)
+do
+    -- Gang news: his text, GTA's alert, and no card of ours.
+    if w.job then S.pass(w) end w.offerWorld=w.world+99999 gtaPhone.close() advance(700)
+    local before=#gtaPhone.notices
+    S.say(w,"Turf","The test family took the old pier.") advance(4)
+    local n=gtaPhone.notices[#gtaPhone.notices]
+    assert(#gtaPhone.notices==before+1 and n.title=="John Dog" and n.text:find("The test family took the old pier.",1,true),n.text)
+    for _,c in ipairs(view.notices or {}) do assert(not c.body:find("test family",1,true),"told twice") end
+    w.options.texts=false advance(2) S.say(w,"Turf","The test family lost the old pier.") advance(4)
+    local card=false for _,c in ipairs(view.notices or {}) do card=card or c.body:find("lost the old pier",1,true)~=nil end
+    assert(card,"without his texts the card has to show") w.options.texts=true advance(2)
+    print("PASS gang news arrives as a text from John, or as a card without him")
+end
 check("a bribe pays now, and breaking a promise costs reputation",function()
   for _,W in ipairs({"bribe","spare"}) do
     if w.job then S.pass(w) end w.offerWorld=nil S.offer(w,player.x,player.y) local job=w.job assert(S.accept(w))
@@ -4105,6 +4121,40 @@ check("the target has a health bar, and the summary follows",function()
     assert(noted(job.name.." is done"),"no summary: "..text():sub(1,500))
 end)
 advance(200) player.x+=600 advance(12)
+check("John warns you by text that the target is in danger, the map and labels follow, and saving him pays",function()
+    if view.open then enter("HOME") end
+    if w.job then S.pass(w) end
+    w.options.texts=true w.options.searchTips=true advance(8)
+    -- Move his letters on to Oscar Leal.
+    w.dogSent=26 w.letters=nil Mail.init(w) w.offerWorld=nil S.offer(w,player.x,player.y)
+    local job=assert(w.job) assert(job.name=="Oscar Leal",job.name) assert(S.accept(w))
+    local h=job.hunt h.guards=2
+    local known={} for id in pairs(entities) do known[id]=true end
+    player.x,player.y,player.z=h.x,h.y-90,h.z screenX=nil visible=true
+    local him,men
+    for _=1,80 do
+        advance(4) him,men=nil,{}
+        for id,e in pairs(entities) do if not known[id] then if e.model:upper()==job.model:upper() then him=id else table.insert(men,id) end end end
+        if him and #men>=2 then break end
+    end
+    local e=entities[assert(him,"he never came")] assert(#men>=2,"nobody was with him")
+    screenX=.5 player.x,player.y,player.z=e.x,e.y-20,e.z
+    for _=1,120 do if h.twist then break end advance(1) end
+    assert(h.found and h.twist=="known" and w.job==job,"John never spoke up") advance(60)
+    local said=table.concat(texts()," ") assert(said:find("only had half the story",1,true) and said:find("aren't guarding Oscar Leal",1,true),said)
+    assert(objectives[#objectives]:find("Protect Oscar Leal",1,true),objectives[#objectives])
+    assert(findMarker("Protect - Oscar Leal") and not findMarker("Target - Oscar Leal"),"the map still calls him a target")
+    local pending,jobs=w.pending,w.jobs
+    for _,id in ipairs(men) do entities[id].hurt=p entities[id].dead=true end
+    advance(60)
+    assert(not w.job and w.reply.saved and w.jobs==jobs+1 and w.pending==pending+w.reply.amount,"saving him paid nothing")
+    assert(entities[him] and not entities[him].dead) assert(ordered[him]=="wander" or ordered[him]=="walk","he stayed on the ground")
+    assert(not findMarker("Protect - Oscar Leal"))
+    assert(noted("Oscar Leal is safe"),"the summary: "..text():sub(1,400))
+    enter("HOME") assert(table.concat(drawn," ")) enter("HOME")
+    player.x+=600 advance(40) assert(not entities[him],"he never left")
+end)
+advance(200)
 check("messages wait for the end of a walkthrough, and its own invitation goes away",function()
     if w.job then S.pass(w) end w.options.messages="right"
     player.x,player.y,player.z=World.sites[grow].x+900,World.sites[grow].y,World.sites[grow].z advance(1200)

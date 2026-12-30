@@ -177,7 +177,7 @@ function Journal:shrink(n)
                 local id,g,code=rows[k]:match("^~(%d+)|([GCA])([SMWDPRX])|")
                 local uid=tonumber(id)
                 local stranger=code=="S" or g=="A" or (g=="C" and code~="M")
-                if not uid or keep[uid] or self.byId[uid] or rows[k]:sub(-16)=="|Contract target"
+                if not uid or keep[uid] or self.byId[uid] or rows[k]:sub(-16)=="|Contract target" or rows[k]:sub(-10)=="|Protected"
                     or (pass==1 and not stranger) then continue end
                 table.remove(rows,k)
                 self.index[uid]=nil

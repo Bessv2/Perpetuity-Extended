@@ -6,6 +6,10 @@ local function campaign(C, cfg)
     local E=if personnel then personnel.encounters else require("./encounters")
     local enabled=(if components then components.features else require("./features")).on
     S.enabled=enabled
+    -- Only new waits are scaled, never a saved deadline or time already spent.
+    function S.streetDelay(jitter)
+        return (if jitter then cfg.eventGap+jitter else cfg.firstEvent)*(cfg.streetIntervalScale or 1)
+    end
     function S.loss(w,...)
         if enabled(w,"funerals") then return E.loss(w,...) end
     end
@@ -136,6 +140,9 @@ local function campaign(C, cfg)
         if S.public(e) then
             e.context=context
             city.report(w,e,site,facts)
+            if facts and facts.pawn then
+                e.context=facts.person.name.." used your alliance to climb the ranks of "..C.groups[w.bases[site].owner].label..". Once the post was theirs, they cut you loose."
+            end
         end
         S.fileReport(w,e)
     end
@@ -428,10 +435,10 @@ local function campaign(C, cfg)
     end
 
     function S.new(seed)
-        local w = {version=1, rosterVersion=2, rng=math.floor(math.abs(seed)) % 2147483646 + 1,
+        local w = {tale=2, version=1, rosterVersion=2, rng=math.floor(math.abs(seed)) % 2147483646 + 1,
             t=0, serial=0, bases={}, families={}, feed={}, seq=0, pending=0, banked=0,
             jobs=0, takes=0, rep=0, offerAt=cfg.firstText, warAt=cfg.firstWar, raidClock=1,
-            encounterAt=cfg.firstEvent, lastOffer=0, world=0, relations={}, tension=25,fire=cfg.fireMin}
+            encounterAt=S.streetDelay(), lastOffer=0, world=0, relations={}, tension=25,fire=cfg.fireMin}
         for _, id in ipairs(teams) do
             w.families[id]={funds=700, heat=0, loss=0, wins=0, revenge=0,men=18,supply=65}
         end
@@ -441,6 +448,13 @@ local function campaign(C, cfg)
     end
 
     local ranks={Boss=4,Captain=3,Lieutenant=2,Enforcer=1}
+    -- The leader is dead and the next one has not been named yet.
+    function S.vacantPost(w,i)
+        local b=w.bases[i]
+        return b~=nil and not C.sites[i].retired and b.owner~=CREW and w.families[b.owner]~=nil
+            and not b.vacantUntil and not b.tasks and not (w.war and w.war.site==i)
+            and b.head.uid==-2*i and type(b.head.due)=="number" and b.head.due>0
+    end
     function S.valid(w)
         if type(w)~="table" or w.version~=1 or type(w.bases)~="table" or #w.bases~=#C.sites
             or type(w.feed)~="table" or type(w.families)~="table" then return false end
@@ -487,6 +501,14 @@ local function campaign(C, cfg)
         end
         if w.war and w.war.posts~=nil and (type(w.war.posts)~="number" or w.war.posts<3 or w.war.posts>tactics.posts or w.war.posts%1~=0) then return false end
         if w.claim and (type(w.claim)~="table" or not w.bases[w.claim.site] or w.bases[w.claim.site].head.uid~=w.claim.uid) then return false end
+        if w.claim and (w.claim.vacant or w.bases[w.claim.site].head.due) then
+            local cl=w.claim
+            if cl.vacant~=true or not S.vacantPost(w,cl.site) or type(cl.roll)~="number" or cl.roll%1~=0
+                or cl.roll<1 or cl.roll>100 or type(cl.guards)~="table" or #cl.guards==0 then return false end
+            for _,g in ipairs(cl.guards) do
+                if type(g)~="table" or type(g.uid)~="number" or g.uid<=0 or g.uid%1~=0 then return false end
+            end
+        end
         if w.clean and (type(w.clean)~="table" or not w.claim or w.clean.site~=w.claim.site or w.clean.uid~=w.claim.uid
             or type(w.clean.chapter)~="number" or type(w.clean.reward)~="number" or w.clean.reward<=0) then return false end
         if w.transfer and (type(w.transfer)~="table" or type(w.transfer.amount)~="number" or type(w.transfer.before)~="number"
@@ -869,7 +891,7 @@ local function campaign(C, cfg)
         if harm then j.flags.clean=false end
         if wanted then j.flags.cold=false end
         if j.flags.study and not j.scouted and (seen or harm) then j.flags.study=false end
-        if j.arrived and w.t-j.arrived>90 then j.flags.fast=false end
+        if j.arrived and w.t-j.arrived>90 and not (j.hunt and j.hunt.twist) then j.flags.fast=false end
     end
 
     function S.value(j,available)
@@ -881,7 +903,7 @@ local function campaign(C, cfg)
     end
 
     -- Settle against a confirmed identity, before the site has any outcome.
-    local function targetDown(w,i,uid,street)
+    local function targetDown(w,i,uid,street,saved)
         local j=w.job
         if not j or j.site~=i or j.uid~=uid then return false end
         if not j.active then unavailable(w,i,uid) return false end
@@ -898,27 +920,33 @@ local function campaign(C, cfg)
         w.jobs+=1
         Known.finished(w)
         if chapter then Known.kept(w,chapter) end
+        local twist=chapter and j.hunt and S.hunts and S.hunts.twist(j)
+        if saved then
+            Known.closed(w,chapter,"saved")
+            Known.learn(w,twist.lead,j.name)
+        end
         local met={}
         for _,k in ipairs(j.bonuses) do if j.flags[k] then table.insert(met,k) end end
-        S.jobEvent("job_finished",j,{earned=fee,bonuses_met=met})
+        S.jobEvent("job_finished",j,{earned=fee,bonuses_met=met,saved=saved})
         if S.guard and S.guard.onContract then S.guard.onContract() end
         w.rep=math.min(25,w.rep+count)
         w.pending+=fee
-        local line=if chapter then Mail.preview(chapter*2) else j.added.client.." has your report. They thank you, and so do I."
+        local line=if chapter then Mail.preview(chapter*2,if saved then "saved" else nil) else j.added.client.." has your report. They thank you, and so do I."
         w.reply={hunt=j.hunt,text=line,chapter=chapter,amount=fee,count=count,street=street,uid=uid,site=i,name=j.name,owner=j.owner,
-            base=j.fee,reward=j.reward,bonuses=j.bonuses,flags=table.clone(j.flags)}
+            base=j.fee,reward=j.reward,bonuses=j.bonuses,flags=table.clone(j.flags),
+            saved=saved,late=if twist and not saved then true else nil}
         if wait then w.clean={site=i,uid=uid,chapter=chapter,reward=j.reward} end
-        S.say(w,if chapter==49 then "Contracts" else cfg.broker,line)
-        if chapter~=49 then w.feed[1].letter="reply" end
-        S.news(w,"Contract",j.name.."   /   $"..fee.." earned   /   "..count.."/2 bonuses"..(if wait then "   /   Clean exit pending" else ""))
+        S.say(w,cfg.broker,line)
+        w.feed[1].letter="reply"
+        S.news(w,"Contract",j.name..(if saved then "   /   Saved" else "").."   /   $"..fee.." earned   /   "..count.."/2 bonuses"..(if wait then "   /   Clean exit pending" else ""))
         return true
     end
     -- John can be asked for work once between two letters. It brings the next one closer.
     function S.askWork(w)
-        if w.job then return "My last letter is still open." end
+        if w.job then return "You still have a name from me." end
         if not enabled(w,"contracts") then return "Nothing right now." end
         local left=(w.offerWorld or 0)-w.world
-        if left<=900 then return "Patience. My next letter is almost written." end
+        if left<=900 then return "Patience. I nearly have a name for you." end
         if w.askedWork==w.dogSent then return "I heard you the first time. I will write." end
         w.askedWork=w.dogSent
         w.offerWorld=w.world+900
@@ -928,6 +956,36 @@ local function campaign(C, cfg)
         if not j or not j.active or w.job~=j or not j.hunt then return false end
         if not j.hunt.found then j.flags.identify=false end
         return targetDown(w,0,j.uid,true)
+    end
+    -- John's warning, once per job. From here on the terms can only be broken
+    -- by hurting a bystander, the police or the wrong company.
+    function S.reveal(w,j,watched)
+        local t=j and w.job==j and j.active and j.hunt and S.hunts.twist(j)
+        if not t or j.hunt.twist then return false end
+        j.hunt.twist="known"
+        if watched and j.flags.study and j.flags.quiet then j.scouted=true end
+        S.say(w,cfg.broker,t.tell[2])
+        w.feed[1].letter="twist"
+        return true
+    end
+    function S.rescue(w,j)
+        if not j or not j.active or w.job~=j or not j.hunt or not j.hunt.twist then return false end
+        return targetDown(w,0,j.uid,true,true)
+    end
+    -- He died after the warning. The letters go on. There is no fee.
+    function S.loseTarget(w,j)
+        if not j or not j.active or w.job~=j or not j.hunt or not j.hunt.twist then return false end
+        local chapter=Mail.finish(w,j,0,0,true)
+        if not chapter then return false end
+        w.retired={name=j.name,site=j.site,hunt=j.hunt,status="Died",
+            said=j.name.." is dead. I gave you his name, so that is mine to carry. There is no fee for this one."}
+        S.jobEvent("job_closed",j,{reason="lost"})
+        w.job=nil w.reply=nil
+        nextOffer(w)
+        Known.closed(w,chapter,"lost")
+        S.news(w,"Contract",j.name.."   /   Killed   /   No fee")
+        S.say(w,cfg.broker,w.retired.said)
+        return true
     end
     local function homeRaid(w,event)
         return event and w.hq and crew.protected(w,event.site)
@@ -959,21 +1017,21 @@ local function campaign(C, cfg)
             w.offerInterval=cfg.betweenJobs
         end
         local cl=w.claim
-        if cl then targetDown(w,cl.site,cl.uid,false) end
+        if cl and not cl.vacant then targetDown(w,cl.site,cl.uid,false) end
         if cfg.hunts and w.job and not w.job.hunt then
             if w.event and w.event.field then w.event=nil end
             local j=S.hunts.make(w,w.job.chapter or Mail.open(w),w.job,S.storyApi)
             S.brief(w,j)
             publish(w,j,true)
-            S.say(w,"Contracts","John Dog sent a revised address. Check your mail for "..j.name..".")
+            S.say(w,"Contracts","John Dog sent a revised address. Check your phone for "..j.name..".")
         end
     end
 
     -- Ownership changes never pay a contract or start an offer cooldown.
-    function S.change(w,i,winner,uid,cause)
+    local function transfer(w,i,winner,uid,cause,wonVacancy)
         local b=w.bases[i]
         if not b or b.vacantUntil or b.head.uid~=uid or winner==b.owner or not C.groups[winner] or winner=="Vacant" then return false end
-        if b.head.due and not (b.tasks and winner==CREW and cause=="Takeover") then return false end
+        if b.head.due and not ((b.tasks or wonVacancy) and winner==CREW and cause=="Takeover") then return false end
         if w.claim and w.claim.site==i then return false end
         local old=b.owner
         city.track(w,i)
@@ -1055,6 +1113,8 @@ local function campaign(C, cfg)
         return true
     end
 
+    function S.change(w,i,winner,uid,cause) return transfer(w,i,winner,uid,cause) end
+
     function S.successor(w,i,uid)
         local b=w.bases[i]
         if b.vacantUntil or b.head.due or b.head.uid~=uid then return end
@@ -1099,10 +1159,13 @@ local function campaign(C, cfg)
             else
                 b.head.promoted=if p then "Promoted to command" else "Appointed to command"
                 b.head.grudge=math.min(5,b.head.grudge+1)
-                if S.resent then S.resent(b.head) end
+            end
+            local pawn
+            if b.owner~=CREW and S.resent and (not head.raid or (S.peaceful and S.peaceful(b.head.uid)=="Ally")) then
+                pawn=S.resent(b.head,false,i)
             end
             if S.onPromotion then S.onPromotion(i,b.head,S.rank(w,i)) end
-            S.say(w,"Succession",b.head.name.." took over at "..C.sites[i].label..".",i,S.context and S.context(b.head),nil,{person=b.head,promoted=p~=nil})
+            S.say(w,"Succession",b.head.name.." took over at "..C.sites[i].label..".",i,S.context and S.context(b.head),nil,{person=b.head,promoted=p~=nil,pawn=pawn})
         end
     end
 
@@ -1153,7 +1216,24 @@ local function campaign(C, cfg)
 
     -- Only the defenders actually assigned during this encounter count. An empty list
     -- means a solo leader. Earlier campaigns already promised their pending takeovers.
+    -- With no leader to beat, everyone has to be out first and the odds start
+    -- at half: three points for each one you put down, more for known faces.
+    local function vacantOdds(cl)
+        local seen,n,total,named,known,credit={},0,0,0,0,0
+        for _,g in ipairs(cl.guards or {}) do
+            if not g.uid or seen[g.uid] then continue end
+            seen[g.uid]=true total+=1
+            local out=g.dead or (cfg.countIncapacitated and g.down)
+            if out then n+=1 end
+            if not g.unnamed then named+=1 if out then known+=1 end
+            elseif out and g.credit~=false then credit+=1 end
+        end
+        if n==0 then return 0,0,total end
+        local half=cfg.takeoverFloor/2
+        return math.min(99,math.round(half+half*known/math.max(1,named))+3*credit),n,total
+    end
     function S.odds(cl)
+        if cl.vacant then return vacantOdds(cl) end
         local cleared,total=0,0
         for _,g in ipairs(cl.guards or {}) do
             total+=1
@@ -1170,16 +1250,27 @@ local function campaign(C, cfg)
     function S.takedown(w,i,uid,guards,tasks)
         if not enabled(w,"claims") then return false end
         local b=w.bases[i]
-        if b.vacantUntil or b.head.due or b.owner==CREW or b.head.uid~=uid or w.claim then return false end
+        if not b or b.vacantUntil or b.owner==CREW or b.head.uid~=uid or w.claim then return false end
+        local vacant=b.head.due~=nil
+        if vacant then
+            if not S.vacantPost(w,i) then return false end
+            local credited=false
+            for _,g in ipairs(guards or {}) do
+                if type(g.uid)~="number" or g.uid<=0 or g.uid%1~=0 or (g.owner and g.owner~=b.owner)
+                    or g.role=="raider" or not (g.dead or cfg.countIncapacitated and g.down) then return false end
+                if g.credit~=false then credited=true end
+            end
+            if not credited then return false end
+        end
         if w.war and w.war.site==i then w.war=nil w.warAt=w.t+cfg.warGap end
-        w.claim={site=i,uid=uid,tasks=tasks}
+        w.claim={site=i,uid=uid,tasks=tasks,vacant=vacant or nil}
         if guards and #guards>0 then
             w.claim.guards=guards
             -- Retain one roll through saves and later changes in clearance.
             w.claim.roll=pick(w,100)
         end
-        S.say(w,"Leader down",if tasks then "Site objectives "..tasks..". Finish them before your crew can move in." else S.progress(w.claim)..". Leave the area to resolve it.")
-        targetDown(w,i,uid,false)
+        S.say(w,if vacant then "Takeover" else "Leader down",if tasks then "Site objectives "..tasks..". Finish them before your crew can move in." else S.progress(w.claim)..". Leave the area to resolve it.")
+        if not vacant then targetDown(w,i,uid,false) end
         return true
     end
 
@@ -1273,6 +1364,7 @@ local function campaign(C, cfg)
         w.claim=nil
         local b=w.bases[i]
         if b.head.uid~=cl.uid or b.vacantUntil or b.owner==CREW then return end
+        if cl.vacant and (not S.vacantPost(w,i) or not cl.roll) then return end
         local odds=S.odds(cl)
         local won=(cl.roll or 1)<=odds
         saveDefenders(w,i,cl,won)
@@ -1286,9 +1378,9 @@ local function campaign(C, cfg)
             S.say(w,"Claim pending",C.sites[i].label.."   /   Finish site objectives ("..b.tasks..") to start the handoff.")
             return true,true
         elseif won then
-            if not S.change(w,i,CREW,cl.uid,"Takeover") then return end
+            if not transfer(w,i,CREW,cl.uid,"Takeover",cl.vacant) then return end
         else
-            S.successor(w,i,cl.uid)
+            if not cl.vacant then S.successor(w,i,cl.uid) end
             S.say(w,"Takeover failed",C.groups[b.owner].label.." kept "..C.sites[i].label..". Leadership is vacant.",i)
         end
         S.news(w,"Takeover",C.sites[i].label.."   /   "..S.progress(cl)..(if won then "   /   Secured" else "   /   Repelled"))
@@ -1296,6 +1388,11 @@ local function campaign(C, cfg)
     end
 
 
+    -- One thing at a time. The runtime calls rest while you are busy, so the
+    -- quiet starts when you are done. Never saved: loading a game is a rest.
+    local quiet=setmetatable({},{__mode="k"})
+    function S.rest(w,seconds) quiet[w]=math.max(quiet[w] or 0,w.t+(seconds or cfg.breather or 0)) end
+    function S.resting(w) return w.t<(quiet[w] or 0) end
     -- A lead names a whole hour on GTA's calendar. The battle itself uses
     -- playable time so a hospital stay cannot simulate a backlog of fights.
     local function raidDate(w)
@@ -1344,6 +1441,11 @@ local function campaign(C, cfg)
         if p and p.attacker==id and w.bases[p.site].owner==CREW then w.plan=nil end
         S.say(w,"Peace",C.groups[id].label.." won't raid you again. Take one of their places and it's over.")
     end
+    -- Nobody else raids the place you are standing at, unless it is yours.
+    local function yours(k,b,x,y)
+        local p=C.sites[k]
+        return x~=nil and y~=nil and b.owner~=CREW and (p.x-x)^2+(p.y-y)^2<=cfg.leaveRange^2
+    end
     function S.contest(w,source,x,y)
         if not enabled(w,"wars") then return end
         if w.war or w.plan then clearHomeRaid(w) return end
@@ -1361,7 +1463,7 @@ local function campaign(C, cfg)
         local id=source or options[pick(w,#options)]
         local f=w.families[id]
         local i=choose(w,function(k,b)
-            return raidTarget(w,id,source,k,b)
+            return raidTarget(w,id,source,k,b) and (source or not yours(k,b,x,y))
         end,function(k,b)
             local r=S.relation(w,id,b.owner)
             local weight=if r<=cfg.warLine then 24 elseif r<=cfg.clashLine then 10 else 3
@@ -1379,6 +1481,7 @@ local function campaign(C, cfg)
             return
         end
         w.war={site=i,uid=b.head.uid,attacker=id,ends=w.t+raidWindow(i,b,x,y),defeated=0,lost=0}
+        S.rest(w,60)
         bank.launch(w)
         unavailable(w,i,b.head.uid)
         S.say(w,if b.owner==CREW then "Defend your turf" else "Dispute",C.groups[id].label.." moving on "..C.sites[i].label..".",i,nil,"War")
@@ -1544,7 +1647,9 @@ local function campaign(C, cfg)
             w.plan=nil
             S.say(w,"Orders","The raid was called off. The situation changed.")
             w.warAt=w.t+cfg.warGap
-        elseif (w.lastCalendar or w.world)>=plan.at and not w.war then
+        elseif (w.lastCalendar or w.world)>=plan.at and not w.war
+            and (not S.resting(w) or (w.lastCalendar or w.world)>=plan.at+3*3600) then
+            S.rest(w,60)
             w.plan=nil
             w.war={site=i,uid=plan.uid,attacker=plan.attacker,ends=w.t+raidWindow(i,b,x,y),defeated=0,lost=0}
             bank.launch(w)
@@ -1752,7 +1857,7 @@ local function campaign(C, cfg)
     local function discovered(w,e)
         local kind=e.kind
         if kind=="Skirmish" or kind=="DriveBy" then w.nextClash=w.t+cfg.clashGap end
-        w.encounterAt=w.t+cfg.eventGap+e.delay
+        w.encounterAt=w.t+S.streetDelay(e.delay)
         w.tension=cfg.afterEvent
         w.fire=e.threshold
         E.commit(w,e)
@@ -1944,7 +2049,7 @@ local function campaign(C, cfg)
                 w.event.ends=w.t+math.max(cfg.eventTime,150)
                 -- Passing up a visible marker still spaces out the next offer.
                 -- No tension, rivalry or memorial is consumed until discovery.
-                w.encounterAt=w.t+cfg.eventGap+w.event.delay
+                w.encounterAt=w.t+S.streetDelay(w.event.delay)
             else
                 discovered(w,w.event)
                 S.arrive(w,w.event)
@@ -1983,13 +2088,14 @@ local function campaign(C, cfg)
                     or merit(p)<=merit(head) then continue end
                 city.track(w,i)
                 b.vets[n],b.head=head,p
+                local pawn=S.resent and S.peaceful and S.peaceful(p.uid)=="Ally" and S.resent(p,false,i)
                 b.tipUid=nil
                 p.promoted="Ousted "..head.name
                 head.promoted=nil
                 city.track(w,i)
                 if S.onPromotion then S.onPromotion(i,p,S.rank(w,i)) end
                 S.news(w,"Betrayal",p.name.." pushed "..head.name.." out of command at "..site.label..".",i,
-                    head.name.." is still with "..C.groups[b.owner].label..".",{person=p,former=head.name})
+                    head.name.." is still with "..C.groups[b.owner].label..".",{person=p,former=head.name,pawn=pawn})
                 w.nextIntrigue=w.world+86400
                 return i
             end
@@ -2079,7 +2185,7 @@ local function campaign(C, cfg)
         if w.war and w.t>=w.war.ends and not liveRaid then S.resolve(w,nil) end
         if w.job and not S.live(w,w.job) then unavailable(w,w.job.site,w.job.uid) end
         if w.plan then updatePlan(w,x,y) end
-        if cfg.wars and enabled(w,"wars") and not w.war and not w.plan and w.t>=w.warAt then S.contest(w,nil,x,y) end
+        if cfg.wars and enabled(w,"wars") and not w.war and not w.plan and w.t>=w.warAt and not S.resting(w) then S.contest(w,nil,x,y) end
         if not w.job and w.t>=w.offerAt then S.offer(w,x,y) end
     end
 
@@ -2088,23 +2194,42 @@ local function campaign(C, cfg)
     function S.requestPayment(w,persist,quote)
         if w.transfer or w.pending<=0 or not cfg.bank then return nil end
         local amount=math.min(2000000,S.payable(w))
-        if quote and quote.limit>0 then amount=math.min(amount,quote.limit) end
         if amount<=0 then return nil end
+        local deadline=w.payAt
+        if quote and quote.limit<=0 then
+            -- Nothing can be sent. Never store a transfer that a reload could
+            -- mistake for one the bank already has.
+            w.payAt=nextPay(w.lastCalendar or w.world)
+            if not persist() then w.payAt=deadline return nil end
+            return nil,quote.reason or "full"
+        end
+        if quote then amount=math.min(amount,quote.limit) end
         local id=(w.requestNo or 0)+1
         if id>2147483647 then return nil end
-        local deadline=w.payAt
         w.payAt=nextPay(w.lastCalendar or w.world)
         w.requestNo=id
-        w.transfer={id=id,amount=amount,before=if quote and quote.limit>0 then quote.before else -1}
+        w.transfer={id=id,amount=amount,before=if quote then quote.before else -1}
         if not persist() then w.transfer=nil w.payAt=deadline return nil end
         return {id=id,amount=amount}
+    end
+    -- The bank never said what happened, or the game closed before it could.
+    -- Count the money as sent, exactly once. Asking the player let a payment
+    -- that had arrived go back in the queue and be paid again.
+    function S.finishPayment(w)
+        local tx=w.transfer
+        if not tx then return end
+        w.pending-=tx.amount
+        w.banked+=tx.amount
+        w.transfer=nil
+        if type(tx.id)=="number" then w.requestNo=math.max(w.requestNo or 0,tx.id) end
+        S.say(w,"Ledger","BuckMe didn't confirm $"..tx.amount..". It counts as paid.")
     end
     function S.paymentResult(w,r)
         local tx=w.transfer
         if not tx or not tx.id or type(r)~="table" or r.id~=tx.id then return "ignored" end
         if r.status=="paid" and type(r.amount)=="number" and r.amount>0 and r.amount%1==0 and r.amount<=tx.amount
             and type(r.before)=="number" and r.before>=0 and r.before%1==0 and r.after==r.before+r.amount
-            and r.after<=2000000 then
+            and (tx.before<0 or r.before==tx.before) and r.after<=2000000 then
             w.pending-=r.amount
             w.banked+=r.amount
             w.transfer=nil
@@ -2112,25 +2237,13 @@ local function campaign(C, cfg)
             S.say(w,"BuckMe","Deposit  +$"..r.amount..(if w.pending>0 then "   /   $"..w.pending.." pending" else ""))
             return "paid"
         end
-        if (r.status=="unavailable" or r.status=="rejected" or r.status=="full") and r.amount==0 then
+        local moved=type(r.before)=="number" and type(r.after)=="number" and r.after~=r.before
+        if not moved and (r.status=="unavailable" or r.status=="rejected" or r.status=="full") and r.amount==0 then
             w.transfer=nil
             return r.status
         end
-        if type(r.before)=="number" and r.before>=0 and r.before<2000000 then
-            tx.before=r.before
-            tx.amount=math.min(tx.amount,2000000-r.before)
-        end
-        return "uncertain"
-    end
-    function S.review(w,paid)
-        local tx=w.transfer
-        if not tx then return end
-        if paid then
-            w.pending-=tx.amount
-            w.banked+=tx.amount
-        end
-        w.transfer=nil
-        S.say(w,"Ledger",if paid then "Transfer recorded as received." else "Transfer returned to queue.")
+        S.finishPayment(w)
+        return "sent"
     end
     return S
 end

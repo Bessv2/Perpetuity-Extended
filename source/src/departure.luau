@@ -1,7 +1,6 @@
 -- When you let somebody go, they go. The target heads for a street away from
 -- you, the guards walk along, and the group is only removed out of your sight.
--- o: call, exists, dead, pos, street(x,y) -> z,x,y, wander(h)
-local none=string.rep("\0",16)
+-- o: call, exists, dead, pos, street(x,y) -> z,x,y, wander(h,where)
 return function(o)
     local D={}
     local call=o.call
@@ -28,7 +27,7 @@ return function(o)
             local u,v=o.pos(a.h)
             g.away.from[a.h]={x=u,y=v}
             if not z then o.wander(a.h)
-            elseif a==lead then call("TASK::TASK_GO_TO_COORD_ANY_MEANS","h,v3,f32,h,u64,u32,f32->",a.h,x,y,z,1,none,0,0,-1)
+            elseif a==lead then o.wander(a.h,{x=x,y=y,z=z,radius=1.5,min_length=.5,time_between_walks=30,keep_blocking=true})
             else call("TASK::TASK_GO_TO_ENTITY","h,h,i32,f32,f32->",a.h,lead.h,180000,2.2,1.1) end
         end end
     end

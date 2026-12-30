@@ -1,12 +1,23 @@
 -- Hold GTA's focus button on someone who has something to say, and talk for as
--- long as you hold it. An extra way in: the Talk prompt and the usual key never
--- depend on this, and if GTA won't say who you are focused on, nothing happens.
+-- long as you hold it. The one way to talk to anyone. The key never depends on
+-- this, and if GTA won't say who you are focused on, nothing happens.
 local settle=.3 -- a tap stays GTA's own
+local gunpoint=.8 -- with a weapon out, long enough to shoot first
+local lend=.4 -- to step in or help somebody on the street
 local slack=.1 -- a trigger that flickers has not been let go
 local memory=8 -- seconds to focus again and carry on
+-- What the hint says. s: pad (its button), key (if holding is off), down, armed
+local function words(s)
+    local verb=if s.down then "question" else "talk"
+    local first=if s.down then "They're down. " else ""
+    if s.key then return first.."Press "..s.key.." to "..verb end
+    if s.armed and s.down then return first.."Aim at them and hold to question" end
+    return first..(if s.armed then "Put your weapon away, then hold " else "Hold ")..s.pad.." or right mouse to "..verb
+end
 -- o: call, log, pad() and key() say whether LT or the right mouse button is down
-return function(o)
+local function make(o)
     local F={}
+    local lent,given=0,false
     local call=o.call
     local target=buffer.create(16)
     local wait,open,spent,told=0,0,false,false
@@ -18,6 +29,19 @@ return function(o)
         if call("PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY","i32,buf,b,b->b",0,target,false,false)~=true then return end
         return buffer.readstring(target,0,16)
     end
+    local function aimed()
+        buffer.fill(target,0,0)
+        if call("PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT","i32,buf->b",0,target)~=true then return end
+        return buffer.readstring(target,0,16)
+    end
+    -- True once per hold, for a scene on the street where someone needs you.
+    function F.help(dt)
+        if not button() then lent=0 given=false return false end
+        lent+=dt
+        if given or lent<lend then return false end
+        given=true
+        return true
+    end
     -- Every frame without a talk. Returns the held button once per hold, when a talk should open.
     function F.tick(w,rt,dt)
         local b=button()
@@ -26,6 +50,13 @@ return function(o)
         if spent or not who or w.options.talkFocus==false then return end
         -- With a weapon out this button aims. That hold stays an aim.
         local armed=call("WEAPON::IS_PED_ARMED","h,i32->b",rt.me,6)
+        if armed==true and rt.talkerDown then
+            -- Someone on the floor can be questioned at gunpoint.
+            wait=if aimed()==who then wait+dt else 0
+            if wait<gunpoint then return end
+            spent=true
+            return b
+        end
         local h=if armed==false then focused() else nil
         if h==who then
             wait+=dt
@@ -62,3 +93,4 @@ return function(o)
     end
     return F
 end
+return setmetatable({words=words},{__call=function(_,o) return make(o) end})

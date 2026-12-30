@@ -1,7 +1,9 @@
-# Perpetuity Extended 1.0.0 RC20
+# Perpetuity Extended 1.0.0 RC24
 
 Perpetuity Extended is an unofficial, modified version of Perpetuity 0.5.16
-by wShimp and Perpetuity contributors, used under the MIT license. The
+by wShimp and Perpetuity contributors, used under the MIT license. It also
+includes code and rules from Perpetuity 0.6.0 by wShimp: payments, takeovers,
+betrayals, guard placement, street encounters and story character names. The
 original author does not endorse or support it.
 https://github.com/wShimp/Perpetuity
 
@@ -23,6 +25,7 @@ in Licenses and the font notices in scripts/PerpetuityExtendedFonts.
 - [VISE](https://github.com/letilav0/VISE) and [Luau](https://github.com/luau-lang/luau) provide the mod runtime and scripting support.
 - [Kerosene](https://github.com/ACDevkit/Kerosene) provided model catalog data.
 - The interface uses [Inter](https://rsms.me/inter/) and [Barlow](https://github.com/jpt/barlow).
+- John Dog, his 50 targets and the contracts are by wShimp. Extended's John Dog is a different character: his letters, reasons, texts and conversations were rewritten for Extended and are not wShimp's work or story.
 - The Perpetuity Extended logo is the original Perpetuity logo by wShimp with the word Extended added, under the MIT license.
 
 The distribution includes the applicable MIT and SIL Open Font License notices. Those licenses apply to their respective components.

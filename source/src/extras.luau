@@ -56,7 +56,7 @@ return setmetatable({bytes=bytes,size=size},{__call=function(_,o)
             else table.insert(missed,"Missed "..o.dollars(r.reward)..": "..lost[k]..".") end
         end
         for _,s in ipairs(missed) do table.insert(parts,s) end
-        o.notify(r.name.." is done",table.concat(parts," "),10,nil,o.dollars(r.amount).." at 9 AM")
+        o.notify(r.name..(if r.saved then " is safe" else " is done"),table.concat(parts," "),10,nil,o.dollars(r.amount).." at 9 AM")
     end
     local function jobs(w)
         local j=w.job
@@ -106,7 +106,7 @@ return setmetatable({bytes=bytes,size=size},{__call=function(_,o)
         end
         -- A long fight needs to show it is working. Everyone else stays a mystery.
         local who,name,role=nil,nil,nil
-        if j and j.active and j.hunt and j.hunt.found then who,name,role=o.lead(w),j.name,"Contract target"
+        if j and j.active and j.hunt and j.hunt.found then who,name,role=o.lead(w),j.name,if j.hunt.twist then "Protect him" else "Contract target"
         elseif rt.focus then who,name,role=rt.focus,j and j.name,"Contract target" end
         if not who then
             for _,a in ipairs(rt.actors or {}) do

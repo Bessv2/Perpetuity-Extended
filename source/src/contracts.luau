@@ -98,6 +98,7 @@ return function(C,cfg,S)
         if not j.active then return end
         if j.hunt then
             if not j.hunt.found then return S.hunts.reminder end
+            if j.hunt.twist then return j.name.." is in danger. Stop the people around him." end
             if j.scouted then return "Target identified and studied." end
             return "Target identified. Watch unseen for 5s at 18–85 m to study."
         end

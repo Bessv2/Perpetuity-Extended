@@ -1,4 +1,4 @@
-PERPETUITY EXTENDED   /   1.0.0 RC20
+PERPETUITY EXTENDED   /   1.0.0 RC24
 GTA VI Story Mode   /   Windows x64   /   Game build 1.0.2.1
 
 A standalone mod built on Perpetuity 0.5.16 by wShimp. You don't need the

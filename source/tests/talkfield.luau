@@ -10,7 +10,7 @@ local function test(name,f) local ok,e=pcall(f) assert(ok,name.." : "..tostring(
 local function same(a,b) if a~=b then error("expected "..tostring(b)..", got "..tostring(a),2) end end
 local function setup()
     local f={ents={me={x=0,y=0,z=0,hp=200},len={x=2,y=0,z=0,hp=400}},cams={},prompts={},notes={},tasks={},view=nil,los=true,labels=true,next=0,saves={}}
-    local w={t=100,rep=0,pending=0,options={},rng=1,job={uid=7,chapter=1,name=Targets[1].name,active=true,fee=900,hunt={found=true}}}
+    local w={t=100,rep=0,pending=0,options={gamePrompt=true},rng=1,job={uid=7,chapter=1,name=Targets[1].name,active=true,fee=900,hunt={found=true}}}
     f.w=w f.rt={me="me",x=0,y=0,z=0,pin=1,gpsJob=1} f.ui={}
     local e=f.ents
     local function native(n,_,a,b,c,d)
@@ -89,7 +89,8 @@ test("the prompt says Talk, only beside someone you can talk to",function()
     f.los=true f.rt.car="car" f.run() same(f.prompt(),nil)
     f.rt.car=nil f.ents.len.car=true f.run() same(f.prompt(),nil)
     f.ents.len.car=nil f.alarm=true f.run() same(f.prompt(),nil)
-    f.alarm=nil w.options.talkPrompts=false f.run() same(f.prompt(),nil)
+    f.alarm=nil w.options.gamePrompt=false f.run() same(f.prompt(),nil)
+    w.options.talkFocus=false f.run() same(f.prompt().text,"Talk","no way left to see it")
 end)
 test("pressing it counts once",function()
     local f=setup() f.run() f.prompt().done=true same(f.field.pressed(),true) same(f.field.pressed(),false) same(f.prompt(),nil)
@@ -177,7 +178,7 @@ test("every answer has its own sound",function()
 end)
 test("a calm gang member uses the same prompt, camera and leads list",function()
     local real=Campaign(C,Config)
-    local f=setup() local w=real.new(12) w.options={} w.rep=9 f.w=w
+    local f=setup() local w=real.new(12) w.options={gamePrompt=true} w.rep=9 f.w=w
     local site for i,b in ipairs(w.bases) do if b.owner=="M7" and not b.head.due then site=i break end end
     local p={uid=900,name="Ana Cole",trait="Bold",grudge=0}
     f.ents.ana={x=2,y=0,z=0,hp=200}

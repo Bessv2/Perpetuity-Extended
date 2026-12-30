@@ -87,11 +87,30 @@ return function(w,journal,rt,call,pos,hit)
         state.prone=was or w.t-state.proneAt>=(if writhe or state.recheck then .5 else 1.25)
         return state.prone
     end
+    -- Out of the fight. Someone bleeding out can crawl, and GTA often keeps
+    -- calling it combat, so neither puts them back in. Shooting or standing up does.
+    function R.out(h,a)
+        if a.outFor==h and a.outCheck and w.t>=a.outCheck and w.t-a.outCheck<.25 then return a.out==true end
+        if a.outFor~=h or (a.outCheck and w.t<a.outCheck) then a.outAt=nil a.out=nil end
+        a.outFor=h a.outCheck=w.t
+        if R.downed(h,a) then a.outAt=a.outAt or w.t a.out=true return true end
+        local signal=false
+        for _,n in ipairs({"PED::IS_PED_INCAPACITATED","TASK::IS_PED_IN_WRITHE","PED::IS_PED_FATALLY_INJURED","PED::_IS_PED_DYING","PED::_IN_DOWNED_MOTION_STATE"}) do
+            if call(n,"h->b",h)==true then signal=true break end
+        end
+        if not signal or call("PED::IS_PED_SHOOTING","h->b",h)==true or call("TASK::IS_PED_GETTING_UP","h->b",h)==true then
+            a.outAt=nil a.out=false
+            return false
+        end
+        a.outAt=a.outAt or w.t
+        a.out=w.t-a.outAt>=1
+        return a.out
+    end
     -- Conversation only. A stale combat flag needs a longer stillness check.
     -- Never use this evidence to clear a takeover defender.
     local settling="Stay close. Questioning starts when they settle."
     function R.canTalk(h,a,hurt)
-        if R.downed(h,a) then return true,true end
+        if R.downed(h,a) or (a and R.out(h,a)) then return true,true end
         if not a then return false end
         if a.proneAt then return false,false,settling end
         -- A hit from another gang is enough for the conversation hold.

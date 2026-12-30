@@ -17,7 +17,9 @@ return function(vise,log,show)
         return "$"..tostring(math.floor(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
     end
     G.dollars=dollars
+    local function people(n) return if n==1 then "the last man" else "the "..n.." men" end
     function G.paid(r)
+        if r.saved then return r.name.." is safe. Get clear. "..dollars(r.amount).." arrives in BuckMe at 9 AM." end
         return "Job done. Get clear. "..dollars(r.amount).." arrives in BuckMe at 9 AM."
     end
     local function near(h,rt)
@@ -57,6 +59,12 @@ return function(vise,log,show)
         if not j.active then
             return "offer","Kill "..j.name.." for "..dollars(j.fee)..". Take the job to start."
         end
+        if h.found and h.twist then
+            if away(h,rt) then return "back","Go back to "..h.label..". "..j.name.." is still in danger." end
+            local n=rt.captors or h.guards or 0
+            if n<1 then return "protect","Get to "..j.name.." and make sure he is safe." end
+            return "protect","Protect "..j.name..". Stop "..people(n).." around him."
+        end
         if h.found then
             if away(h,rt) then return "back","Go back to "..h.label.." and kill "..j.name.."." end
             if open(j,"study") and not j.scouted then
@@ -86,12 +94,14 @@ return function(vise,log,show)
         if id=="kill" and w.job.hunt.found and rt.talkable then text..=" Walk up and talk first if you want to hear them out." end
         local j=w.job
         local many=j.hunt.guards or 0
+        local safe=j.hunt.twist~=nil
+        local goal=(if safe then "Protect " else "Kill ")..j.name
         return {title="What to do",body=text,strip={
             {if id=="offer" then "Take the job" else "Job taken",if id=="offer" then "You are here" else dollars(j.fee).." agreed"},
             {"Search the area",j.hunt.label},
-            {"Kill "..j.name,if many==0 then "No guards expected" elseif many==1 then "Watch for one guard" else "Watch for "..many.." guards"},
+            {goal,if safe then "Stop the men around him" elseif many==0 then "No guards expected" elseif many==1 then "Watch for one guard" else "Watch for "..many.." guards"},
             {"Get clear","Paid at 9 AM"}},at=if id=="offer" then 1 elseif j.hunt.found then 3 else 2,
-            list={"Take the job for "..dollars(j.fee),"Search "..j.hunt.label,"Kill "..j.name,"Get clear, get paid at 9 AM"}}
+            list={"Take the job for "..dollars(j.fee),"Search "..j.hunt.label,goal,"Get clear, get paid at 9 AM"}}
     end
     local function post(text,seconds)
         local buf=buffer.create(#text+1)

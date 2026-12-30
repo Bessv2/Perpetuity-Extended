@@ -451,25 +451,20 @@ return function(C,S)
         local n=j.chapter
         if not n or n<=1 or n>=39 then return end
         local p=b.head
-        local late=n>=29
         if p.beat and p.beat>0 then
-            if late then return p.name..". I remember the view from the floor. I remember looking down at it." end
-            if n%2==1 then return "I see "..p.name.." has already had the pleasure of making your acquaintance. My condolences." end
-            return p.name.." got the better of you before. I have left the space for the date of payment blank."
+            if n%2==1 then return "You have met "..p.name.." before, and it went badly. Please don't go in the same way twice." end
+            return p.name.." got the better of you last time. I've gone over it, and I don't think you were expecting company. Expect it."
         elseif (p.escaped or 0)>0 then
-            if late then return p.name..". Still warm. The same name keeps coming through." end
-            if n%2==1 then return "There is a pencil mark beside "..p.name..". I use pencil when I have reason to doubt the outcome." end
-            return "I kept the carbon copy for "..p.name..". It seemed premature to throw it away."
+            if n%2==1 then return p.name.." got away once. I've watched the way out since then. It hasn't changed." end
+            return "I never closed the file on "..p.name..". I had a feeling I'd need it again."
         elseif w.lastReceipt and w.world-w.lastReceipt>=4*86400 then
-            if late then return "The days you were away are all dated the same. I have checked." end
-            return "It has been "..math.floor((w.world-w.lastReceipt)/86400).." days since I last paid you. For the first two I continued to set a place."
+            return "It has been "..math.floor((w.world-w.lastReceipt)/86400).." days. I had begun to look for you. I hope you were only resting."
         elseif n%3==0 and ledger(w,j.site) then
             local list=N.timeline(w,j.site)
             local old=list[2]
             if old and not old.name then old=list[3] end
             if old and old.name and old.uid~=p.uid then
-                return if late then "Under "..p.name.." I can still read "..old.name..". The paper is getting thin." else
-                    "My envelope for "..C.sites[j.site].label.." still says "..old.name..". I have crossed it out."
+                return "My file on "..C.sites[j.site].label.." still says "..old.name..". It's "..p.name.." now. They don't leave a chair empty for long."
             end
         end
     end

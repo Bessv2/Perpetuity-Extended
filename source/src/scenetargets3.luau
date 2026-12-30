@@ -6,7 +6,7 @@ local function D(line) return {line,note="Hear the offer",tone="money",to="deal"
 return {
     {name="Noel Baptiste",nodes={
         open={say="Two o'clock boat's full, but Gerald doesn't mind a quiet visit. He's the grouper. One eye. Very fair.",ask={
-            J("The wreck only appears when you point.","wreck"),{"Tell me about Gerald.",to="gerald"},{"No boat today, Noel.",to="none"}}},
+            J("Everyone looks left when you point.","wreck"),{"Tell me about Gerald.",to="gerald"},{"No boat today, Noel.",to="none"}}},
         gerald={say="He was here before me. I say good morning, he looks, he decides. He's never once been wrong about a passenger. What did you come to ask?",ask={
             {"What's down there besides Gerald?",to="wreck"},D("What does he think I'm worth?")}},
         none={say="Ah. Gerald went under the ledge this morning and wouldn't come out. I should have read that better.",ask={
@@ -27,10 +27,10 @@ return {
         open={say="Shut the door gently, please. This room's so quiet you can hear people make up their minds.",ask={
             J("There's a fourth voice on a recording.","fourth"),{"Why leave the breath in?",to="breath"},{"Then listen to me decide.",to="hear"}}},
         breath={say="Because it's the only part they didn't plan. You take the breath out and it's still the song, but nobody's singing it. You held yours just now.",ask={
-            {"A client says one voice is his.",to="fourth"},D("What would you pay for a few more?")}},
+            {"One voice on a tape never breathes.",to="fourth"},D("What would you pay for a few more?")}},
         hear={say="Left foot, coat sleeve, something heavy in the pocket. Yes. I heard you on the stairs, I hoped you were the piano tuner.",ask={
             {"I'm here about a voice.",to="fourth"},D("Then make me an offer, quietly.")}},
-        fourth={say="It was a meeting. Three people talk, and the fourth only says yes. The client says it's him. It isn't. It never breathes in.",ask={
+        fourth={say="It was a meeting. Three people talk, and the fourth only says yes. They told me he was in the room. He wasn't. He never breathes in.",ask={
             L("So where did it come from?","fourth","machine"),
             L("Ernesto Gil's machines?","fourth","gil","lead:voices"),
             {"Did you tell him that?",to="told"}}},
@@ -82,16 +82,16 @@ return {
         again="I knew you on the stairs. You've gone lighter on the left."},
     {name="Benny Soto",nodes={
         open={say="Red light's on, so come in quick or not at all. If your grandma's in it, the copy's free.",ask={
-            J("You sold a private film. Thousands.","reels"),{"Why free for grandmothers?",to="gran"},{"Leave the light on, Benny.",to="light"}}},
+            J("The same party, in every window.","reels"),{"Why free for grandmothers?",to="gran"},{"Leave the light on, Benny.",to="light"}}},
         gran={say="They watch it. Everybody else puts it in a drawer. I got a lady wears hers out twice a year. So what'd I develop that I shouldn't have?",ask={
             {"One afternoon, thousands of times.",to="reels"},D("What do you keep in the other drawer?")}},
         light={say="You ever notice nobody looks guilty in red? It's why I like it in here. Say it, then.",ask={
-            {"A man's private afternoon.",to="reels"},D("Say a number instead.")}},
-        reels={say="Private? It's a birthday party. Kids, a dog, a sprinkler. An office ordered two thousand prints. I thought, that's a big family.",ask={
+            {"The same party on every street.",to="reels"},D("Say a number instead.")}},
+        reels={say="It's a birthday party. Kids, a dog, a sprinkler. An office ordered two thousand prints. I thought, that's a big family.",ask={
             L("What did they need them for?","reels","homes"),
             L("Were they sent to empty houses?","reels","empty","lead:early"),
-            {"You didn't ask the client?",to="client"}}},
-        client={say="I did after. He cried. He's the kid with the hose. He doesn't want money, he wants people to stop having his birthday.",ask={
+            {"You didn't ask the family?",to="family"}}},
+        family={say="I did after. He cried. He's the kid with the hose. He doesn't want money, he wants people to stop having his birthday.",ask={
             L("Who's having it, Benny?","reels","homes"),D("And what did two thousand birthdays pay?")}},
         homes={say="They run it in the front window of a house that's for sale. From the street it's a happy family. It's the same family on every block. I can stop. Let me stop.",ask="ending"},
         empty={say="How'd you know? They run it in the window. From the street it's a happy family. Same one, every block, all of them empty. I can stop. Let me stop.",ask="ending"},
@@ -101,26 +101,26 @@ return {
         again="You let the light in. It's all right. It was only a boat."},
     {name="Leonard Byrd",nodes={
         open={say="Shoes off if you're near the muslin. It's a six-pound sitter at four, and she'll know.",ask={
-            J("A client paid to be taken out twice.","twice"),{"You iron for a baby?",to="iron"},{"Your four o'clock will have to wait.",to="wait"}}},
+            J("Someone paid to be taken out twice.","twice"),{"You iron for a baby?",to="iron"},{"Your four o'clock will have to wait.",to="wait"}}},
         iron={say="It's the first thing they'll ever be seen lying on. You don't want it creased. Somebody did it for you once. What did you come about?",ask={
             {"A picture with a man missing.",to="twice"},D("What would you pay to make four o'clock?")}},
         wait={say="She won't. Nobody's ever been late to being born that I've met. Say what you've come to say, I'll keep ironing.",ask={
             {"Someone paid you to be removed.",to="twice"},D("Then make it worth being quick.")}},
-        twice={say="The first time I took him out, he came back. New print, same negative, there he was at the end of the row. It's a picture from before he was born.",ask={
-            L("How can that be?","portrait","gap"),
+        twice={say="He paid me to take him out of a photograph. A month later he paid again. Somebody had found another print. He was very calm about it.",ask={
+            L("What kind of photograph?","portrait","gap"),
             L("Did he turn up at weddings, too?","portrait","guest","lead:guest"),
             {"So you charged him again.",to="again2"}}},
         again2={say="I offered it back. He said keep it, he'd rather have paid. I've had grieving people be less careful with me.",ask={
             L("Who's in the picture, Leonard?","portrait","gap"),D("Then I'll take what he left.")}},
-        gap={say="A row of men on some office steps, 1931. He's in the middle, not a day younger. The rest have name cards. His is blank. I'd like to go wash my hands.",ask="ending"},
-        guest={say="You've seen him as well? Oh, thank goodness. It's men on office steps, 1931. He's in the middle, not a day younger. His name card's blank. Let me go home.",ask="ending"},
+        gap={say="A row of men on some office steps, thirty years back. He's in the middle, in a good coat. The rest have name cards. His is blank. I'd like to go wash my hands.",ask="ending"},
+        guest={say="You've seen him as well? Oh, thank goodness. It's men on office steps, thirty years back. He's in the middle, in a good coat. His name card's blank. Let me go home.",ask="ending"},
         deal={say="{deal}. It's both times he paid. I haven't liked having it near the babies.",ask="ending"}},
         free="Stand there a moment. No, I won't take it. I just wanted to see you in good light.",
         paid="Good. It can be blank, where that was.",
         again="She slept through the whole sitting. You'd have liked her."},
     {name="Jules Mercer",nodes={
         open={say="Ever wonder where a tube goes? Nobody does. They put the money in, whoosh, and they trust me. Mind the mouse.",ask={
-            J("The bank found a third end.","third"),{"What's the mouse for?",to="mouse"},{"I've stopped trusting you.",to="trust"}}},
+            J("You found out where a tube goes.","third"),{"What's the mouse for?",to="mouse"},{"I've stopped trusting you.",to="trust"}}},
         mouse={say="Tests the bends. Bernice. If she comes out facing forward, it's a good tube. She's never been lost. Well. Once.",ask={
             {"Down the third end?",to="third"},D("What would you pay to get her home?")}},
         trust={say="That's fair. I wouldn't have either, after the mouse went. She came back with a paper clip on her tail.",ask={
@@ -139,7 +139,7 @@ return {
         again="Bernice went round four times while you thought. She's not tired."},
     {name="Quentin Green",nodes={
         open={say="Don't squeeze it. Press by the stem. If it gives, it's ready. Works on people, I've found.",ask={
-            J("Your scales are off.","scales"),{"You used to sort for your father.",to="father"},{"I'm ready now.",to="ready"}}},
+            J("Your fruit gets lighter on the road.","scales"),{"You used to sort for your father.",to="father"},{"I'm ready now.",to="ready"}}},
         father={say="Twelve years. He'd stand behind me and never say well done. He'd just take away the bad one I missed. I own it all now, and I still wait for his hand.",ask={
             {"What would he say about the scales?",to="scales"},D("What would he pay for you?")}},
         ready={say="You don't give at all. That's not ripe, that's wood. Is it about the short crates?",ask={

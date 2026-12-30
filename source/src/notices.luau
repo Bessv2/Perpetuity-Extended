@@ -4,6 +4,8 @@ local Theme=Theme or require("./theme")
 local N={}
 local sounds={menu=.3,contract=.68,promotion=.82,death=.15,betrayal=.65,revenge=.68,event=.5,
     talkopen=.3,talkmove=.045,talkpick=.13,talkclose=.22,talklead=.52,talkdeal=.6,talkno=.2}
+-- What John hears about on his own. His text takes the place of the card.
+N.gang={Turf=true,Dispute=true,Raid=true,Succession=true,Wire=true}
 local priority={contract=7,betrayal=6,revenge=5,death=4,promotion=3,event=2}
 local function play(vise,w,s,key)
     if not vise.audio or not vise.audio.play or w.options.sounds==false then return end
@@ -101,7 +103,7 @@ local function collect(w,rt,s,notify)
         for i=stop-1,1,-1 do
             local e=news[i]
             local k,text=e.who,e.text
-            if not text or text=="" or text:find(" was spotted ",1,true) then continue end
+            if not text or text=="" or text==rt.texted or text:find(" was spotted ",1,true) then continue end
             if k=="Death" then
                 -- A previous escape can make an ordinary member newsworthy.
                 -- The journal records their actual post before succession.

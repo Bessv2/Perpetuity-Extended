@@ -450,18 +450,13 @@ local function paint(ui,v,angle)
     if v.tabs then
         keycap("Up / Down","Change tab") keycap(confirm,"Open "..tabs[v.tab],true)
     elseif v.inbox then
-        if v.pane=="payment" then keycap(confirm,"Review payment",true)
-        elseif v.pane=="review" then
-            keycap(if v.secondarySelected then "Left" else confirm,v.paid,not v.secondarySelected)
-            keycap(if v.secondarySelected then confirm else "Right",v.retry,v.secondarySelected==true)
-        elseif v.pane=="text" then
+        if v.pane=="text" then
             keycap("Up / Down",if v.scroll.last>0 then "Scroll" else "Move") keycap("Left","Jobs")
             if v.primary then keycap(confirm,"Answer",true) end
         elseif v.pane=="actions" then
             keycap("Left / Right","Choose") keycap("Up",if v.scroll.last>0 then "Read the letter" else "Tabs")
         elseif v.pane=="list" then keycap("Up / Down","Job") keycap("Right",if v.primary then "Answer" else "Read the letter")
         elseif v.total>0 then keycap("Up","Jobs") end
-        if v.review and v.pane~="payment" and v.pane~="review" then keycap("Down",v.review) end
     else
         if v.atlas then
             if v.atlas.selectedSite then keycap("Up / Down","Site") keycap("Right","Owners")

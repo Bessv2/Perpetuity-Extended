@@ -3,7 +3,6 @@
 -- he strolls as he always did. Only the target and his guards are touched.
 -- g.held: he is talking to you. g.resume: the talk is over, pick up again.
 -- o: call, exists, dead, pos, street(x,y) -> z,x,y, wander(h,where), pose(h,name,ms) -> ok
-local none=string.rep("\0",16)
 local busy={"stand_cellphone","stand_wait","stand_checkmap"}
 local watch={"stand_guard_unarmed","stand_armscrossed_gangvibe"}
 return function(o)
@@ -13,6 +12,9 @@ return function(o)
     local function lead(g) for _,a in ipairs(g.actors) do if a.h==g.lead and living(a) then return a end end end
     local function stroll(a,p) o.wander(a.h,{x=p.x,y=p.y,z=p.z,radius=2.2,min_length=1.2,time_between_walks=10}) end
     local function pose(a,list,n,p) if not o.pose(a.h,list[n%#list+1],240000) then stroll(a,p) end end
+    -- Strolling around a spot gets him there on foot. GTA's order to reach a
+    -- place by any means takes the nearest car, and that was usually yours.
+    function R.go(h,x,y,z) o.wander(h,{x=x,y=y,z=z,radius=1.5,min_length=.5,time_between_walks=30,keep_blocking=true}) end
     -- A walkable spot about r meters from his seat, on the same level.
     local function spot(g,angle,r)
         local s,h=g.anchor,g.hunt
@@ -51,10 +53,28 @@ return function(o)
         local l,a=g.life,lead(g)
         l.walking=p l.at=t l.checkAt=t+9 l.sitAt=nil
         l.x,l.y=o.pos(a.h)
-        call("TASK::TASK_GO_TO_COORD_ANY_MEANS","h,v3,f32,h,u64,u32,f32->",a.h,p.x,p.y,p.z,1,none,0,0,-1)
+        R.go(a.h,p.x,p.y,p.z)
         guards(g,function(b,n)
             if not l.along or l.along==b.h then call("TASK::TASK_GO_TO_ENTITY","h,h,i32,f32,f32->",b.h,a.h,120000,2.4+n*.8,1.1) end
         end)
+    end
+    -- Whoever still gets into a car is taken back out, and carries on walking.
+    function R.onFoot(g,t)
+        if not g.life or g.alert or g.ended or g.released then return end
+        local empty=string.rep("\0",16)
+        for _,a in ipairs(g.actors) do if living(a) then
+            local function at(n,flag) local v=call(n,"h,b->h",a.h,flag) return type(v)=="string" and #v==16 and v~=empty and o.exists(v)~=false end
+            local inside=at("PED::GET_VEHICLE_PED_IS_USING",false)
+            if inside or at("PED::GET_VEHICLE_PED_IS_ENTERING",false) then
+                if inside then call("TASK::CLEAR_PED_TASKS_IMMEDIATELY","h,b,b->",a.h,false,false) else call("TASK::CLEAR_PED_TASKS","h,b->",a.h,false) end
+                if o.log then o.log("Kept on foot / "..(if a.h==g.lead then "target" else "guard")) end
+                if a.h==g.lead then
+                    local x,y,z=o.pos(a.h)
+                    if g.life.walking then walk(g,g.life.walking,t) elseif z then stroll(a,{x=x,y=y,z=z}) end
+                elseif g.life.walking and lead(g) then call("TASK::TASK_GO_TO_ENTITY","h,h,i32,f32,f32->",a.h,g.lead,120000,2.4,1.1)
+                else pose(a,watch,1,a.p) end
+            end
+        end end
     end
     -- Back to their posts after stepping up to you.
     function R.regroup(g,t)

@@ -90,6 +90,8 @@ function K.free(w,chapter)
     return r and r:match("|(%a+)$")
 end
 function K.kept(w,chapter) drop(state(w),"free",chapter) end
+-- saved: he lived because of you. lost: he died after John had warned you.
+function K.closed(w,chapter,how) local k=state(w) drop(k,"free",chapter) add(k,"free",chapter.."|"..how) end
 function K.letGo(w,chapter,paid)
     local k=state(w)
     drop(k,"free",chapter)

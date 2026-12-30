@@ -182,6 +182,8 @@ return function(C,NPC,rt,call,exists,dead,pos,walkable,log,tough)
             if type(old)~="number" or old<aim then call("PED::SET_PED_ACCURACY","h,i32->",h,aim) end
         end
         for _,k in ipairs({7,8,65}) do call("PED::SET_PED_COMBAT_ATTRIBUTES","h,i32,b->",h,k,k==7) end
+        -- 19 commandeer vehicles, 115 use a vehicle: yours is parked right there.
+        for _,k in ipairs({19,115}) do call("PED::SET_PED_COMBAT_ATTRIBUTES","h,i32,b->",h,k,false) end
         call("PED::SET_PED_FLEE_ATTRIBUTES","h,i32,b->",h,0,false)
         NPC.set_ambient_wander(h,{x=p.x,y=p.y,z=p.z,radius=2.2,min_length=1.2,time_between_walks=10})
     end

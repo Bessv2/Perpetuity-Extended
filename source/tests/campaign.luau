@@ -358,15 +358,27 @@ test("Rejections, unavailable bank and full account keep earnings queued",functi
     deposit(s,w,due)
     assert(w.banked==due and w.pending==0)
 end)
-test("Uncertain or mismatched results need manual review and never auto-replay",function()
-    for _,paid in ipairs({true,false}) do
+test("Interrupted submissions settle once across reloads, later income and duplicate replies",function()
+    for _,r in ipairs({{status="uncertain"},{status="paid",before=10,after=11,amount=500},
+            {status="rejected",amount=0,before=25,after=26},{status="uncertain",before=1999999}}) do
         local s,w,due=earning()
         local q=s.requestPayment(w,saved)
         assert(s.paymentResult(w,{id=q.id+1,status="paid",before=0,after=due,amount=due})=="ignored")
-        assert(s.paymentResult(w,{id=q.id,status="paid",before=10,after=due+1,amount=due})=="uncertain")
-        assert(w.transfer and not s.requestPayment(w,saved) and w.pending==due)
-        s.review(w,paid) s.review(w,paid)
-        assert(not w.transfer and w.pending+w.banked==due and w.banked==(if paid then due else 0))
+        assert(w.transfer and w.pending==due)
+        r.id=q.id
+        assert(s.paymentResult(w,r)=="sent" and s.review==nil)
+        s.finishPayment(w)
+        assert(not w.transfer and w.pending==0 and w.banked==due and not w.receipt)
+        w=Mail.storage(w) Mail.restore(w)
+        assert(s.valid(w) and not w.transfer and w.pending==0 and w.banked==due)
+        local duplicate={id=q.id,status="paid",amount=due,before=0,after=due}
+        assert(s.paymentResult(w,duplicate)=="ignored" and not s.requestPayment(w,saved))
+        w.pending=83
+        clock(s,w,MORNING+DAY)
+        local later=assert(s.requestPayment(w,saved))
+        assert(later.id>q.id and later.amount==83 and s.paymentResult(w,duplicate)=="ignored")
+        assert(s.paymentResult(w,{id=later.id,status="paid",amount=83,before=100,after=183})=="paid")
+        assert(w.pending==0 and w.banked==due+83 and w.receipt.amount==83)
     end
 end)
 test("Partial deposit at the cap and later refill are credited exactly once",function()
@@ -613,22 +625,22 @@ test("Only a confirmed visit spends the rival, notice and clash cooldowns",funct
     w.t+=2 clash()
     assert(w.nextClash==w.t+cfg.clashGap)
 end)
-test("Spontaneous encounters wait two minutes initially, preserve tension in fights and recur after 201–270 seconds",function()
+test("Spontaneous encounters wait eight minutes initially, preserve tension in fights and recur after 13–18 minutes",function()
     local s,cfg=setup()
     local w=s.new(1948)
-    assert(w.encounterAt==120)
-    for _=1,120 do s.update(w,1,0,0,false,false,false) end
+    assert(w.encounterAt==480)
+    for _=1,480 do s.update(w,1,0,0,false,false,false) end
     assert(w.tension>=w.fire and w.t>=w.encounterAt)
     local held=w.tension
     for _=1,45 do s.update(w,1,0,0,false,true,false) end
     assert(w.tension==held)
     local pending=s.event(w,10,12,4,nil,nil,false,true,false,true)
     w.event=nil pending()
-    assert(w.tension==held and w.encounterAt==120)
+    assert(w.tension==held and w.encounterAt==480)
     s.event(w,10,12,4,nil,nil,false,true)
     local gap=w.encounterAt-w.t
-    assert(w.tension==cfg.afterEvent and gap>=201 and gap<=270)
-    for _=1,270 do s.update(w,1,0,0,false,false,false) end
+    assert(w.tension==cfg.afterEvent and gap>=804 and gap<=1080)
+    for _=1,1080 do s.update(w,1,0,0,false,false,false) end
     assert(not w.event and w.tension>=w.fire and w.t>=w.encounterAt)
 end)
 test("A distant war allows the remaining free gang to visit, a local battle does not",function()
@@ -1184,19 +1196,33 @@ test("A prior Kingpin remark cannot replace the Cigar Import brief on resume",fu
     assert(#w.news==1 and w.news[1].text:find("Kingpin Bowling",1,true))
     assert(w.job.active and w.job.note==Mail.preview(3) and catalog.sites[job.site].storefront=="Palmis Liquor")
 end)
-test("All 100 letters have distinct signatures and only the 49th reply goes out",function()
-    local seen={}
+test("All 100 letters have three parts and John signs each one",function()
     for key=1,100 do
         local letter=Mail.read(key)
         for i=1,4 do assert(type(letter[i])=="string" and letter[i]:find("%S"),"Missing text in letter "..key) end
-        assert(not seen[letter[4]],"Repeated signature in letter "..key)
-        seen[letter[4]]=true
-        if key==98 then
-            assert(letter.outgoing==true and letter.echo=="John Dog")
-            assert(Mail.preview(key)=="John emerges from John.")
-            assert(letter[4]=="I,\nWe,\nJohn,\nwill be here waiting.")
-        else assert(not letter.outgoing and not letter.echo) end
+        assert(letter[4]=="John Dog" and #Mail.preview(key)<=77)
     end
+end)
+test("A save from before the new story keeps its job and money and loses the old words",function()
+    local s=setup({hunts=true})
+    local w=s.new(91)
+    for n=1,42 do
+        s.offer(w) if n==42 then break end
+        assert(s.accept(w)) assert(s.completeHunt(w,w.job)) w.world=w.offerWorld
+    end
+    assert(w.job.chapter==42 and w.job.name=="Owen Frost")
+    w.tale=nil w.job.name="Owen Finch" w.job.note="Old words." w.dogNotes="~3|Old words." w.echoPending=true
+    if w.reply then w.reply.text="Old words." end
+    w.dogLedger=(w.dogLedger or "").."~42|205|900|2|0|Owen Finch"
+    local copy=Mail.storage(w) local paid=w.pending
+    assert(not s.valid(copy),"the old name must be the thing that is fixed")
+    Mail.restore(copy)
+    assert(s.valid(copy) and copy.job.name=="Owen Frost" and copy.job.fee==w.job.fee and copy.pending==paid and copy.jobs==w.jobs)
+    assert(copy.job.note==Mail.preview(83) and not copy.dogNotes and not copy.echoPending and copy.dogLedger:find("Owen Frost",1,true) and not copy.dogLedger:find("Finch",1,true))
+    if copy.reply then assert(copy.reply.text==Mail.preview(copy.reply.chapter*2)) end
+    local news={{who="John Dog",text="The gods."},{who="Contracts",text="Owen Finch / Pier. $900."},{who="John Dog / Aftermath",text="Old."},{who="Ledger",text="Paid."}}
+    Mail.retell(copy,news) assert(#news==2 and news[1].text=="Owen Frost / Pier. $900." and news[2].who=="Ledger")
+    copy.tale=2 table.insert(news,{who="John Dog",text="New."}) Mail.retell(copy,news) assert(#news==3)
 end)
 
 test("Old saves start at chapter one and retain accepted work and earnings",function()

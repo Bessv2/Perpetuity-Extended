@@ -11,13 +11,12 @@ local function setup()
     f.away=Departure({exists=function(h) return e[h]~=nil end,dead=function(h) return e[h].dead==true end,
         pos=function(h) return e[h].x,e[h].y,e[h].z end,
         street=function(x,y) if f.street then return 0,x,y end end,
-        wander=function(h) f.tasks[h]={"wander"} end,
+        wander=function(h,w) if w then f.orders+=1 f.tasks[h]={"walk",w.x,w.y,w.z} else f.tasks[h]={"wander"} end end,
         call=function(n,_,a,b,c,d,s)
             n=n:match("::(.+)")
             if n=="IS_ENTITY_ON_SCREEN" then return f.seen end
             assert(e[a] and not e[a].dead,"task on a body") f.orders+=1
-            if n=="TASK_GO_TO_COORD_ANY_MEANS" then f.tasks[a]={"walk",b,c,d,s}
-            elseif n=="TASK_GO_TO_ENTITY" then f.tasks[a]={"follow",b}
+            if n=="TASK_GO_TO_ENTITY" then f.tasks[a]={"follow",b}
             else error("unknown "..n) end
         end})
     -- walk: metres a second for whoever has an order to go somewhere.
@@ -37,7 +36,7 @@ local function setup()
 end
 test("the target walks away from you and the guards go along",function()
     local f=setup() f.away.start(f.g,f.rt,f.t)
-    same(f.tasks.len[1],"walk") assert(f.tasks.len[2]>80,"not away from you") same(f.tasks.len[5],1)
+    same(f.tasks.len[1],"walk") assert(f.tasks.len[2]>80,"not away from you")
     same(f.tasks.g1[1],"follow") same(f.tasks.g1[2],"len") same(f.tasks.g2[1],"follow")
 end)
 test("nobody disappears in front of you, and everybody does once out of sight",function()

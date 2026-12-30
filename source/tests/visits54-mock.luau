@@ -2569,6 +2569,7 @@ end)()
 return nav,npc,input,gameKit end
 -- Native boundary test. The real VISE director and navigation library use an in-memory world.
 local cfg=table.clone(Settings)
+cfg.breather=0 -- every scene in a row
 cfg.startupSeconds=0 -- Existing scenarios assume immediate free roam. See startup.luau.
 cfg.arrivalQuiet=0 -- These fixtures teleport to stage encounters. See encounters54.luau for travel pacing.
 cfg.hunts=false -- Original operation campaign regression harness. hunt5 uses release settings.
@@ -3094,7 +3095,7 @@ local refugee=raise("Defection")
 local id=refugee.person
 local b=w.bases[refugee.site]
 assert(b.head.uid~=id)
-advance(1,"H") advance(53)
+advance(1,"U") advance(53)
 assert(S.peaceful(id) and w.displaced and w.displaced[#w.displaced].defected,"shelter")
 finish()
 local row={uid=id,owner=b.owner,status="Met",role="Defector"}

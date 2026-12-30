@@ -3046,6 +3046,8 @@ local rtView={scene=zone,actors={}}
 local function readCard(d)
     return siteUI.card(w,rtView,World,S,cfg,d or 20)
 end
+assert(not readCard(100) and not readCard(),"a quiet visit shows no panel")
+zone.alert=true
 assert(not readCard(100) and readCard().remaining==nil)
 local other=if zone.owner=="M7" then "S4S" else "M7"
 rtView.actors={
@@ -3062,7 +3064,7 @@ for _,size in ipairs({{1280,720},{2560,1440},{3440,1440},{1024,768}}) do
     sw,sh=size[1],size[2]
     drawn={}
     draw(fake.ui,{siteCard=card})
-    sees("2 defenders left")
+    sees("2 left, 1 down")
 end
 local oldClaim,oldWar=w.claim,w.war
 w.claim={site=3,guards={{uid=7000},{uid=7001,dead=true},{uid=7002,down=true}}}
@@ -3072,7 +3074,7 @@ assert(readCard().action=="Takeover 100%" and readCard().remaining==0)
 w.claim.tasks="2/3"
 assert(readCard().action=="Objectives 2/3")
 w.claim=nil
-w.war={site=3,attacker=other,wave=12,defeated=3}
+w.war={site=3,attacker=other,wave=12,defeated=3,ends=w.t+65}
 zone.battle=other
 zone.raiders=6
 zone.priorLosses=1
@@ -3085,13 +3087,16 @@ rtView.actors={
     {role="raider",owner=other,killed=true},{role="raider",owner=other},
 }
 card=readCard(140)
-assert(card.action=="Turf war" and card.attackers==2 and card.remaining==1 and card.incoming==5)
+assert(card.action=="Turf war 1:05" and card.attackers==2 and card.remaining==1 and card.incoming==5)
 assert(card.status=="Leader wounded")
 local labels={}
 local function noop() end
 siteUI.draw(card,function(size) return size end,function(str) return #str*8 end,noop,noop,noop,
     function(str) labels[str]=true end,{draw=noop},{})
 assert(labels["2 raiders standing"] and labels["1 defender standing"] and labels["5 incoming"])
+assert(labels["1 down, 2 dead"] and labels["1 down, 0 dead"],"the tracker hides who is down")
+w.war.ends=w.t-20 zone.left=40
+assert(readCard().action=="Last minute 0:40","zero looked like a stopped clock")
 rtView.actors[5].prone=nil
 assert(readCard().attackers==3 and readCard().incoming==5)
 w.war.leaderDown=true

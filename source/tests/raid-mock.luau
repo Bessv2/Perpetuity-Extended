@@ -3239,8 +3239,121 @@ assert(invaders[opponents[defender]],"defender did not resume the raid")
 print("PASS Chatfield / Crew defends against Other Criminals during Final Chapter raid without a bodyguard, personal sight or collateral wave losses")
 -- A vanished handle is not a casualty, even after every visible post dies.
 battle.ends=w.t+.1
+local function copy(v) if type(v)~="table" then return v end local c={} for k,x in pairs(v) do c[k]=copy(x) end return c end
+local kept=copy(w.bases[ix])
 entities[guard]=nil
 for h,row in pairs(posts) do if h~=guard then row.dead=true end end
 advance(12)
 assert(w.war==battle and battle.lost==4 and w.bases[ix].owner=="Crew","streaming loss decided a live raid")
+-- At zero the fight gets a last minute. It can't stay on screen forever.
+advance(600)
+assert(w.war~=battle,"the turf war outlived its clock")
+-- Shot in the legs, bleeding out and still "in combat": out of the fight.
+for h in pairs(entities) do if h~=p then entities[h]=nil end end
+player.x+=500 advance(20)
+w.bases[ix]=kept
+w.war=nil w.plan=nil w.claim=nil advance(20)
+before=ids
+battle={site=ix,uid=w.bases[ix].head.uid,attacker="FinalChapter",ends=w.t+300,defeated=0,lost=0}
+w.war=battle
+player.x,player.y,player.z=site.x,site.y-44,site.z
+advance(400)
+assert(w.war==battle and battle.released==battle.wave)
+-- One goes down first. The mod says what that means, and a kick ends it.
+local finished,kicked,blow
+local health=150
+local earlier=fake.native.call
+fake.native.call=function(name,sig,a,b,...)
+    if name=="ENTITY::SET_ENTITY_HEALTH" and b==0 then finished=a entities[a].dead=true return end
+    if name=="ENTITY::GET_ENTITY_HEALTH" and a==kicked then return health end
+    if name=="PED::IS_PED_IN_MELEE_COMBAT" and a==p then return blow==true end
+    return earlier(name,sig,a,b,...)
+end
+for n=before+1,ids do
+    local id=string.format("%016d",n)
+    local row=entities[id]
+    if row and table.find(World.groups.FinalChapter.models,row.model) then kicked=id row.down=true row.fighting=true row.hurt=p row.source=p break end
+end
+w.options.alerts=true
+advance(14)
+assert(table.concat(drawn," "):find("right mouse",1,true),"nobody said what to do with someone on the floor / "..table.concat(drawn," / "))
+assert(w.war==battle and battle.defeated==0 and not finished,"finished without being touched")
+for _=1,8 do health-=5 advance(2) end
+assert(not finished,"bleeding out was taken for a kick")
+blow=true health-=20 advance(6)
+assert(finished==kicked and battle.defeated==1,"a kick did not finish it")
+local fallen=1
+for n=before+1,ids do
+    local row=entities[string.format("%016d",n)]
+    if row and not row.dead and table.find(World.groups.FinalChapter.models,row.model) then
+        fallen+=1
+        row.down=true row.fighting=true row.hurt=p
+    end
+end
+assert(fallen==battle.wave)
+advance(24)
+assert(not w.war and battle.defeated==1 and w.bases[ix].owner=="Crew","wounded raiders kept the turf war open")
+print("PASS wounded raiders end a turf war, and zero on the clock does too")
+-- Played on 2026-12-30: most are dead, one is down, one body the game took away.
+for h in pairs(entities) do if h~=p then entities[h]=nil end end
+fake.native.call=earlier
+player.x+=500 advance(20)
+w.bases[ix]=copy(kept)
+w.war=nil w.plan=nil w.claim=nil advance(20)
+before=ids
+battle={site=ix,uid=w.bases[ix].head.uid,attacker="FinalChapter",ends=w.t+300,defeated=0,lost=0}
+w.war=battle
+player.x,player.y,player.z=site.x,site.y-44,site.z
+advance(400)
+assert(w.war==battle and battle.released==battle.wave)
+local group={}
+for n=before+1,ids do
+    local id=string.format("%016d",n)
+    local row=entities[id]
+    if row and table.find(World.groups.FinalChapter.models,row.model) then table.insert(group,id) end
+end
+assert(#group==battle.wave)
+for n,id in ipairs(group) do
+    if n==1 then entities[id].down=true entities[id].hurt=p
+    elseif n==2 then entities[id]=nil
+    else entities[id].hurt=p entities[id].dead=true end
+end
+advance(24)
+assert(not w.war and w.bases[ix].owner=="Crew","a body that vanished kept the turf war open")
+print("PASS dead, down and vanished raiders together end a turf war")
+-- A site between leaders: everyone out, one of them by you, and the crew can have it.
+for h in pairs(entities) do if h~=p then entities[h]=nil end end
+fake.native.call=earlier
+w.war=nil w.plan=nil w.claim=nil w.warAt=w.t+1e6
+player.x+=900 advance(20)
+do
+    local i=29
+    local c=World.sites[i]
+    local b=w.bases[i]
+    S.successor(w,i,b.head.uid)
+    local due=b.head.due
+    assert(due and S.vacantPost(w,i))
+    player.x,player.y,player.z=c.x,c.y-42,c.z
+    advance(8)
+    assert(not w.claim,"an empty lot counted as cleared")
+    local post={}
+    for n=1,3 do
+        local model=World.groups[b.owner].models[2+n%2]
+        local q={source="game_hook",x=c.x+(n-1)*5,y=c.y,z=c.z,model=model,original_model=model}
+        assert(hook(q)==nil)
+        post[n]=string.format("f%015d",n)
+        entities[post[n]]={x=q.x,y=q.y,z=q.z,model=model}
+    end
+    advance(40)
+    assert(not w.claim)
+    entities[post[1]].hurt=p entities[post[1]].dead=true advance(5) assert(not w.claim,"two are still standing")
+    entities[post[2]].hurt=p entities[post[2]].down=true advance(14) assert(not w.claim,"one is still standing")
+    entities[post[3]].hurt=p entities[post[3]].dead=true advance(6)
+    local cl=assert(w.claim,"cleared, and nothing happened")
+    assert(cl.vacant and S.odds(cl)==math.round(cfg.takeoverFloor/2)+9,S.odds(cl))
+    cl.roll=1
+    player.x+=450 advance(14)
+    assert(not w.claim and b.owner=="Vacant" and b.vacantUntil,"the crew never got it")
+end
+print("PASS a site without a leader is taken once everyone is down or dead")
 unload("removed")

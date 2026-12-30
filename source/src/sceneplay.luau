@@ -10,11 +10,11 @@ local stages={
     Wounded={"sit_ground_exhausted"},
 }
 local prompts={
-    Extortion="Challenge the collector on foot within 9 m. H / D-pad Left",
-    Execution="Warn the captive on foot within 10 m. H / D-pad Left",
+    Extortion="Challenge the collector on foot within 9 m. Hold {hold}",
+    Execution="Warn the captive on foot within 10 m. Hold {hold}",
     Deal="Listen in for 3 seconds. Stay 3 to 10 m from the dealer.",
-    Defection="Offer protection on foot within 5 m. H / D-pad Left",
-    Wounded="Give first aid on foot within 3 m. H / D-pad Left",
+    Defection="Offer protection on foot within 5 m. Hold {hold}",
+    Wounded="Give first aid on foot within 3 m. Hold {hold}",
 }
 local function alive(c,h)
     return h and h~=c.rt.me and c.exists(h) and c.dead(h)==false
@@ -38,8 +38,8 @@ end
 local function close(c,h,meters)
     return not c.rt.car and gap(c,h)<=meters and clearView(c,h)
 end
-local function help(c,h,meters)
-    return close(c,h,meters) and c.pressed("H","DPAD_LEFT")
+local function help(c,h,meters,kind)
+    return close(c,h,meters) and c.pressed(kind)
 end
 local function follow(c,h,target,meters,speed)
     c.call("TASK::TASK_GO_TO_ENTITY","h,h,i32,f32,f32->",h,target,16000,meters,speed)
@@ -72,6 +72,7 @@ local function removePrompt(c,p)
     p.card=nil
 end
 local function cue(c,p,title,body,seconds)
+    body=body:gsub("{hold}",c.hold or "LT or right mouse")
     if not c.w.options.alerts then
         removePrompt(c,p)
         return
@@ -210,7 +211,7 @@ local function rescue(c,v,p,t)
         local source=c.call("PED::GET_PED_SOURCE_OF_DEATH","h->h",h)
         hit=source==c.rt.me or (c.rt.car and source==c.rt.car)
     end
-    if not p.warned and (hit or (not leadDown and (if execution then help(c,b,10) else help(c,h,9)))) then
+    if not p.warned and (hit or (not leadDown and (if execution then help(c,b,10,p.kind) else help(c,h,9,p.kind)))) then
         p.warned=t
         leave(c,b,h)
         releaseWatch(c,v)
@@ -263,7 +264,7 @@ local function rescue(c,v,p,t)
         -- or claim a death unless the director observed it.
         if not p.attack then
             p.attack=t
-            cue(c,p,"Execution attempt","Stop the attacker or warn the captive within 10 m. H / D-pad Left",7)
+            cue(c,p,"Execution attempt","Stop the attacker or warn the captive within 10 m. Hold {hold}",7)
         end
         if t-p.attack>=20 then
             c.call("TASK::CLEAR_PED_TASKS","h,b->",h,true)
@@ -306,7 +307,7 @@ local function firstAid(c,v,p,t)
         return false
     end
     if not p.accepted then
-        if not help(c,h,3) then return false end
+        if not help(c,h,3,p.kind) then return false end
         p.accepted=t
         cue(c,p,"First aid","Stay beside "..p.name.." for two seconds.",3)
     elseif not close(c,h,3.5) then
@@ -328,7 +329,7 @@ local function firstAid(c,v,p,t)
 end
 local function defection(c,v,p,t)
     local h=v.lead
-    if not p.accepted and help(c,h,5) then
+    if not p.accepted and help(c,h,5,p.kind) then
         p.accepted=t
         follow(c,h,c.rt.me,2,1.8)
         cue(c,p,"Protection","Stay within 7 m for six seconds while the pursuers close in.",6)

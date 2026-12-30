@@ -39,6 +39,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
         Search={unknown,0x15242E,0xFFC94A,1.18},
         Offer={unknown,0x15242E,0xFFFFFF,1.18},
         Target={npcTarget,0xFFFFFF,0xD3303E,1.32},
+        Protect={unknown,colors.Crew,0x15242E,1.25},
         War={unknown,0xFFFFFF,scarlet,1.25},
         Planned={unknown,0xFFFFFF,scarlet,1.18},
         Pinned={hideout,0x101526,0x52DEFF,1.03},
@@ -60,7 +61,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
     end
     local api=bridge.map or {}
     local rows,sprites={},{}
-    local groups={Contract="Contracts",Search="Contracts",Offer="Contracts",Target="Contracts",Objectives="Contracts",Encounter="People",
+    local groups={Contract="Contracts",Search="Contracts",Offer="Contracts",Target="Contracts",Protect="Contracts",Objectives="Contracts",Encounter="People",
         Bodyguard="People",Aid="People",
         Takeover="Crew",Crew="Crew",Home="Crew",War="Disputes",Planned="Disputes",Pinned="Tracked",Run="Runs"}
     local function acquire(f,name,opts)
@@ -689,7 +690,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
         local kind=huntKind(w,h)
         local target=kind=="Target"
         if following and (following.job~=w.job or not w.job.active) then following=nil end
-        if contract and (contract.job~=j or contract.uid~=j.uid or contract.kind~=kind) then
+        if contract and (contract.job~=j or contract.uid~=j.uid or contract.kind~=kind or contract.twist~=j.hunt.twist) then
             remove(contract) contract=nil
         end
         if not j then radius(w.t) return end
@@ -715,16 +716,16 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
         local source=if target and not approximate then (if S and S.displayName then S.displayName(j) else j.name)
             else h.label
         if contract and contract.source==source and contract.radius==r and contract.handle==actor and contract.approximate==approximate then return end
-        local plain=if approximate then "Target area" elseif target then "Contract target" else "Search area"
+        local plain=if approximate then "Target area" elseif target and h.twist then "Protect him" elseif target then "Contract target" else "Search area"
         local detail=if approximate then plain.." - "..(source or "Contract")
-            elseif target then (if actor then "Target - " else "Last known - ")..(source or plain)
+            elseif target then (if h.twist then "Protect - " elseif actor then "Target - " else "Last known - ")..(source or plain)
             else plain.." - "..(source or "Contract").." / "..math.ceil(r).." m"
         local title=if target and not approximate then personLabel(detail,plain) else searchLabel(detail,plain)
         if not contract then
             if not target and not drawn(kind) then return end
-            local opts=badge(kind)
+            local opts=badge(if target and h.twist then "Protect" else kind)
             contract=create(x,y,z,title,opts,plain,#C.sites+1,detail) or {title=title}
-            contract.job,contract.uid,contract.kind=j,j.uid,kind
+            contract.job,contract.uid,contract.kind,contract.twist=j,j.uid,kind,h.twist
             contract.check,contract.verify=w.t+1,w.t+2
         elseif contract.id and (contract.title~=title or (contract.fixed and contract.detail~=detail)) then
             caption(contract,title,plain,detail)

@@ -1,7 +1,7 @@
 // Edit correspondence directly in src/dispatches.luau.
 const fs=require("node:fs"),path=require("node:path");
 // The original release this fork is based on, then our own version.
-const buildVersion="0.5.16",extendedVersion="1.0.0 RC20";
+const buildVersion="0.5.16",extendedVersion="1.0.0 RC24";
 const base=path.resolve(__dirname,'release/Extended');
 const read=file=>fs.readFileSync(path.join(__dirname,'src',file+'.luau'),'utf8').replace(/^\uFEFF/,'').trim();
 // Reuse the display strings of the local VISE menu (MIT, see NOTICES.txt).
@@ -58,15 +58,15 @@ const files=[
       Encounters:'encounters',Ownership:'ownership',Notices:'notices',Journal:'history',GivenNames:'givennames',Gear:'gear',Tactics:'tactics',Bodyguard:'bodyguard',CrewName:'crewname',Crew:'crew'},
     gives:{economy:'Economy',world:'World',venues:'Venues',districts:'Districts',tips:'Tips',encounters:'Encounters',ownership:'Ownership',notices:'Notices',
       figure:'Figure',journal:'Journal',given:'GivenNames',bodyguard:'Bodyguard',crewName:'CrewName',crew:'Crew',gear:'Gear',tactics:'Tactics'}},
-  {name:'places',sections:{Species:'species',Ambient:'ambient',Anchors:'anchors',Residents:'residents',Workers:'workers',Kennels:'kennels',LocalSpawns:'localspawns',Neighborhoods:'neighborhoods'},
-    gives:{species:'Species',ambient:'Ambient',localSpawns:'LocalSpawns',neighborhoods:'Neighborhoods'}},
+  {name:'places',sections:{Species:'species',Ambient:'ambient',Anchors:'anchors',Residents:'residents',Deployment:'deployment',Workers:'workers',Kennels:'kennels',LocalSpawns:'localspawns',Neighborhoods:'neighborhoods'},
+    gives:{species:'Species',ambient:'Ambient',deployment:'Deployment',localSpawns:'LocalSpawns',neighborhoods:'Neighborhoods'}},
   {name:'people',loads:{Drawn:'figure',Places:'places',Look:'look',Talks:'talks'},names:{StreetTalk:'Talks.street',Figure:'Drawn.figure',Theme:'Look.theme',Species:'Places.species',Ambient:'Places.ambient'},
     sections:{Features:'features',Options:'options',SiteView:'siteview',Funds:'funds',Orders:'orders',Reports:'reports',Anatomy:'anatomy',Injuries:'injuries',Connections:'connections',
       Replies:'replies',Voices:'voices',Reactions:'reactions',validLabel:'labeltext',Names:'names',Rivals:'rivals',People:'people'},
     gives:{features:'Features',options:'Options',neighborhoods:'Places.neighborhoods',siteView:'SiteView',funds:'Funds',orders:'Orders',injuries:'Injuries',figure:'Figure',
-      people:'People',ambient:'Ambient',localSpawns:'Places.localSpawns'}},
+      people:'People',ambient:'Ambient',localSpawns:'Places.localSpawns',deployment:'Places.deployment'}},
   {name:'letters',loads:{LocationBook:'crew',Own:'extras'},names:{Guests:'Own.guests',Districts:'LocationBook.districts',Tips:'LocationBook.tips',Venues:'LocationBook.venues'},
-    sections:{Cases:'cases',Hunts:'hunts',validLabel:'labeltext',LocalNews:'localnews',Chronicle:'chronicle',Activity:'activity',Contracts:'contracts',Dispatches:'dispatches',Legacy:'legacy',Mail:'mail'},
+    sections:{Cases:'cases',Twists:'twists',Hunts:'hunts',validLabel:'labeltext',LocalNews:'localnews',Chronicle:'chronicle',Activity:'activity',Contracts:'contracts',Dispatches:'dispatches',Legacy:'legacy',Mail:'mail'},
     gives:{localNews:'LocalNews',chronicle:'Chronicle',activity:'Activity',contracts:'Contracts',mail:'Mail',hunts:'Hunts'}},
   // Drug runs: the rules, what happens in the world and the menu tab's controls.
   {name:'runs',sections:{Footing:'footing',Runs:'runs',RunField:'runfield',RunsMenu:'runsmenu'},gives:{footing:'Footing',runs:'Runs',field:'RunField',menu:'RunsMenu'}},
@@ -82,7 +82,7 @@ const files=[
   {name:'rules',loads:{personnel:'crew',components:'people',content:'content',Talks:'talks',Said:'dialog'},names:{Known:'Talks.known',Lines:'Said.lines',Mail:'content.mail',Neighborhoods:'components.neighborhoods'},
     sections:{Systems:'sim'},gives:{systems:'Systems'}},
   // Player guidance and the other hooks into the game.
-  {name:'guide',loads:{Look:'look'},names:{Incognito:'Look.incognito'},sections:{Moods:'johnmoods',Steps:'steps',Original:'original',Campaigns:'campaigns',PlaceNames:'placenames',JohnApp:'johnapp',SmallTalk:'smalltalk',Chat:'chat',Phone:'phone',MenuKey:'menukey',Compat:'compat',MenuInfo:'menuinfo'},
+  {name:'guide',loads:{Look:'look'},names:{Incognito:'Look.incognito'},sections:{Moods:'johnmoods',Steps:'steps',Original:'original',Campaigns:'campaigns',PlaceNames:'placenames',SmallTalk:'smalltalk',JohnApp:'johnapp',Chat:'chat',Phone:'phone',MenuKey:'menukey',Compat:'compat',MenuInfo:'menuinfo'},
     gives:{steps:'Steps',original:'Original',campaigns:'Campaigns',names:'PlaceNames',phone:'Phone',menuKey:'MenuKey',compat:'Compat',menuInfo:'MenuInfo'}},
   {name:null,loads:{personnel:'crew',components:'people',content:'content',screen:'screen',rules:'rules',guide:'guide',Look:'look',Own:'extras',Walk:'tours',Said:'dialog',Deals:'runs',Talks:'talks'},
     names:{TalkField:'Talks.field',FocusTalk:'Talks.focus',Known:'Talks.known',LeadView:'Talks.leads',Runs:'Deals.runs',RunField:'Deals.field',Footing:'Deals.footing',RunsMenu:'Deals.menu',Lines:'Said.lines',Tours:'Walk.tours',Theme:'Look.theme',Arranging:'Own.arranging',World:'personnel.world',Notices:'personnel.notices',Controller:'content.controller',Mail:'content.mail',ControlPass:'content.control',Interface:'screen.display',Systems:'rules.systems',

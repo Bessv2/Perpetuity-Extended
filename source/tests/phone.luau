@@ -16,7 +16,7 @@ local function same(got,want)
     if type(got)=="table" then got=table.concat(got," | ") end
     if got~=want then error("expected "..tostring(want).."\n     got "..tostring(got),2) end
 end
-local OFFER="Kill Len Massey at Status Auto Imports. $1,250. My letter has the rest."
+local OFFER="Kill Len Massey at Status Auto Imports. It pays $1,250."
 local GO="Go to Status Auto Imports and search the area."
 local function setup(change)
     local f={logs={},answers={}}
@@ -96,9 +96,73 @@ local function once(f)
     for _,s in ipairs(f.logs) do assert(not seen[s],"logged twice: "..s) seen[s]=true end
     assert(#f.logs>=1 and #f.logs<=2)
 end
-local OFFERED="I'll do it | What pays extra? | Not now"
-local WORKING="What now? | What pays extra?"
-local FREE="Any work? | Heard anything? | How are you, John?"
+local OFFERED,WORKING,FREE
+OFFERED="I'll do it | What pays extra? | Not now"
+WORKING="What now? | What pays extra?"
+FREE="Any work? | Heard anything? | How are you, John?"
+local LETTER={[1]={"You don't know me. I know you.","I watch people.","The first name is below."},[2]={"It's done, then.","I wanted to know two things.","I'll write again."}}
+-- Everything a job needs, the way the runtime hands it over.
+local function complete(change)
+    local f=setup(change)
+    f.about={life="He runs a temp agency.",lie="He signs loans in their names."}
+    f.john.know({player="crew",sites={{label="Fishing Shacks"},{label="Nova Auto"}},groups={m7={label="M7"},crew={label="Your crew"}},
+        letter=function(k) return LETTER[k] end,where=function() return "I'd start north of Status Auto Imports." end,gps=function(i) f.gps=i return true end,
+        near=function() return f.close_by==true end,there=function() return f.seen==true end,
+        retry=function() f.retried=(f.retried or 0)+1 return not f.blocked,f.blocked end,
+        drop=function(j) if f.refuse then return false end assert(j==f.w.job and j.active) f.pass() return true end})
+    f.w.bases={{owner="crew",head={uid=1}},{owner="m7",head={uid=2}}}
+    local make=f.make
+    f.make=function(uid) local j=make(uid) j.chapter=1 return j end
+    local kill=f.kill
+    f.kill=function() kill() f.w.reply.chapter=1 end
+    return f
+end
+local JOB="Kill Len Massey. He signs loans in their names. Look for him at Status Auto Imports. It pays $1,250."
+test("a whole job can be played from the conversation",function()
+    local f=complete() assert(f.offer()) f.run()
+    same(f.chat(),"You don't know me. I know you. I watch people. The first name is below. | "..JOB)
+    same(f.phone.notices[1].text,JOB) same(#f.phone.notices,1)
+    f.pick("I'll do it") assert(f.last(1):sub(-#GO)==GO) same(f.last(),"I'd start north of Status Auto Imports.")
+    f.close() same(f.replies(),"What now? | What pays extra? | I can't do this one")
+    f.pick("What now?") same(f.last(1),GO) same(f.last(),"I'd start north of Status Auto Imports.")
+    f.rt.x=0 f.close_by=true f.close() assert(table.find(f.replies(),"I can't find them"))
+    f.pick("I can't find them") same(f.retried,1) same(f.last(),Talk.look)
+    f.blocked="Leave the operation before retrying." f.close() f.pick("I can't find them") same(f.last(),f.blocked)
+    f.seen=true f.close() f.pick("I can't find them") same(f.retried,2) same(f.last(1),Talk.there)
+    f.w.job.hunt.found=true f.close() assert(not table.find(f.replies(),"I can't find them"))
+    f.pick("What now?") same(f.last(),"Kill Len Massey. Bonus: stay unseen.")
+    f.kill() f.close() f.pick("It's done") same(f.last(1),"Job done. Get clear. $1,250 arrives in BuckMe at 9 AM.") same(f.last(),"It's done, then. I wanted to know two things. I'll write again.")
+end)
+test("a job can be dropped by text, but never by one tap",function()
+    local f=complete() f.offer() f.run() f.pick("I'll do it") f.close()
+    f.pick("I can't do this one") same(f.last(),Talk.drop) assert(f.w.job) f.pick("No, I'm on it") same(f.last(),Talk.kept) assert(f.w.job.active)
+    f.close() f.pick("I can't do this one") f.pick("Yes, drop it") assert(not f.w.job) same(f.last(1),"me: Yes, drop it") same(f.last(),Talk.dropped) same(f.replies(),FREE)
+    f=complete() f.offer() f.run() f.pick("I'll do it") f.close() f.refuse=true f.pick("I can't do this one") f.pick("Yes, drop it") assert(f.w.job.active) same(f.last(),Talk.kept)
+end)
+test("his letter comes once, and a full conversation goes without it",function()
+    local f=complete() f.offer() f.run() local j=f.w.job f.pick("Not now") f.run(5) j.status=nil f.w.job=j
+    assert(f.john.offer(f.w,f.rt,f.ui)) f.run() local n=0 for _,s in ipairs(f.chat()) do if s:find("You don't know me",1,true) then n+=1 end end same(n,1) same(f.last(),JOB)
+    -- Another mod's job brings its own letter.
+    f=complete() f.about=nil f.w.job=f.make() f.w.job.added={client="Mara",letter="First line.\nSecond line."} f.run()
+    same(f.chat(),"First line. Second line. | Passing this on for Mara. Kill Len Massey at Status Auto Imports. It pays $1,250.")
+end)
+test("gang news comes from John, and only when he can tell you",function()
+    local f=complete() f.w.options.chat="all" f.run() f.w.war={site=1,uid=1,attacker="m7",ends=f.w.t+240}
+    assert(f.john.news(f.w,f.ui,"war")) assert(f.last():find("M7",1,true) and f.last():find("Fishing Shacks",1,true) and f.last():find("4 minutes",1,true),f.last())
+    same(#f.phone.notices,1) f.run(1) f.pick("Set my GPS") same(f.gps,1) f.close()
+    -- Routine news keeps a distance. A second fight at your place does not.
+    local n=#f.phone.log assert(f.john.news(f.w,f.ui,"news","M7 took Nova Auto.")) same(#f.phone.log,n)
+    f.run(61) assert(f.john.news(f.w,f.ui,"news","M7 took Nova Auto.")) assert(f.last():find("M7 took Nova Auto.",1,true))
+    f.w.war.ends=f.w.t+40 assert(f.john.news(f.w,f.ui,"war")) assert(f.last():find("40 seconds",1,true),f.last())
+    for _,change in ipairs({function(q) q.ui.open=true end,function(q) q.w.options.chat="jobs" end,function(q) q.w.options.texts=false end,function(q) q.phone.alerts=false end,function(q) q.phone.sms=false end}) do
+        local q=complete() q.w.options.chat="all" q.run() q.w.war={site=1,uid=1,attacker="m7",ends=q.w.t+240} change(q)
+        assert(not q.john.news(q.w,q.ui,"war"),"the card has to show instead") q.run(5)
+    end
+end)
+test("news never takes the answers of a waiting job",function()
+    local f=complete() f.w.options.chat="all" f.offer() f.run(1) f.w.war={site=1,uid=1,attacker="m7",ends=f.w.t+240}
+    assert(f.john.news(f.w,f.ui,"war")) f.run(1) same(f.replies(),"I'll do it | Who are they? | What pays extra? | Not now") f.pick("I'll do it") assert(f.w.job.active)
+end)
 local function taken(f) local s=f.last() assert(s:sub(-#GO)==GO and #s>#GO,s) end
 test("a new job arrives as a text you can answer",function()
     local f=setup() f.run()
@@ -115,7 +179,7 @@ test("asking about a job does not take it",function()
     local f=setup() f.about={life="He runs a temp agency.",lie="He sells their signatures."} f.offer() f.run()
     same(f.replies(),"I'll do it | Who are they? | What pays extra? | Not now")
     f.pick("Who are they?")
-    same(f.last(2),"me: Who are they?") same(f.last(1),"He runs a temp agency.") same(f.last(),"He sells their signatures. Count on two guards.")
+    same(f.last(1),"me: Who are they?") same(f.last(),"He runs a temp agency. Count on two guards.")
     f.pick("What pays extra?") same(f.last(),"Stay unseen. $300.")
     same(#f.answers,0) assert(f.w.job and not f.w.job.active) same(f.replies(),"I'll do it | Who are they? | What pays extra? | Not now")
     f.pick("I'll do it") same(f.answers,"7 yes") taken(f)
@@ -139,7 +203,7 @@ end)
 test("Not now passes and leaves the everyday answers",function()
     local f=setup() f.offer() f.run() f.pick("Not now")
     same(f.answers,"7 no") assert(not f.w.job)
-    same(f.chat(),OFFER.." | me: Not now | I understand. Someone always has plans. Two hours, then.")
+    same(f.chat(),OFFER.." | me: Not now | I understand. Two hours, then. I'm not going anywhere.")
     same(f.replies(),FREE)
 end)
 
@@ -173,7 +237,7 @@ test("answering in the F3 menu updates the phone",function()
     local f=setup() f.offer() f.run() f.accept() f.run(6)
     same(#f.chat(),3) same(f.chat()[2],"me: I'll do it") taken(f) same(f.replies(),WORKING)
     f=setup() f.offer() f.run() f.pass() f.run(6)
-    same(f.chat(),OFFER.." | me: Not now | I understand. Someone always has plans. Two hours, then.") same(f.replies(),FREE)
+    same(f.chat(),OFFER.." | me: Not now | I understand. Two hours, then. I'm not going anywhere.") same(f.replies(),FREE)
     same(#f.answers,0)
 end)
 
@@ -191,7 +255,7 @@ test("you tell him it's done, and he answers",function()
 end)
 test("the second answer fits what happened",function()
     local f=killed({clean=true}) same(f.replies(),"It's done | It's done. Somebody saw me.")
-    f.pick("It's done. Somebody saw me.") same(f.last(1),"Then we will both be hoping for a bad memory.") same(f.last(),PAID)
+    f.pick("It's done. Somebody saw me.") same(f.last(1),"I have the camera on that street. The witness is another matter. Stay away for a while.") same(f.last(),PAID)
     f=killed({quiet=true}) same(f.replies(),"It's done | It's done. It got messy.")
     -- Nothing is known about how it went: only the plain answer.
     f=killed() same(f.replies(),"It's done")
@@ -217,12 +281,12 @@ test("a new letter settles an unsaid It's done first",function()
 end)
 test("giving up a job, and letting someone go",function()
     local f=setup() f.offer() f.run() f.pick("I'll do it") f.pass() f.run(6)
-    same(f.last(),"Contract closed.") same(f.replies(),FREE)
+    same(f.last(),Talk.dropped) same(f.replies(),FREE)
     local function freed(deal)
         f=setup() f.offer() f.run() f.pick("I'll do it") f.w.retired={name=f.w.job.name,status="Let go",said="I hear our friend went home.",deal=deal} f.w.job=nil f.run(6)
         same(f.last(),"I hear our friend went home.")
     end
-    freed() same(f.replies(),"They had a reason | It won't happen again | Any work?") f.pick("They had a reason") assert(f.last():find("separate drawer",1,true)) same(f.replies(),FREE)
+    freed() same(f.replies(),"They had a reason | It won't happen again | Any work?") f.pick("They had a reason") assert(f.last():find("looking closer than I did",1,true)) same(f.replies(),FREE)
     freed(800) same(f.replies(),"It was a good offer | You'd have done the same | Any work?")
 end)
 
@@ -373,6 +437,18 @@ test("a letter leaves room for every question, however full it was",function()
         f.close() same(f.replies(),WORKING)
     end
 end)
+test("a whole letter still leaves room for every question and both endings",function()
+    for before=0,12 do
+        local f=complete() LETTER[1]={string.rep("Word. ",30).."End.",string.rep("Then. ",30).."End.","Last."} LETTER[2]=LETTER[1]
+        f.offer() f.run() f.pick("I'll do it") f.close() for _=1,before do f.phone.press(f.id()) f.run(6) end
+        f.kill() f.run(2) f.offer(8) f.run(2) same(f.last(),JOB) readable(f)
+        for _,q in ipairs({"Who are they?","What pays extra?"}) do assert(table.find(f.replies(),q),before..": no "..q) f.pick(q) readable(f) end
+        f.pick("I'll do it") f.run(6) same(f.answers,"7 yes | 8 yes") readable(f) f.close() assert(table.find(f.replies(),"What now?"))
+        -- In one sitting: the money line is never the part that is left out.
+        f.pick("What now?") f.kill() f.run(3) assert(table.find(f.replies(),"It's done"),table.concat(f.replies()," | ")) f.pick("It's done") f.run(8) readable(f)
+        local paid=false for _,s in ipairs(f.chat()) do paid=paid or s:find("Job done",1,true)~=nil end assert(paid,"no word about the money")
+    end
+end)
 test("another mod wiping every text brings back his latest",function()
     local f=setup() f.offer() f.run() f.phone.wipe() f.run(1)
     same(f.chat(),OFFER) same(f.replies(),OFFERED)
@@ -401,13 +477,13 @@ end)
 test("texts use the names on the player's map",function()
     local f=setup() f.words=function(s) return (s:gsub("Status Auto Imports","Miami Imports"):gsub("BuckMe","Cash App")) end
     f.offer() f.run() f.pick("I'll do it") f.kill() f.run() f.pick("It's done")
-    same(f.chat()[1],"Kill Len Massey at Miami Imports. $1,250. My letter has the rest.")
+    same(f.chat()[1],"Kill Len Massey at Miami Imports. It pays $1,250.")
     assert(f.chat()[3]:find("Go to Miami Imports and search the area.",1,true))
     same(f.chat()[5],"Job done. Get clear. $1,250 arrives in Cash App at 9 AM.")
     same(f.phone.notices[1].text,f.chat()[1])
 end)
 
-test("no text gives away the direction, and long ones are cut cleanly",function()
+test("nothing gives away the direction before he is asked, and long texts are cut cleanly",function()
     local f=setup() f.offer() f.run() f.pick("I'll do it")
     f.rt.x=0 f.pick("What now?") f.phone.press(f.id()) f.run() f.w.job.hunt.found=true f.pick("What now?")
     for _,m in ipairs(f.phone.log) do

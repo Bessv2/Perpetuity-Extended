@@ -193,7 +193,7 @@ return function(v,k)
         local sample=({receipts={"BuckMe","Last credit   +$120"},searchTips={"Search area","Look for the person in the letter."},
             texts={"John Dog","Kill Len Massey at Status Auto Imports.","I'll do it   /   Who are they?   /   Not now"},
             chat=({Everything={"John Dog","I bought a plant for the office. It is plastic.","Does it know?   /   Why?"},
-                ["Jobs and tips"]={"John Dog","My supplier has more than he can carry.","Thanks, John"}})[opt[2]] or {"John Dog","It has gone quiet out there. Is that you?","It's done"},
+                ["Jobs and tips"]={"John Dog","The police are paying attention to your driving.","Thanks, John"}})[opt[2]] or {"John Dog","It has gone quiet out there. Is that you?","It's done"},
             sounds={"Menu open","New message from John Dog","Promotion, loss or revenge"},
             diagnostics={"Nova Auto Junkyard","GTA tasks 3   /   Regroup no","Defenders 8   /   Reassigned 0   /   Raiders 0"}})[id]
         if opt[2]=="Off" then label("Hidden during play",854,556,532,muted,small,.5)

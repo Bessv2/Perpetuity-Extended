@@ -43,8 +43,10 @@ return function(o)
     end
     -- Ten times a second. who: the person you could talk to now, or nil.
     function F.prompt(w,who)
-        if prompt and (prompt.h~=who or w.options.talkPrompts==false) then drop() end
-        if not who or unsupported or w.options.talkPrompts==false then return end
+        -- Our own hint says what to hold. With holding off, GTA's button is the way in.
+        local wanted=w.options.gamePrompt==true or w.options.talkFocus==false
+        if prompt and (prompt.h~=who or not wanted) then drop() end
+        if not who or unsupported or not wanted then return end
         if not prompt then offer(who)
         elseif w.t>=prompt.checkAt then
             prompt.checkAt=w.t+2

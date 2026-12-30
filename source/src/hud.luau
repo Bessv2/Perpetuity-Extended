@@ -13,10 +13,10 @@ H.sample={
     takeover={title="Turf war",text="Fishing Shacks",time="2:54",kind="War"},
     boss={name="Len Massey",role="Contract target",health=.62},
     run={title="Crates to Ocean Beach Lab",text="1.4 km   /   Worth $1,400"},
-    tail={title="Following Len Massey",level=.45,text="Stay out of sight for two stops."},
+    tail={title="Following Len Massey",level=.45,text="Stop 1 of 2. Hang back and watch."},
     heat={level=2,of=5,text="Rivals are watching the roads."},
     credit={amount="+$1,250"},
-    ask="U",
+    ask="Hold LT or right mouse to talk",
     contact={name="Maya Cruz",disposition="Likes you"},
     diagnostic={"Nova Auto Junkyard","GTA tasks 3   /   Regroup no","Defenders 8   /   Reassigned 0   /   Raiders 0"},
 }
@@ -60,7 +60,7 @@ function H.draw(v,k)
         end)
     end
     if v.ask then
-        local prompt="Talk     "..v.ask.." or LT/L2 + D-pad Right"
+        local prompt=v.ask
         local span=width(prompt,face(21,true))+36
         stacked("ask",span,46,function()
             rect(0,0,span,46,c.ink,23,.82)
@@ -68,7 +68,7 @@ function H.draw(v,k)
         end)
     end
     if v.siteCard and (not v.diagnostic or v.arranging) then
-        stacked("site",378,if v.siteCard.attackers then 145 else 119,function() k.site(v.siteCard) end)
+        stacked("site",378,v.siteCard.tall or 119,function() k.site(v.siteCard) end)
     end
     if v.credit then
         stacked("credit",250,62,function()

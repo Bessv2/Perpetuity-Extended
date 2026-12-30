@@ -371,10 +371,16 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
         -- A director asks once before queueing, then again at each poll.
         -- Refuse ambiguous matches, stale actors and a missing initial census.
         rt.staffCandidates=function(model)
-            local before,invalid=nil,false
+            local before,invalid,new=nil,false,nil
             return function(x,y,z,r)
                 if invalid then return {} end
                 local rows=rt.candidates(x,y,z,r+1)
+                -- Someone just created can be found by a nearest-person search
+                -- one tick before they are on the list. Look both ways.
+                if rows then
+                    local nearest=closest(x,y,z,r,true)
+                    if nearest and not table.find(rows,nearest) then table.insert(rows,nearest) end
+                end
                 if not before then
                     if not rows then invalid=true return {} end
                     before={}
@@ -389,10 +395,14 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
                         or norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))~=norm(model) then continue end
                     local u,v,k=pos(h)
                     if not k or (x-u)^2+(y-v)^2+(z-k)^2>r*r then continue end
-                    if found or call("ENTITY::IS_ENTITY_A_MISSION_ENTITY","h->b",h)~=false
-                        or call("PED::IS_PED_A_PLAYER","h->b",h)~=false
-                        or call("PED::_IS_PED_A_COP","h->b",h)~=false
-                        or (rt.namedResident and rt.namedResident(h)) then invalid=true return {} end
+                    if new and new~=h then invalid=true return {} end
+                    new=h
+                    local mission=call("ENTITY::IS_ENTITY_A_MISSION_ENTITY","h->b",h)
+                    local player=call("PED::IS_PED_A_PLAYER","h->b",h)
+                    local cop=call("PED::_IS_PED_A_COP","h->b",h)
+                    if mission==true or player==true or cop==true or (rt.namedResident and rt.namedResident(h)) then invalid=true return {} end
+                    -- No answer yet while they load is neither a yes nor a no.
+                    if mission~=false or player~=false or cop~=false then continue end
                     found=h
                 end
                 return if found then {found} else {}

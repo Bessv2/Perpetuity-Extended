@@ -31,6 +31,17 @@ return function(o)
     function C.touch(w) at=w.t end
     -- A finished answer: his words, his picture, and what you can say next.
     local function node(text,mood,asks) return {say=if type(text)=="table" then text else {text},mood=mood,asks=asks} end
+    -- A letter as texts. Whole sentences, as few texts as they fit in.
+    function C.letter(p)
+        local out={}
+        for i=1,3 do
+            for part in ((p and p[i] or ""):gsub("%s+"," ").." "):gmatch("(.-[%.%?!]['\"]?)%s") do
+                local s=part:gsub("^%s+","")
+                if #out>0 and #out[#out]+1+#s<=235 then out[#out]..=" "..s else table.insert(out,s) end
+            end
+        end
+        return out
+    end
     local function branch(list,from)
         local out={}
         for i=from,#list do
@@ -163,7 +174,24 @@ return function(o)
     local function who(j)
         local p=o.about(j)
         local n=j.hunt.guards or 0
-        return node({p.life,p.lie.." "..(if n<1 then "No guards that I know of." else "Count on "..(numbers[n] or n.." guards")..".")},"letter")
+        return node(p.life.." "..(if n<1 then "No guards that I know of." else "Count on "..(numbers[n] or n.." guards").."."),"letter")
+    end
+    -- What to do next, and where to look while the target is still out there.
+    function C.next(w,rt,j)
+        local id,s=o.steps.step(w,rt)
+        local where=(id=="go" or id=="find") and o.where and o.where(j)
+        return node({s,where or nil},"go")
+    end
+    local function lost(j)
+        return node(if o.there and o.there() then {T.there,o.where and o.where(j) or nil} else (function()
+            local ok,why=o.retry()
+            return if ok then T.look else why or T.look
+        end)(),"peek")
+    end
+    local function drop(j)
+        return node(T.drop,"later",{
+            {label="Yes, drop it",run=function() if o.drop(j) then return node({},"closed") end return node(T.kept) end},
+            {label="No, I'm on it",run=function() return node(T.kept) end}})
     end
     -- What you can always say. short: under another conversation, or when the
     -- conversation is nearly full.
@@ -178,7 +206,7 @@ return function(o)
             end
             add("Not now",nil,"no")
         elseif stage=="active" then
-            add("What now?",function(w2,rt2) local _,s=o.steps.step(w2,rt2) return node(s,"go") end)
+            add("What now?",function(w2,rt2) return C.next(w2,rt2,j) end)
             if short then return list end
             if #j.bonuses>0 then add("What pays extra?",function() return node(o.steps.extras(j),"paid") end) end
             if o.luring and o.luring() then
@@ -187,6 +215,8 @@ return function(o)
                     return node("Not now. Too many eyes on them. Try again shortly.","later")
                 end)
             end
+            if o.retry and not j.hunt.found and o.near and o.near() then add("I can't find them",function() return lost(j) end) end
+            if o.drop then add("I can't do this one",function() return drop(j) end) end
         else
             add("Any work?",function() return node(o.work(),"peek") end)
             if short then return list end
@@ -202,19 +232,51 @@ return function(o)
         if since and x and x.at~=since and (w.pending or 0)<r.amount then return "Job done. "..o.steps.dollars(r.amount).." is in BuckMe already." end
         return o.steps.paid(r)
     end
-    function C.taken(w,step) return node({say(w,T.taken).." "..step},"go") end
+    function C.taken(w,step,j) return node({say(w,T.taken).." "..step,j and o.where and o.where(j) or nil},"go") end
+    -- The second letter of a job, once the player has told him.
+    local function closing(n,r)
+        n.story=if o.letter and r.chapter and not r.added then C.letter(o.letter(r.chapter*2,if r.saved then "saved" else nil)) else nil
+        return n
+    end
     -- The kill is settled already. This only tells him.
     function C.report(_,r,pending,since)
         local kind=o.lines.kind(r,pending)
-        local list={{label="It's done",run=function(w) return node({paid(w,r,since),o.lines.john(r,pending)},"paid") end}}
+        local t=o.twist and (r.saved or r.late) and o.twist(r)
+        if t and r.saved then
+            return {{label="He's safe",run=function(w) return closing(node({paid(w,r,since),t.saved},"paid"),r) end}}
+        elseif t then
+            return {{label="It's done",run=function(w) return closing(node({paid(w,r,since),t.late},"paid"),r) end}}
+        end
+        local list={{label="It's done",run=function(w) return closing(node({paid(w,r,since),o.lines.john(r,pending)},"paid"),r) end}}
         local second=kind and T.report[kind]
-        if second then table.insert(list,{label=second[1],run=function(w) return node({second[2],paid(w,r,since)},"paid") end}) end
+        if second then table.insert(list,{label=second[1],run=function(w) return closing(node({second[2],paid(w,r,since)},"paid"),r) end}) end
         return list
     end
+    -- He got it wrong, and says so while there is still time.
+    function C.twist(j) local t=o.twist and o.twist(j) return t and node(t.tell,"hush") or nil end
     function C.asking(w) return node(say(w,T.asking),"later") end
-    function C.heard(w,r,since) return node({say(w,T.heard),paid(w,r,since)},"paid") end
+    function C.heard(w,r,since) 
+        local t=o.twist and (r.saved or r.late) and o.twist(r)
+        return node({say(w,T.heard),paid(w,r,since),t and (if r.saved then t.saved else t.late) or nil},"paid")
+    end
     function C.letGo(paid) return branch(if paid then T.sold else T.spared,1) end
     function C.bye(w) return node(say(w,T.bye),"later") end
+
+    -- Gang news --------------------------------------------------------------
+    local function clock(s)
+        if s<90 then return math.max(5,math.floor(s/5+.5)*5).." seconds" end
+        return math.floor(s/60+.5).." minutes"
+    end
+    -- A fight that has just begun. The second result says it is one of yours.
+    function C.war(w)
+        local a=w.war
+        if not a or not site(a.site) or not o.groups[a.attacker] then return end
+        local mine=w.bases[a.site].owner==o.player
+        told["war/"..a.site.."/"..tostring(a.uid)]=true
+        return node(fill(say(w,if mine then T.attack else T.tips.war),{family=o.groups[a.attacker].label,place=site(a.site).label,
+            time=clock((a.ends or w.t)-w.t)}),"hush",mark(w,a.site)),mine
+    end
+    function C.radio(w,news) return node(fill(say(w,T.radio),{news=news}),"hush",thanks(w)) end
 
     -- Does he write first? -----------------------------------------------------
     -- since: when this letter or job began. quiet: something else has you busy.

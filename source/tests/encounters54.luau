@@ -15,7 +15,8 @@ do
     game.war=war
     local seed=game.rng
     E.pace(game,rt,.125,{encounters=true})
-    assert(game.encounterAt==cfg.firstEvent and not rt.travelSample,"old settings should leave pacing unchanged")
+    assert(game.encounterAt==cfg.firstEvent*cfg.streetIntervalScale and not rt.travelSample,"old settings should leave pacing unchanged")
+    game.encounterAt=cfg.firstEvent
     tick()
     assert(game.encounterAt==game.t+30)
     for _=1,240 do rt.x+=1 tick() end
@@ -213,7 +214,7 @@ local commit=assert(open())
 w.event.kind="Meeting"
 commit()
 local nextAt=w.encounterAt
-assert(nextAt-w.t>=201 and nextAt-w.t<=270,"ignored markers must not immediately reroll")
+assert(nextAt-w.t>=804 and nextAt-w.t<=1080,"ignored markers must not immediately reroll")
 commit()
 assert(w.encounterAt==nextAt and nextAt>w.t and w.seq==seq and w.news[1]==top)
 S.arrive(w,w.event)

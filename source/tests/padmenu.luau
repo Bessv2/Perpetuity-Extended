@@ -46,16 +46,15 @@ same(new("nonsense").padName,"RS + D-pad Up")
 print("PASS the shortcut can be off, and a damaged choice falls back")
 
 -- The other controller actions still work whichever direction is chosen.
-c=new("Right")
-held.LT=true c.sample(false) held.DPAD_RIGHT=true now.DPAD_RIGHT=true c.sample(false)
-assert(c.question() and not c.open(.05),"questioning lost")
-table.clear(held) table.clear(now)
-c=new("Left") c.sample(false) held.DPAD_LEFT=true now.DPAD_LEFT=true c.sample(false)
-assert(c.help(),"help lost")
+assert(c.question==nil,"LT with D-pad Right is GTA's again")
+c=new("Up") c.sample(false) held.DPAD_LEFT=true now.DPAD_LEFT=true c.sample(false)
+assert(not c.help(.1),"a tap is GTA's own") now.DPAD_LEFT=nil
+local taken=0 for _=1,20 do c.sample(false) if c.help(.1) then taken+=1 end end
+same(taken,1)
 table.clear(held) table.clear(now)
 c=new("Up") held.DPAD_DOWN=true c.sample(false) assert(c.down("DPAD_DOWN"))
 held.DPAD_DOWN=nil c.sample(false) assert(not c.down("DPAD_DOWN"),"map reads D-pad Down as held")
-print("PASS questioning, help and the wider map keep their buttons")
+print("PASS walkthrough offers and the wider map keep their buttons")
 
 -- Other mods use RB and LB with the stick and D-pad. Holding one means the press is theirs.
 for _,b in ipairs({"LB","RB"}) do

@@ -31,7 +31,6 @@ return function(v,k)
         local hint=v.jobHint or (if #v.inbox<4 then "Jobs you take, finish or miss stay here, newest first." else nil)
         if hint and lines>0 then ny=paragraph(hint,43,ny,320,muted,small,22,math.min(3,lines))+10 end
         if ny<800 then label(v.credit,43,ny,320,muted,small) end
-        if ny<776 and v.review then label(v.review,43,ny+26,320,gold,face(20,true)) end
     end
 
     -- The letter gets whatever room the steps and buttons leave.
@@ -60,7 +59,6 @@ return function(v,k)
                 for gap,word in text:gmatch("(%s*)(%S+)") do
                     local t=if part=="" then word else part..gap..word
                     -- Briefs separate the directions from the backstory with two spaces.
-                    -- Preserve John's deliberate spacing and the stacked outgoing sign-off.
                     local split=gap:find("\n",1,true) or (brief and gap:find("  ",1,true))
                     if part~="" and (split or width(t,f)>559) then
                         push(part,tint,align,split and not align)
@@ -72,7 +70,7 @@ return function(v,k)
             local function letter(p)
                 for i=1,3 do if p[i]~="" then passage(p[i],onPaper) end end
                 if p==v.opening and v.aside then passage(v.aside,onPaper) end
-                passage(p[4],sign,if p.outgoing then 1 else nil)
+                passage(p[4],sign)
                 if p==v.opening and v.enclosure then passage(v.enclosure,onPaper,nil,true) end
             end
             letter(v.opening)

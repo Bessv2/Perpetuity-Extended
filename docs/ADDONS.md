@@ -78,7 +78,7 @@ The check in `on_tick` means it doesn't matter which script loads first.
 | `perpetuityextended:job_offered` | A letter arrives. |
 | `perpetuityextended:job_accepted` | The player takes the job. |
 | `perpetuityextended:target_found` | The target is identified. |
-| `perpetuityextended:job_finished` | The target is dead and the fee is set. Adds `earned` and `bonuses_met`. |
+| `perpetuityextended:job_finished` | The job is done and the fee is set. Adds `earned` and `bonuses_met`. `saved` is `true` when the target lived because the player protected him. |
 | `perpetuityextended:job_closed` | It ended without a fee. Adds `reason`: `passed`, `abandoned`, `lost` or `let_go`. |
 
 Each job event carries `id`, `mod` (`john` for his own), `target`, `place`,

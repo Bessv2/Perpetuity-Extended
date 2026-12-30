@@ -9,7 +9,7 @@ local function setup()
     f.rt={x=0,y=0,z=0,me="player",witnesses={}}
     local party={job=f.job,lead="len",actors={{h="len",slot=0}}}
     local S={identity=function() return {uid=7,name="Len Massey"} end,say=function(_,_,s) table.insert(f.said,s) end,
-        observe=function() end,hunts={sector=function() end,reminder="Check John Dog's email for directions."},
+        observe=function() end,hunts={sector=function() end,reminder="John's texts and Contracts have the directions."},
         contracts={contact=function() end,survey=function() end}}
     local function call(name,sig,a,b)
         if name=="ENTITY::IS_ENTITY_ON_SCREEN" then return f.screen end

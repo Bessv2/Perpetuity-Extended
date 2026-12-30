@@ -12,14 +12,18 @@ local function setup()
     f.life=Routine({exists=function(h) return e[h]~=nil end,dead=function(h) return e[h].dead==true end,
         pos=function(h) return e[h].x,e[h].y,e[h].z end,
         street=function(x,y) if f.street then return f.level or 0,x,y end end,
-        wander=function(h) f.tasks[h]={"wander"} f.orders+=1 end,
+        -- Strolling around a spot is the only walking order: it never takes a car.
+        wander=function(h,w)
+            f.orders+=1
+            if w and (w.x-e[h].x)^2+(w.y-e[h].y)^2>3^2 then assert(w.radius<=2 and w.keep_blocking,"loose walk") f.tasks[h]={"walk",w.x,w.y}
+            else f.tasks[h]={"wander"} end
+        end,
         pose=function(h,name) f.tasks[h]={"pose",name} f.orders+=1 return true end,
         call=function(n,sig,a,b,c,d,r)
             n=n:match("::(.+)")
             if n=="IS_PED_USING_ANY_SCENARIO" then same(sig,"h,b->b") return f.sitting[a]==true end
             assert(e[a] and not e[a].dead,"task on a body") f.orders+=1 f.sitting[a]=nil
             if n=="TASK_USE_NEAREST_SCENARIO_TO_COORD" then same(sig,"h,v3,f32,i32,b,b,b,b->") f.tasks[a]={"seat",b,c,d,r} if f.seats then f.sitting[a]=true end
-            elseif n=="TASK_GO_TO_COORD_ANY_MEANS" then f.tasks[a]={"walk",b,c}
             elseif n=="TASK_GO_TO_ENTITY" then f.tasks[a]={"follow",b}
             else error("unknown "..n) end
         end})

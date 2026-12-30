@@ -103,9 +103,6 @@ return function(input,cfg,call,log)
                 if c.pad~="DPAD_DOWN" then sample(c.pad,3,car) end
             end
             sample("LT")
-            if c.pad~="DPAD_RIGHT" then
-                if down.LT then sample("DPAD_RIGHT",3) else down.DPAD_RIGHT=false edge.DPAD_RIGHT=false end
-            end
             return
         end
         for b in pairs(aliases) do sample(b) end
@@ -116,12 +113,15 @@ return function(input,cfg,call,log)
             y=call("0xACD84A9C13C36472","i32,u32->f32",0,0x5418D8AB) or 0
         end
     end
-    function c.question()
-        return down.LT and edge.DPAD_RIGHT
-    end
-    function c.help()
+    -- A walkthrough offer: held, because a tap is GTA's own.
+    local offered,taken=0,false
+    function c.help(dt)
         if c.pad~="DPAD_LEFT" then sample("DPAD_LEFT",3) end
-        return edge.DPAD_LEFT
+        if not down.DPAD_LEFT then offered=0 taken=false return false end
+        offered+=dt or 0
+        if taken or offered<.5 then return false end
+        taken=true
+        return true
     end
     -- The left stick or D-pad as a direction, for moving something smoothly.
     function c.steer()

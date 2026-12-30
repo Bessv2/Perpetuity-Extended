@@ -6,15 +6,15 @@ local function D(line) return {line,note="Hear the offer",tone="money",to="deal"
 return {
     {name="Gordon Lake",nodes={
         open={say="If you're family, the photographs are in the blue box. I never throw out a face.",ask={
-            J("You're selling the negatives.","price"),{"Whose house was this?",to="house"},{"I'm not family.",to="stranger"}}},
+            J("You're booked before they've sold.","price"),{"Whose house was this?",to="house"},{"I'm not family.",to="stranger"}}},
         stranger={say="No. Family looks at the box first. You looked at the door. What have I done?",ask={
-            {"You put a price on somebody's negatives.",to="price"},D("Enough. What could you pay me?")}},
+            {"You were booked before anyone sold.",to="price"},D("Enough. What could you pay me?")}},
         house={say="A Mrs. Calloway. Forty years of birthdays in one drawer. I posted them to her niece. She's still alive, you know. Mrs. Calloway.",ask={
-            L("Then why are you clearing her house?","early","week"),{"And the negatives?",to="price"}}},
-        price={say="I asked for postage. Eleven dollars. He wrote back as though I'd asked for his skin. There's something in the background he can't have seen.",ask={
+            L("Then why are you clearing her house?","early","week"),{"Who books you?",to="price"}}},
+        price={say="An estate office. They send a picture, so I'll know which rooms. There's something in the background of this one they can't have meant me to see.",ask={
             L("What's in the background?","early","week"),
             L("A notary's stamp, by any chance?","early","stamp","lead:seal"),
-            D("And if he paid more than postage?")}},
+            D("What would you pay to lose that picture?")}},
         week={say="A calendar, with my visit circled. The picture's two weeks older than the lady's decision to sell. They book me before anyone's decided. Can I finish the box?",ask="ending"},
         stamp={say="On the table, yes, beside her cake. She thought he'd come for the cake. They book me before the owner has decided. Can I finish the box?",ask="ending"},
         deal={say="{deal}. A man left it in a sideboard in 1974. I've been trying to find his daughter.",ask="ending"}},
@@ -23,7 +23,7 @@ return {
         again="I kept on packing. It's fragile work, being interrupted."},
     {name="Marcel Henry",nodes={
         open={say="Mind the drawer, it's gluing. Did you come for a desk or to complain about one?",ask={
-            J("You kept a client's letters.","tin"),{"What do people leave in desks?",to="notes"},{"I came for you.",to="you"}}},
+            J("You kept quiet about a biscuit tin.","tin"),{"What do people leave in desks?",to="notes"},{"I came for you.",to="you"}}},
         you={say="Oh. I'd rather it was the desk. Is it the tin? My sister always said it would be the tin.",ask={
             {"It's the tin.",to="tin"},D("How badly do you want to keep it?")}},
         notes={say="Love, mostly. Once a tooth. I save the letters in a biscuit tin, because somebody meant them. The last lot weren't love.",ask={
@@ -80,7 +80,7 @@ return {
         open={say="Good day. Have you given any thought to afterward? Also, does your dog like the round biscuits or the bone ones?",ask={
             J("You declared a living man dead.","dead"),{"I don't have a dog.",to="dog"},{"Have you thought about it?",to="own"}}},
         dog={say="Everybody nearly has a dog. I sell the worst product in the world, door to door. The biscuits help. What can I do for you?",ask={
-            {"Explain how a client of mine is dead.",to="dead"},D("Sell me your own policy.")}},
+            {"Explain how a living man is dead.",to="dead"},D("Sell me your own policy.")}},
         own={say="Mine's fully paid up. Pine, no hymns. I'd just rather not use it on a weekday. Is this about the gentleman who's upset?",ask={
             {"The one who's dead. He objects.",to="dead"},D("What would you pay to put it off?")}},
         dead={say="His papers were perfect. Certificate, seal, two witnesses. Then he telephoned. Very polite, for a dead man. He didn't want it corrected. That's what frightened me.",ask={
@@ -95,7 +95,7 @@ return {
         again="I've had time to think about afterward. I still recommend later."},
     {name="Miles Darden",nodes={
         open={say="Hello, do you have a few minutes to tell me how satisfied you are? Sorry. It just comes out.",ask={
-            J("You sold our answers.","sold"),{"Not very satisfied.",to="score"},{"You've a kind voice for it.",to="kind"}}},
+            J("You sold people's answers.","sold"),{"Not very satisfied.",to="score"},{"You've a kind voice for it.",to="kind"}}},
         score={say="Would you say somewhat dissatisfied or very? Sorry. You're not a survey. You're here because of the pauses.",ask={
             {"What about the pauses?",to="sold"},D("Very. Improve my day.")}},
         kind={say="Lonely people pick up on the first ring. I let them run on. Mr. Ortiz told me about his whole navy. I'm supposed to keep it under four minutes.",ask={
@@ -106,7 +106,7 @@ return {
             {"You should have asked.",to="should"}}},
         should={say="Yes. I ask strangers forty questions a day, and that's the one I skipped.",ask={
             L("What was he asking them, Miles?","survey","ask"),D("How much did the silences bring in?")}},
-        ask={say="Question nine. If your neighbor moved away in the night, how long before you noticed? Whoever paused got a second call. Can I ring Mr. Ortiz before six?",ask="ending"},
+        ask={say="Question nine. If you were gone in the night, how long before anyone noticed? Whoever paused got a second call. Can I ring Mr. Ortiz before six?",ask="ending"},
         stops={say="Whether anyone would notice if they left. Whoever paused got a second call. The far stops, mostly. Can I ring Mr. Ortiz before six?",ask="ending"},
         deal={say="{deal}. It comes to nine cents a pause. I worked it out so I'd feel bad properly.",ask="ending"}},
         free="On a scale of one to five, you've been a five. I'm not supposed to tell people that.",
@@ -171,12 +171,12 @@ return {
         again="I've been sewing. You've time to think, with sewing."},
     {name="Felix Navarro",nodes={
         open={say="Don't look at the lens. Walk like you're happy for them. No? All right. Who are you with, bride or groom?",ask={
-            J("You charge to lose an angle.","angle"),{"Neither.",to="neither"},{"Which grandmother can dance?",to="dance"}}},
+            J("You've had him on film for a year.","angle"),{"Neither.",to="neither"},{"Which grandmother can dance?",to="dance"}}},
         dance={say="The one who says she can't. Always. You wait by her chair for the third song. You're not here to book me, are you?",ask={
             {"I'm here about something you filmed.",to="angle"},D("I'm here to be talked out of it.")}},
         neither={say="Then you're the third kind. I've got a lot of film of the third kind. That's the trouble, isn't it?",ask={
             {"Who's the third kind?",to="angle"},D("What's the film worth to you?")}},
-        angle={say="I didn't raise the price. I said no, and he offered double. There's a man by the cake he wants gone. The bride thought he was with the groom.",ask={
+        angle={say="I have. He wants to be cut out. I said no, and he offered double. He's the man by the cake. The bride thought he was with the groom.",ask={
             L("Who was he?","guest","nine"),
             L("Did he bring flowers?","guest","flowers","lead:lunch"),
             {"So cut him out and keep the money.",to="cut"}}},

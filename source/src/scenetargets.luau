@@ -1,7 +1,6 @@
 -- John's 50 targets, one scene per chapter: the first ten here, the rest in
--- scenetargets2 to 5. His letters accuse them.
--- Here they answer. Some are guilty, some are not, and none of them know who
--- John is. "again" is where the talk picks up if you walked away.
+-- scenetargets2 to 5. His letters say what they did. Here they answer. Each
+-- did one small part of the same scheme, and none of them know who John is. "again" is where the talk picks up if you walked away.
 local Second=Second or require("./scenetargets2")
 local Third=Third or require("./scenetargets3")
 local Fourth=Fourth or require("./scenetargets4")
@@ -50,7 +49,7 @@ local list={
                 {"Who's waiting for you?",to="wait"},
                 {"You're not going to make it.",to="threat"}}},
             wait={say="Mrs. Alder, fourth floor. She times me. You going to tell me what this is?",ask={
-                {"Some of your patients are dead.",to="late"},{"Someone wants you dead.",to="threat"}}},
+                {"Some of your patients are dead.",to="late"},{"Someone sent me to stop you.",to="threat"}}},
             threat={say="Me? I carry air up stairs. Who gets angry at that?",ask={
                 {"Families who still pay for the dead.",to="late"},{"What would you pay to finish your round?",note="Hear the offer",tone="money",to="deal"}}},
             late={say="I tried to close those. An office called and said keep them open, they'd cover it. I've got a gap in my teeth, not in my head. I knew.",ask={
@@ -105,12 +104,12 @@ local list={
     {name="Morris Pike",
         nodes={
             open={say="Thirty years, and nobody visits an engraver in person. What have I misspelled?",ask={
-                {"A dead woman's signature.",note="From John's letter",to="wife"},
+                {"There's a notary who was never born.",note="From John's letter",to="wife"},
                 {"Your own name, I heard.",to="own"},
                 {"I know about Len Massey's copy.",need="lead:forger",to="copy"}}},
             own={say="Pyke, with a Y. On my own door. I kept it. It reminds me to look twice. I didn't, this time.",ask={
-                {"The house that was signed away on Tuesday.",to="wife"},{"Is that an apology or an offer?",note="Hear the offer",tone="money",to="deal"}}},
-            wife={say="I don't do signatures. I do seals. A signature's a scribble until there's a seal beside it, and yes, that one's mine.",ask={
+                {"You cut a seal for a man who isn't real.",to="wife"},{"Is that an apology or an offer?",note="Hear the offer",tone="money",to="deal"}}},
+            wife={say="He doesn't have to be born. He has to have a seal. A signature's a scribble until there's a seal beside it, and yes, that one's mine.",ask={
                 {"Whose seal did they order?",lead="seal",to="notary"},
                 {"So it's your word that sold the house.",to="guilt"}}},
             copy={say="Then you've seen it on paper. I hoped nobody would ever put those two pages side by side.",ask={
@@ -183,7 +182,7 @@ local list={
     {name="Ernesto Gil",spare="Go home, Ernesto. Keep the voices.",
         nodes={
             open={say="Careful with that bag. There's a husband in it. On tape, I mean. She plays him on Sundays.",ask={
-                {"Three of them moved money lately.",note="From John's letter",to="money"},
+                {"Three widows were robbed by a voice.",note="From John's letter",to="money"},
                 {"Can you make him say anything new?",to="new"},
                 {"Ramon Vidal heard one of yours.",need="lead:breath",to="ramon"}}},
             new={say="Why would you ask me that? Only one other person ever asked me that.",ask={

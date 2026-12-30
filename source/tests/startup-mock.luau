@@ -3022,6 +3022,18 @@ do -- Change story saves with the shipped mod running. Each one keeps its own ca
     local clean=assert(extraSlots["CAMP0021.campaign"],"an old save without its data got no campaign")
     assert(loadedSlot=="CAMP0021" and clean.jobs==0 and clean.pending==0 and who(clean)~=first and who(clean)~=other)
     load("CAMP0016") assert(who(extraSlots["CAMP0016.campaign"])==other)
+    -- The game closed after a payment was stored and before the bank answered.
+    -- It counts as paid once, and never goes back in the queue.
+    load("CAMP0015")
+    local held=extraSlots["CAMP0016.campaign"]
+    held.pending=100 held.banked=7 held.transfer={id=3,amount=40,before=0}
+    load("CAMP0016") load("CAMP0015")
+    held=extraSlots["CAMP0016.campaign"]
+    assert(not held.transfer and held.pending==60 and held.banked==47 and held.requestNo>=3,"an interrupted payment was not settled once")
+    load("CAMP0016") load("CAMP0015")
+    held=extraSlots["CAMP0016.campaign"]
+    assert(not held.transfer and held.pending==60 and held.banked==47,"an interrupted payment was settled twice")
+    print("PASS a payment interrupted by closing the game is settled once")
     unread="not_read"
     load(nil)
     assert(loadedSlot==nil and extraSlots.campaigns==21)

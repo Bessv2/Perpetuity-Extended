@@ -3,6 +3,7 @@
 local legacy=Districts or require("./districts")
 local places=Venues or require("./venues")
 local files=Cases or require("./cases")
+local Twists=Twists or require("./twists")
 local tips=Tips or require("./tips")
 local Guests=Guests or require("./guestjobs")
 local looks={
@@ -122,8 +123,14 @@ function H.archive(site)
     if type(site)~="number" then return end
     return if site>200 then places[site-200] else legacy[site-100]
 end
+-- The jobs where the target turns out to be the one in danger.
+function H.twist(j)
+    local t=j and not j.added and Twists[j.chapter]
+    return if t and t.name==j.name then t else nil
+end
 local backgrounds={}
 for _,p in ipairs(files) do backgrounds[p.name]=p.life end
+backgrounds["Owen Finch"]=backgrounds["Owen Frost"] -- his name before RC22
 function H.life(name) return backgrounds[name] end
 -- Orient the reader from the map landmark. The first lead is the intended
 -- meeting point. A different verified landing supersedes it, never the pin.
@@ -136,8 +143,8 @@ function H.sector(h,x,y)
     local band=distance/h.radius
     return bearing.." of the pin, "..(if band<.33 then "still close in" elseif band<.66 then "about halfway out" else "toward the edge")
 end
--- Only the enclosure gets the bearing. Other UI surfaces use this reminder.
-H.reminder="Check John Dog's email for directions."
+-- The bearing is in the job's file and in his texts. Other surfaces use this.
+H.reminder="John's texts and Contracts have the directions."
 local function directions(h)
     if h.field then return "Look "..h.field.."." end
     if not h.seed then return nil end
@@ -146,6 +153,21 @@ local function directions(h)
     local r=limit*(.53+.38*(h.seed*.1732%1))
     return "I'd start "..H.sector(h,h.x+r*math.cos(angle),h.y+r*math.sin(angle)).."."
 end
+local function tipFor(h)
+    -- A receipt points straight at a catalog row. Only a live job has an
+    -- index, and the earlier catalog kept the tip in a separate array.
+    local v=h.index and venue(h)
+    return h.tip or (v and v.tip) or tips[h.index or table.find(legacy,h)]
+end
+-- The same directions as one text.
+function H.where(h)
+    local clue=directions(h)
+    if not clue then return nil end
+    local s=clue:gsub("the pin",function() return h.label end)
+    if h.street then s..=" The nearest road is "..h.street.."." end
+    local tip=tipFor(h)
+    return if tip then s.." "..tip else s
+end
 function H.brief(h,chapter,j)
     local p=files[chapter]
     local num=({[2]="two",[3]="three",[4]="four"})[h.guards]
@@ -153,10 +175,7 @@ function H.brief(h,chapter,j)
     local route=if clue then clue:gsub("the pin",function() return h.label end) else h.label.."."
     if h.street then route..=" The nearest road is "..h.street.."." end
     if j then return j.name..". "..route..(if num then " Count on "..num.." guards." else "") end
-    -- A receipt points straight at a catalog row. Only a live job has an
-    -- index, and the earlier catalog kept the tip in a separate array.
-    local v=h.index and venue(h)
-    local tip=h.tip or (v and v.tip) or tips[h.index or table.find(legacy,h)]
+    local tip=tipFor(h)
     local color=if tip then " "..tip else ""
     return p.name..". "..route..color..(if num then " Count on "..num.." guards." else "").."  "..p.life.." "..p.lie
 end
