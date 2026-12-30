@@ -58,11 +58,14 @@ return function(o)
     end
 
     -- What stops a walkthrough. The first list also keeps one from starting.
-    local function danger(w,rt)
+    -- seated: a walkthrough of the menu works from inside a car.
+    local function danger(w,rt,seated)
+        if call("PED::IS_PED_SHOOTING","h->b",rt.me)==true or call("PED::IS_PED_IN_MELEE_COMBAT","h->b",rt.me)==true
+            or (call("PED::COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS","h,v3,f32,i32->i32",rt.me,rt.x,rt.y,rt.z,150,0) or 0)>0 then return "Finish the fight first." end
         local s=rt.scene
         if s and (s.battle or w.t<(s.combatUntil or 0)) then return "Finish the fight first." end
         if (call("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",rt.me) or 0)>0 then return "Lose the police first." end
-        if rt.car then return "Get out of the car first." end
+        if rt.car and not seated then return "Get out of the car first." end
     end
     local function blocked(w,rt)
         local why=danger(w,rt)
@@ -155,7 +158,7 @@ return function(o)
             return
         end
         -- Leaving would unload the people around the player. Keep them.
-        if rt.scene or rt.guard then return end
+        if rt.scene or rt.guard or rt.visit or rt.enc or o.staged and o.staged() then return end
         local eye=aim(r)
         r.focus,r.traveled=true,true
         if not r.frozen then r.frozen=rt.me call("ENTITY::FREEZE_ENTITY_POSITION","h,b->",rt.me,true) end
@@ -200,8 +203,8 @@ return function(o)
             if why then return false,why end
             ui.open=false
         else
-            local why=danger(w,rt)
-            if why and not rt.car then return false,why end
+            local why=danger(w,rt,true)
+            if why then return false,why end
         end
         offer=nil
         saved.seen[id]=true keep()
@@ -237,7 +240,8 @@ return function(o)
     function T.tick(w,rt,ui,dt)
         now+=dt
         if landing then settle(dt) end
-        if offer then offer.left-=dt if offer.left<=0 then offer=nil end end
+        -- Its card waits behind an open menu, so the offer does too.
+        if offer and not (ui.open or ui.talk) then offer.left-=dt if offer.left<=0 then offer=nil end end
         if not run then
             if wasOpen and not ui.open then opened=true end
             wasOpen=ui.open
@@ -250,7 +254,7 @@ return function(o)
         local hp=call("ENTITY::GET_ENTITY_HEALTH","h->i32",rt.me)
         if type(hp)=="number" and type(r.hp)=="number" and hp<r.hp-1 then T.stop("you were hurt") return end
         r.hp=hp
-        local why=not (r.shot.tab and rt.car) and danger(w,rt)
+        local why=danger(w,rt,r.shot.tab~=nil)
         if why then T.stop(why) return end
         if r.shot.tab then
             if not ui.open then T.stop("the menu closed") end

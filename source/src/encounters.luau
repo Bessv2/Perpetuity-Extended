@@ -67,8 +67,10 @@ function E.ground(spot,walkable,clear)
     for n=0,15 do
         local a,r=n*2.399963,if n==0 then 0 else 3+math.floor(n/4)*4
         local x,y=spot.x+math.cos(a)*r,spot.y+math.sin(a)*r
-        local p=walkable(x,y,spot.z,nil,"huntGround") or walkable(x,y,spot.z,nil,"auto")
-        if p and (p.x-spot.x)^2+(p.y-spot.y)^2<=19^2 and math.abs(p.z-spot.z)<5 and clear(p) then return {p} end
+        local function near(p) return (p.x-spot.x)^2+(p.y-spot.y)^2<=19^2 and math.abs(p.z-spot.z)<5 end
+        local p,why=walkable(x,y,spot.z,nil,"huntGround",nil,near)
+        if not p and why~="unfit" then p=walkable(x,y,spot.z,nil,"auto") end
+        if p and near(p) and clear(p) then return {p} end
     end
     return {}
 end
@@ -132,6 +134,7 @@ function E.cast(c,v,from,lead,group,add,walkable,clear)
     local e=v.e
     if not (special[e.kind] or staged[e.kind]) then return false end
     local seed=math.atan2(c.rt.y-from.y,c.rt.x-from.x)
+    local function level(p) return math.abs(p.z-from.z)<=1.5 end
     for slot=2,e.party do
         local contact=slot==2 and paired[e.kind]
         local rival=e.kind=="DriveBy" and slot>2
@@ -142,8 +145,8 @@ function E.cast(c,v,from,lead,group,add,walkable,clear)
         local radius=if e.kind=="Defection" then 11 elseif e.kind=="Ambush" then 14 elseif rival then 9 else 4.3
         for n=0,5 do
             local a=angle+n*1.047
-            local p=walkable(from.x+math.cos(a)*radius,from.y+math.sin(a)*radius,from.z,nil,"huntGround")
-            if not p or math.abs(p.z-from.z)>1.5 or not clear(p) then continue end
+            local p=walkable(from.x+math.cos(a)*radius,from.y+math.sin(a)*radius,from.z,nil,"huntGround",nil,level)
+            if not p or not level(p) or not clear(p) then continue end
             local before=#v.rows
             add(p,model,if contact then "contact" else "walker",rival,contact)
             if #v.rows>before then

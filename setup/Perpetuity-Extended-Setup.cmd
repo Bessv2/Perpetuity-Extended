@@ -59,6 +59,13 @@ function Get-Roots($runner) {
     if ((Test-File $native 'vise_core.dll') -or @(Get-ModFiles $native).Count) { $native }
 }
 
+# A write-protected file can be moved, but not deleted.
+function Remove-Old($path) {
+    if (-not [IO.File]::Exists("$path.pe-old")) { return }
+    [IO.File]::SetAttributes("$path.pe-old",'Normal')
+    [IO.File]::Delete("$path.pe-old")
+}
+
 # Changes all files or none. A path maps to its new bytes, or to $null to remove it.
 function Invoke-Plan($plan) {
     $moved=[Collections.Generic.List[string]]::new(); $added=[Collections.Generic.List[string]]::new()
@@ -69,7 +76,7 @@ function Invoke-Plan($plan) {
         } }
         foreach ($path in $plan.Keys) {
             if ([IO.File]::Exists($path)) {
-                [IO.File]::Delete("$path.pe-old")
+                Remove-Old $path
                 [IO.File]::Move($path,"$path.pe-old"); $moved.Add($path)
             }
             if ($null -ne $plan[$path]) { [IO.File]::Move("$path.pe-new",$path); $added.Add($path) }
@@ -81,7 +88,8 @@ function Invoke-Plan($plan) {
         foreach ($path in $plan.Keys) { if ($null -ne $plan[$path] -and [IO.File]::Exists("$path.pe-new")) { [IO.File]::Delete("$path.pe-new") } }
         throw "Nothing was changed. $why"
     }
-    foreach ($path in $moved) { [IO.File]::Delete("$path.pe-old") }
+    # Everything is in place by now. A copy that won't go away does no harm.
+    foreach ($path in $moved) { try { Remove-Old $path } catch { } }
 }
 
 # vise.ini with every storage limit at its maximum, or $null if they all are. Lines above

@@ -105,9 +105,24 @@ test("every state has one plain step",function()
     same(f.text(),"Kill Len Massey. Bonus: get no wanted stars.")
 end)
 
+test("a target you found and left behind sends you back",function()
+    local f=setup()
+    f.job.active=true f.job.hunt.found=true f.rt.x=0 same(f.step(),"kill")
+    -- Following them around the block is still the job.
+    f.rt.x=270 same(f.step(),"kill")
+    f.rt.x=280 same(f.step(),"back") same(f.text(),"Go back to Status Auto Imports and kill Len Massey.")
+    assert(f.body():find("directions",1,true)) f.rt.x=240 same(f.step(),"back") f.rt.x=190 same(f.step(),"kill")
+    -- What counts is where they were seen last, not the pin.
+    f.rt.x=900 f.job.hunt.lastX,f.job.hunt.lastY=880,0 same(f.step(),"kill")
+end)
+test("What pays extra? never says that nothing is left while finding them still pays",function()
+    local f=setup() f.job.active=true f.job.bonuses={"identify"} f.job.flags={identify=true}
+    same(f.guide.extras(f.job),"Find the target before you strike. $300.")
+    f.job.hunt.found=true assert(f.guide.extras(f.job):find("Nothing extra is left",1,true))
+end)
 test("lost bonuses drop out",function()
     local f=setup()
-    f.job.active=true f.job.hunt.found=true
+    f.job.active=true f.job.hunt.found=true f.rt.x=0
     f.job.flags.quiet=false
     same(f.text(),"Kill Len Massey. Bonus: harm nobody else.")
     f.job.flags.clean=false
@@ -263,7 +278,7 @@ end)
 
 test("a loaded job shows its step",function()
     local f=setup()
-    f.job.active=true f.job.hunt.found=true
+    f.job.active=true f.job.hunt.found=true f.rt.x=0
     f.run(1)
     same(#f.shown,1) same(f.last(),"Kill Len Massey. Bonus: stay unseen, harm nobody else.")
     -- A receipt that was already in the save is not news.

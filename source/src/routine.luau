@@ -132,7 +132,7 @@ return function(o)
         end
         if l.sitAt and t>=l.sitAt then
             l.sitAt=nil
-            if call("PED::IS_PED_USING_ANY_SCENARIO","h->b",a.h)~=true then pose(a,busy,g.hunt.seed,{x=x,y=y,z=z}) end
+            if call("PED::IS_PED_USING_ANY_SCENARIO","h,b->b",a.h,false)~=true then pose(a,busy,g.hunt.seed,{x=x,y=y,z=z}) end
         end
         if t<l.untilTime then return end
         if l.lured then
@@ -142,9 +142,11 @@ return function(o)
             return
         end
         -- Finding him is hard enough. He only gets up once you have.
-        if not g.hunt.found then return end
+        if not g.hunt.found then l.untilTime=t+20 return end
         l.plan=l.plan or plan(g)
-        if #l.plan<2 then l.untilTime=t+30 return end
+        -- Nowhere to go yet. The street may still be loading, so look again later.
+        l.stays=if #l.plan<2 then true else nil
+        if l.stays then l.plan=nil l.untilTime=t+30 return end
         l.stop=l.stop%#l.plan+1
         walk(g,l.plan[l.stop],t)
     end

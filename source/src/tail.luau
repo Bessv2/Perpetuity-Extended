@@ -35,6 +35,7 @@ function T.view(g,name)
             elseif q.level>=.6 then "They have noticed you. Drop back."
             elseif g.life.walking then "On the move. Stay behind."
             elseif g.hunt.tailed then "You know the routine now."
+            elseif g.life.stays then "They are staying put."
             else "Stay out of sight for two stops."}
 end
 return T

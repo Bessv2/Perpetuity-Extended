@@ -105,4 +105,10 @@ test("a refusal remembered by an older version no longer blocks anyone",function
     local w=S.new(645) local p=w.bases[1].head
     assert(S.knows(w,p,w.bases[1].owner,"locate",{intel="0,85,20"}))
 end)
+test("he offers 65 percent, and the favor comes through the campaign itself",function()
+    local w=fresh() local j=begin(w)
+    assert(S.deal(j)==math.max(100,math.floor(S.value(j,true)*.65/50)*50))
+    S.letGo(w,j.uid) local owed,before=Known.owed(w,j.uid).amount,w.pending
+    S.update(w,1) assert(w.pending==before) w.world+=Known.wait S.update(w,1) assert(w.pending==before+owed)
+end)
 print(n.." let go tests")

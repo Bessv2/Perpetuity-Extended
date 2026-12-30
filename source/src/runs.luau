@@ -364,8 +364,7 @@ return function(o)
         local best
         for _,label in ipairs(choose(w,r,p,p.label)) do
             local b=quote(w,r,t.kind,label,p,t.n)
-            if b.km<6 and (not best or b.pay>best.pay) then best=b end
-            if not best then best=b end
+            if not best or (b.km<6 and (best.km>=6 or b.pay>best.pay)) then best=b end
         end
         warm(r,6)
         return begin(w,t.kind,best,p,{stolen=true,stage="deliver"})

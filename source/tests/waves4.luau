@@ -308,3 +308,12 @@ local _,crowded,locals,finish=visit(33,10,false)
 finish(480)
 assert(crowded.raiders==12 and #locals.actors==22,"existing defenders were replaced or duplicated")
 print("PASS 38 footprints and heights, all faction pairings, La Cascara and Nova 4+4+4, 8-25 s timing, fresh posts, losses, re-entry and old saves")
+do -- the guards a family adds after losing ground are really posted
+    local _,posts=expected(30)
+    for extra=0,3 do
+        local uid=S.new(164).bases[30].head.uid
+        local war={site=30,uid=uid,attacker=C.player,lost=0,defeated=0,ends=360,extra=if extra>0 then extra else nil}
+        visit(30,0,false,war,0,C.player,{x=C.sites[30].x,y=C.sites[30].y,z=C.sites[30].z}) assert(war.posts==posts+extra,war.posts.." posts")
+    end
+    print("PASS a raid you order meets one more guard for each step of alert")
+end

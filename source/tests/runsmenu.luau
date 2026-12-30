@@ -64,3 +64,7 @@ end)
 test("left from the products reaches the rail",function()
     local f,w,ui=setup() f.press("left") same(ui.tabs,true)
 end)
+test("the supplier sends you to the buyer you picked",function()
+    local f,w=setup(false) f.press("enter") f.press("down") local _,r=f.view() same(r.buyer,2) local want=r.buyers[2].label
+    f.press("enter") f.press("enter") same(w.runs.active.to,want)
+end)

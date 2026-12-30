@@ -19,7 +19,18 @@ local function bytes(v)
     for k,x in pairs(v) do n+=#tostring(k)+4+bytes(x) end
     return math.max(2,n)
 end
-return setmetatable({bytes=bytes},{__call=function(_,o)
+-- Everything in VISE's store for this mod, or nil when it can't be read.
+local function size(store)
+    local ok,keys=pcall(store.keys)
+    if not ok or type(keys)~="table" then return nil end
+    local n=2
+    for _,k in ipairs(keys) do
+        local got,v=pcall(store.get,k)
+        if got and v~=nil then n+=#k+4+bytes(v) end
+    end
+    return n
+end
+return setmetatable({bytes=bytes,size=size},{__call=function(_,o)
     local E={arrange=Arrange(o.store),theme=Theme,hud={}}
     Theme.apply(E.arrange.theme,E.arrange.accent)
     local active,known,routing,giveUp,creditAt,credit,rejoin
@@ -128,25 +139,25 @@ return setmetatable({bytes=bytes},{__call=function(_,o)
             if version and not fresh then "Extended needs VISE 0.9.7 or newer. Update VISE, then start the game again."
             elseif version then "This version works. PlayStation controllers may need 1.2.0 or newer." else "This VISE doesn't say which version it is. Extended needs 0.9.7 or newer.")
         local stuck=c.stuck
+        local packed=c.used~=nil and c.used>900000
         add("storage","Campaign storage",if stuck then "Can't save" else "Ready",not stuck,
-            if stuck then "VISE refused the last save. Run setup, or set max_storage_bytes = 1048576 in vise.ini, then start the game again." else "VISE has room for your campaign, and the last save worked.")
+            if stuck and packed then "All the space VISE allows is in use. Extended is forgetting passers-by it saw long ago and tries again every few seconds." elseif stuck then "VISE refused the last save. Run setup, or set max_storage_bytes = 1048576 in vise.ini, then start the game again." else "VISE has room for your campaign, and the last save worked.")
         if c.used then
             local kb=math.ceil(c.used/1024)
-            local full=c.used>900000
-            add("space","Saved data",string.format("%d KB of 1,024 KB",kb):gsub("^(%d)(%d%d%d) ","%1,%2 "),not full,
-                if full then "Nearly full. Extended forgets passers-by it saw long ago to keep your campaigns safe. Rivals, crew and targets stay."
+            add("space","Saved data",string.format("%d KB of 1,024 KB",kb):gsub("^(%d)(%d%d%d) ","%1,%2 "),not packed,
+                if packed then "Nearly full. Extended forgets passers-by it saw long ago to keep your campaigns safe. Rivals, crew and targets stay."
                 else "Everything Extended remembers, for all campaigns together. Each keeps up to 2,500 people and forgets passers-by first.")
         end
         if c.addons then add("addons","Jobs from other mods",c.addons.value,c.addons.good,c.addons.about) end
         add("original","Original Perpetuity",if c.original then "Also on" else "Off",not c.original,
-            if c.original then "Only one of the two can run your contracts. Turn the original off in your mod manager." else "Only one of the two can run at a time, and Extended is the one running.")
+            if c.original then "Only one of the two can run your contracts. Turn the original off in your mod manager." else "Only one of the two can run. Extended is the one running.")
         add("overhaul","Real Florida Overhaul",if c.overhaul then "On" else "Not running",true,
             if c.overhaul then "Contracts, texts and markers use its place and app names. If GTA lists such as a drinks menu won't open, run setup and choose 3. It raises the text limits in vise.ini."
             else "Extended uses GTA's own place names. It switches by itself if you add the overhaul.")
         add("key","Menu hotkey",c.key,not busy[c.key],
             if busy[c.key] then "Other popular mods use "..c.key.." too, so one press may open both. Pick another key in Options > Controls." else "Few other mods use this key. Change it in Options > Controls.")
         add("pad","Controller shortcut",c.padText,c.pad~="Down",
-            if c.pad=="Down" then "Driver's HUD uses this shortcut too. Pick another in Options > Controls." else "Driver's HUD uses D-pad Down, and trainers often use LB or RB. This one is clear of them.")
+            if c.pad=="Down" then "Driver's HUD uses this shortcut too. Pick another in Options > Controls." else "Clear of Driver's HUD and most trainers. They use D-pad Down, LB or RB.")
         local stats=o.stats()
         local list=type(stats)=="table" and type(stats.scripts)=="table" and stats.scripts or {}
         local names,mine={},nil
@@ -156,27 +167,18 @@ return setmetatable({bytes=bytes},{__call=function(_,o)
         end
         table.sort(names)
         local shown=table.concat(names,", ",1,math.min(12,#names))
-        add("others","Other VISE scripts",tostring(#names),true,if #names==0 then "No other scripts are listed." else shown..(if #names>12 then " and "..(#names-12).." more." else "."))
+        add("others","Other VISE scripts",tostring(#names),true,if #names==0 then "No other scripts are listed." else "Running besides Extended. "..shown..(if #names>12 then " and "..(#names-12).." more." else "."))
         if mine then
             local slow=mine>=250
             add("pause","Longest pause",if mine>=1000 then string.format("%.2f s",mine/1000) else math.floor(mine+.5).." ms",not slow,
-                if slow then "Extended held the game up for this long at least once since it started. vise.log names the game call that was slow." else "The longest Extended has held up a single frame since it started.")
+                if slow then "The longest single hold-up since it started. vise.log names the game call that was slow." else "The longest single hold-up since it started.")
         end
         return rows
     end
     -- One look at everything saved, only while the Compatibility page is open.
     local usedAt,used
-    function E.used(store)
-        local now=os.clock()
-        if usedAt and now-usedAt<30 then return used end
-        usedAt=now
-        local ok,keys=pcall(store.keys)
-        if not ok or type(keys)~="table" then used=nil return nil end
-        used=2
-        for _,k in ipairs(keys) do
-            local got,v=pcall(store.get,k)
-            if got and v~=nil then used+=#k+4+bytes(v) end
-        end
+    function E.used(store,now)
+        if not usedAt or now-usedAt>=30 then usedAt,used=now,size(store) end
         return used
     end
     return E

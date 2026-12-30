@@ -16,7 +16,7 @@ local function setup()
         pose=function(h,name) f.tasks[h]={"pose",name} f.orders+=1 return true end,
         call=function(n,sig,a,b,c,d,r)
             n=n:match("::(.+)")
-            if n=="IS_PED_USING_ANY_SCENARIO" then return f.sitting[a]==true end
+            if n=="IS_PED_USING_ANY_SCENARIO" then same(sig,"h,b->b") return f.sitting[a]==true end
             assert(e[a] and not e[a].dead,"task on a body") f.orders+=1 f.sitting[a]=nil
             if n=="TASK_USE_NEAREST_SCENARIO_TO_COORD" then same(sig,"h,v3,f32,i32,b,b,b,b->") f.tasks[a]={"seat",b,c,d,r} if f.seats then f.sitting[a]=true end
             elseif n=="TASK_GO_TO_COORD_ANY_MEANS" then f.tasks[a]={"walk",b,c}
@@ -90,4 +90,13 @@ test("if they trust you nobody comes along",function()
 end)
 test("nowhere quiet to go is said, not faked",function()
     local f=setup() f.street=false f.g.hunt.found=true f.run(2) same(f.life.lure(f.g,f.rt,f.t),false)
+end)
+test("found after a long sit, he takes his time before he gets up",function()
+    for _,s in ipairs({5,60,180}) do
+        local f=setup() f.run(s) f.g.hunt.found=true f.run(10) same(f.tasks.len[1],"seat") f.run(60) assert(f.g.life.visits>0,"he never got up")
+    end
+end)
+test("a street that is still loading is looked for again",function()
+    local f=setup() f.street=false f.g.hunt.found=true f.run(60) same(f.g.life.stays,true) assert(f.tasks.len[1]~="walk")
+    f.street=true f.run(60) same(f.g.life.stays,nil) assert(f.g.life.visits>0)
 end)

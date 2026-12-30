@@ -1,7 +1,7 @@
 // Edit correspondence directly in src/dispatches.luau.
 const fs=require("node:fs"),path=require("node:path");
 // The original release this fork is based on, then our own version.
-const buildVersion="0.5.16",extendedVersion="1.0.0 RC19";
+const buildVersion="0.5.16",extendedVersion="1.0.0 RC20";
 const base=path.resolve(__dirname,'release/Extended');
 const read=file=>fs.readFileSync(path.join(__dirname,'src',file+'.luau'),'utf8').replace(/^\uFEFF/,'').trim();
 // Reuse the display strings of the local VISE menu (MIT, see NOTICES.txt).
@@ -44,7 +44,7 @@ const header='-- Perpetuity Extended '+extendedVersion+' | based on Perpetuity '
 // Rows go from the bottom up, so a file can only load rows above it.
 const files=[
   {name:'look',sections:{Theme:'theme',Arrange:'arrange',Face:'johnface',Incognito:'incognito'},gives:{theme:'Theme',arrange:'Arrange',incognito:'Incognito'}},
-  {name:'extras',loads:{Look:'look'},names:{Theme:'Look.theme',Arrange:'Look.arrange'},sections:{Extras:'extras',Arranging:'arranging',Guests:'guestjobs',Addons:'addons'},gives:{extras:'Extras',arranging:'Arranging',guests:'Guests',addons:'Addons'}},
+  {name:'extras',loads:{Look:'look'},names:{Theme:'Look.theme',Arrange:'Look.arrange'},sections:{Extras:'extras',Arranging:'arranging',validText:'labeltext',Guests:'guestjobs',Addons:'addons'},gives:{extras:'Extras',arranging:'Arranging',guests:'Guests',addons:'Addons'}},
   // Everything Extended's people say, apart from the walkthroughs.
   {name:'dialog',sections:{Lines:'lines'},gives:{lines:'Lines'}},
   // Walkthroughs of the jobs, the menu, territory, runs and the crew.
@@ -118,6 +118,13 @@ function packaged({name,loads={},names={},sections,gives,ending}) {
 }
 fs.rmSync(path.join(base,'scripts'),{recursive:true,force:true});
 fs.mkdirSync(path.join(base,'scripts/lib'),{recursive:true});
+// VISE only opens Luau's base, math, string, table, bit32 and buffer libraries.
+// The Luau command line has more, so a test would never notice.
+for(const file of fs.readdirSync(path.join(__dirname,'src'))) {
+  const code=fs.readFileSync(path.join(__dirname,'src',file),'utf8').replace(/--[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\[\[[\s\S]*?\]\]/g,'""');
+  const missing=code.match(/(?<![\w.:])(?:os|io|utf8|coroutine|debug|vector|integer)\s*(?:\.\s*\w+|\[)|(?<![\w.:])(?:loadstring|getfenv|setfenv|collectgarbage)\b/);
+  if(missing) throw Error(file+' uses '+missing[0]+', which VISE does not have');
+}
 const sizes=[];
 for(const file of files) {
   const text=packaged(file),bytes=Buffer.byteLength(text);

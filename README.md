@@ -2,13 +2,13 @@
   <img src="assets/perpetuity-extended.png" alt="Perpetuity Extended" width="420">
 </p>
 
-# Perpetuity Extended 1.0.0 RC19
+# Perpetuity Extended 1.0.0 RC20
 
 **A standalone Story Mode mod for Grand Theft Auto VI on Windows x64, built on [Perpetuity](https://github.com/wShimp/Perpetuity) by wShimp.**
 
 Extended needs only VISE. You don't need the original mod, and Extended never changes it if you have it. It is based on Perpetuity 0.5.16. Please don't report Extended's bugs to the original author.
 
-**[Download RC19](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
+**[Download RC20](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc20) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
 
 [How to install](INSTALL.txt) | [Player guide](GUIDE.md) | [Features](beta/features-poster.png) | [Roadmap](beta/roadmap-poster.png) | [The original mod](https://github.com/wShimp/Perpetuity)
 
@@ -29,8 +29,8 @@ Extended needs only VISE. You don't need the original mod, and Extended never ch
 - **Find targets without binoculars.** Get within 25 m and look at them, or use a camera or a rifle scope. Getting close also works where GTA won't let you raise binoculars.
 - **John Dog on the in-game phone.** Text with him like anyone else in the story: ask who the target is, take the job and tell him it's done. He sends true tip-offs, payday texts, reminders and the odd bit of small talk, and you choose how much. He also has his own app, where you can take a job, set GPS, read his letter or ask for work.
 - **His jobs on the map.** A waiting job shows John's picture. Set GPS to it, start moving and his page opens so you can take the job.
-- **A crew worth keeping.** Buy them weapons, and they keep the clothes you met them in. Wages can be switched off.
-- **Rivals that adapt.** Families you keep hitting post more guards, and scouts watch your sites before a raid.
+- **A crew worth keeping.** Buy them weapons, and people you hire on the spot keep the clothes you met them in. Wages can be switched off.
+- **Rivals that adapt.** Take a site from a family and it posts more guards the next time you order a raid on it. Scouts watch your sites before they attack.
 - **Jobs from other mods.** Any VISE script can bring jobs for John to pass on and react to yours. See the [add-on guide](docs/ADDONS.md).
 - **Real Florida Overhaul's names.** John uses the renamed places and apps while the overhaul is on.
 - **Special targets and bosses.** Only contract targets, their bodyguards and gang bosses are tougher. Police and everyone else fight as GTA made them.
@@ -51,7 +51,7 @@ In **Options → Gameplay**, choose **Contracts only** for John Dog’s jobs or 
 
 ## Install
 
-Get VISE 0.9.7 or newer working in your runner first. Then [download the ZIP and `Perpetuity-Extended-Setup.cmd`](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19) into the same folder and double-click the setup file. It installs, updates and uninstalls the mod.
+Get VISE 0.9.7 or newer working in your runner first. Then [download the ZIP and `Perpetuity-Extended-Setup.cmd`](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc20) into the same folder and double-click the setup file. It installs, updates and uninstalls the mod.
 
 The ZIP also works in VISE Manager and Tequila's mod manager. Afterwards, run the setup file and choose 3 to raise VISE's storage limits, which mod managers don't change. [INSTALL.txt](INSTALL.txt) has the details.
 
@@ -64,4 +64,5 @@ Perpetuity and Extended are open source under the [MIT license](LICENSE). [Build
 Extended contains **no Rockstar Games or Take-Two Interactive game source code**. The download includes no game executable, game scripts, extracted game art or audio, game keys, runner or VISE files. You supply the game and VISE.
 
 This independent project has no affiliation with or endorsement from Rockstar Games or Take-Two Interactive. Grand Theft Auto and related marks belong to their respective owners. [Third-party credits and distribution notice](NOTICE.md).
+
 portwatch-verify-oad3tcvkgewo

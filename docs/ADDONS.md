@@ -21,14 +21,15 @@ vise.events.on("perpetuityextended:job_finished", function(job)
 end)
 
 local function add()
-    local ok, reason = vise.exports.call("perpetuityextended.add_job", {
+    local ran, ok, reason = pcall(vise.exports.call, "perpetuityextended.add_job", {
         mod = "Diner Jobs", id = "dinerjobs.rosa",
         client = "Rosa Quintero", target = "Walt Avery",
         letter = "He has eaten here for nine years and never once paid.",
         place = "Rosa's Diner", x = -300.2, y = 2298.9, z = 3.5,
         guards = 2, fee = 1500, bonuses = {"quiet", "clean"},
     })
-    if not ok then vise.log("Job refused: " .. reason) end
+    if not ran then vise.log("Perpetuity Extended didn't answer: " .. tostring(ok))
+    elseif not ok then vise.log("Job refused: " .. tostring(reason)) end
 end
 
 vise.on_tick(function()
@@ -55,7 +56,7 @@ The check in `on_tick` means it doesn't matter which script loads first.
 | `target` | Required, up to 26 characters. |
 | `place` | Required, up to 32 characters. |
 | `letter` | Required, up to 900 characters. The mod adds directions and the number of guards. |
-| `x`, `y`, `z` | Required. An outdoor spot at street level with room around it. |
+| `x`, `y`, `z` | Required. An outdoor spot at street level with room around it, at least 230 m from any gang operation. |
 | `guards` | 2, 3 or 4. Default 2. |
 | `fee` | $100 to $25,000, rounded down to $25. Each bonus pays about half the fee. |
 | `bonuses` | Two different ones out of `quiet`, `clean`, `cold`, `fast`, `study`, `identify` and `solo`. Default `quiet` and `clean`. |
@@ -63,7 +64,8 @@ The check in `on_tick` means it doesn't matter which script loads first.
 
 - Adding the same `id` again replaces the waiting job.
 - `vise.exports.call("perpetuityextended.remove_job", id)` takes back a job that
-  hasn't been offered yet.
+  hasn't been offered yet. It returns `false` and a reason once the player has
+  been offered the job, or when no waiting job has that `id`.
 - One mod can have 20 jobs waiting. All mods together can have 60.
 - John writes first in a new campaign. After that, he and the other mods take
   turns. His 50 letters stay in order.

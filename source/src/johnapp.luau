@@ -9,9 +9,10 @@ local settle=.6 -- a press that closed the page can still reach the tile
 return function(vise,log,o)
     local A={}
     local id,key,dead,tryAt,quiet,dotted,read
+    local paint -- his icon, while it is being made
     local function phone(name,...)
-        local ok,a,b=pcall(function(...) return vise.gameui.phone[name](...) end,...)
-        if ok then return a,b end
+        local r=table.pack(pcall(function(...) return vise.gameui.phone[name](...) end,...))
+        if r[1] then return table.unpack(r,2,r.n) end
         return nil,"missing"
     end
     local function wanted(w) return w.options.texts~=false and o.enabled(w,"contracts") end
@@ -19,8 +20,11 @@ return function(vise,log,o)
         if id or dead or (tryAt and w.t<tryAt and tryAt-w.t<=again) then return end
         local why
         if not key then
-            local ok,a,b=pcall(function() return vise.gameui.picture_rgba("perpetuity_john_app",128,128,Incognito.pixels(128,22,Moods.app)) end)
-            if ok and a then key=a else why=if ok then b else "missing" end
+            paint=paint or Incognito.painter(128,22,Moods.app)
+            local picture=paint()
+            if not picture then return end
+            local ok,a,b=pcall(function() return vise.gameui.picture_rgba("perpetuity_john_app",128,128,picture) end)
+            if ok and a then key,paint=a,nil else why=if ok then b else "missing" end
         end
         if key then
             local n
@@ -28,7 +32,7 @@ return function(vise,log,o)
             if type(n)=="number" and n>0 then id,dotted=n,nil return end
         end
         if why=="unavailable" then tryAt=w.t+again return end
-        dead=true
+        dead,paint=true,nil
         log("John Dog's phone app is unavailable. His texts and the menu still work. "..tostring(why))
     end
     local function waiting(w) return w.job and not w.job.active and w.job.uid or nil end

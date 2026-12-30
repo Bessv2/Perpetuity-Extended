@@ -145,11 +145,13 @@ return function(o)
         local before=receipt
         receipt=r and r.at or 0
         if not w.payAt then return end
-        local day=math.floor(w.payAt/86400)
-        if day%2~=0 or s.pay==day then return end
+        -- Once the money is in, payAt is the next payday already.
+        local landed=before~=nil and receipt~=before and r~=nil
+        local day=math.floor(w.payAt/86400)-(if landed then 1 else 0)
+        if s.pay==day or (day%2==1)~=landed then return end
         local left=w.payAt-now(w)
         local text
-        if before and receipt~=before and r then text=fill(say(w,T.landed),{money=o.steps.dollars(r.amount)})
+        if landed then text=fill(say(w,T.landed),{money=o.steps.dollars(r.amount)})
         elseif left>0 and left<=3600 and not w.transfer and (w.pending or 0)>0 then text=fill(say(w,T.coming),{money=o.steps.dollars(w.pending)}) end
         if not text then return end
         s.pay=day
@@ -194,18 +196,23 @@ return function(o)
         end
         return list
     end
+    -- since: the last deposit when the job ended. He may hear of it after payday.
+    local function paid(w,r,since)
+        local x=w.receipt
+        if since and x and x.at~=since and (w.pending or 0)<r.amount then return "Job done. "..o.steps.dollars(r.amount).." is in BuckMe already." end
+        return o.steps.paid(r)
+    end
     function C.taken(w,step) return node({say(w,T.taken).." "..step},"go") end
     -- The kill is settled already. This only tells him.
-    function C.report(w,r,pending)
+    function C.report(_,r,pending,since)
         local kind=o.lines.kind(r,pending)
-        local paid=o.steps.paid(r)
-        local list={{label="It's done",run=function() return node({paid,o.lines.john(r,pending)},"paid") end}}
+        local list={{label="It's done",run=function(w) return node({paid(w,r,since),o.lines.john(r,pending)},"paid") end}}
         local second=kind and T.report[kind]
-        if second then table.insert(list,{label=second[1],run=function() return node({second[2],paid},"paid") end}) end
+        if second then table.insert(list,{label=second[1],run=function(w) return node({second[2],paid(w,r,since)},"paid") end}) end
         return list
     end
     function C.asking(w) return node(say(w,T.asking),"later") end
-    function C.heard(w,r) return node({say(w,T.heard),o.steps.paid(r)},"paid") end
+    function C.heard(w,r,since) return node({say(w,T.heard),paid(w,r,since)},"paid") end
     function C.letGo(paid) return branch(if paid then T.sold else T.spared,1) end
     function C.bye(w) return node(say(w,T.bye),"later") end
 

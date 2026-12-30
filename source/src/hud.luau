@@ -152,6 +152,11 @@ function H.draw(v,k)
         elseif s then
             local right=free or l+235*s>sw/2
             local up=free or t+57*s>sh/2
+            if free and s>base then
+                -- Bigger cards may use the room above the other items, never more.
+                s=math.max(base,math.min(s,(sh-8*base-bottom*base)/114))
+                if arrange and arrange.boxes then arrange.boxes.notices={sw-29*base-470*s,sh-bottom*base-114*s,470*s,114*s} end
+            end
             local first=bottom*base/s
             k.notices(list,first,function(w,offset,h,opacity,dx)
                 local x,y
@@ -203,7 +208,7 @@ function H.edit(v,k)
         x+=span+8
     end
     k.label(if a.shown(id) then "Shown" else "Hidden",x+6,59,1122-x-6,if a.shown(id) then c.mint else c.muted,k.face(20,true),1)
-    local keys=if v.buttons then {{"D-pad",a.mode},{v.buttons.tabs,"Item"},{v.buttons.mode,"Mode"},{v.buttons.hide,"Hide"},{"LT","Reset"},{v.buttons.stick,"Reset all"},{v.buttons.accept,"Save"},{v.buttons.back,"Cancel"}}
+    local keys=if v.buttons then {{"D-pad",a.mode},{v.buttons.tabs,"Item"},{v.buttons.mode,"Mode"},{v.buttons.hide,"Hide"},{v.buttons.focus,"Reset"},{v.buttons.stick,"Reset all"},{v.buttons.accept,"Save"},{v.buttons.back,"Cancel"}}
         else {{"Arrows",a.mode},{"Tab","Next item"},{"Space","Mode"},{"H","Hide"},{"R","Reset"},{"Delete","Reset all"},{"Enter","Save"},{"Backspace","Cancel"}}
     x=28
     for _,q in ipairs(keys) do

@@ -49,9 +49,9 @@ return function(o)
             local r=g.near+(g.far-g.near)*((g.probe*.37)%1)
             local x,y=g.p.x+r*math.cos(a),g.p.y+r*math.sin(a)
             if (x-rt.x)^2+(y-rt.y)^2<35^2 then continue end
-            local q=o.walkable(x,y,g.p.z,nil,"huntGround",true)
-            if not q or q.interior or math.abs(q.z-g.p.z)>12 then continue end
-            if call("PATH::IS_POINT_ON_ROAD","v3->b",q.x,q.y,q.z)~=false then continue end
+            local function fits(p) return math.abs(p.z-g.p.z)<=12 and call("PATH::IS_POINT_ON_ROAD","v3->b",p.x,p.y,p.z)==false end
+            local q=o.walkable(x,y,g.p.z,nil,"huntGround",true,fits)
+            if not q or q.interior or not fits(q) then continue end
             if #o.nearby(q.x,q.y,q.z,3)==0 then return q end
         end
         return nil
@@ -122,7 +122,7 @@ return function(o)
         car,carried,still=nil,nil,nil
         o.save()
     end
-    function F.died(w) if w.runs and w.runs.active then drop(w,"You went down with it.") end end
+    function F.died(w) if o.on(w) and w.runs and w.runs.active and w.runs.active.stage~="collect" then drop(w,"You went down with it.") end end
     local function wait(w,rt,p,range)
         local here=rt.car and away(rt,p)<=range and slow(rt.car) and stars(rt)==0
         if not here then still=nil return false end
@@ -184,13 +184,18 @@ return function(o)
         local x,y=nil,nil
         if car then x,y=o.pos(car) end
         local foes=if party and party.key==a then standing() else 0
+        -- Everyone who was waiting for you is down. Coming back must not bring them back.
+        if a.ambush and party and party.key==a and party.hot and foes==0 and not request then a.ambush=false end
         if stars(rt)>0 then hint="Lose the police before you hand over."
         elseif car and rt.car~=car and x and (x-rt.x)^2+(y-rt.y)^2>keepRange^2 then hint="Go back to your car. The "..word(a).." is in it."
         elseif not rt.car then hint="Get in a car with the "..word(a).."."
         elseif foes>0 and party.hot then hint="Deal with the ambush or get away from it."
         elseif d<=dropRange then hint="Stop to hand over."
         else hint="Deliver "..a.n.." "..runs.units[a.kind]..(if a.kind=="goods" then "." else " of "..word(a)..".") end
-        if rt.car==car and foes==0 and wait(w,rt,b,dropRange) then
+        local stopped=rt.car==car and wait(w,rt,b,dropRange)
+        -- They may not have seen you pull up. Someone has to make the first move.
+        if stopped and foes>0 and not request then party.hot=true end
+        if stopped and foes==0 then
             local pay,back=runs.finish(w)
             car,carried,still=nil,nil,nil
             if pay then
@@ -257,7 +262,8 @@ return function(o)
         if party then muster(w,rt,dt) provoke(w,rt) end
         local x=target(w)
         local id=x and x.title
-        if id~=marked then o.mark(w,x) marked=id end
+        -- Every tick, so a marker the game declined or dropped comes back.
+        if x or marked then o.mark(w,x) marked=id end
         if a and routed~=id then routed=id if not pendingRoute and w.options.route~=false then pendingRoute={left=8} end end
         if not a then routed=nil end
         if pendingRoute then

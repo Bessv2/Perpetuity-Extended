@@ -4,6 +4,8 @@ local Steps=require("../src/steps")
 local Lines=require("../src/lines")
 local Talk=require("../src/smalltalk")
 local pretend=require("./lib/vise-phone")
+local Incognito=require("../src/incognito")
+Incognito.slice=math.huge -- his pictures at once, except where a test says so
 local passed=0
 local function test(name,fn)
     fn()
@@ -465,5 +467,24 @@ test("texts work without a picture, and it is added when VISE is ready",function
         function(q) q.vise.gameui.picture_rgba=function() error("broken") end end}) do
         f=setup(change) assert(f.offer()) f.run(30) same(f.chat(),OFFER) assert(#f.logs<=1) -- the app needs a picture, his texts do not
     end
+end)
+test("his pictures are made in small steps, and a text waits for its own",function()
+    Incognito.slice=4000
+    local f=setup() f.run(.1) assert(f.id(),"his row must not wait") same(#f.chat(),0)
+    f.offer() same(#f.chat(),0) f.run(3) same(f.chat(),OFFER)
+    local shots=0 for _ in pairs(f.phone.shots) do shots+=1 end f.run(12) local all=0 for _ in pairs(f.phone.shots) do all+=1 end
+    assert(shots<all and all>=9,shots.." then "..all)
+    -- While VISE says later, he writes without one.
+    f=setup() f.vise.gameui.picture_rgba=function() return nil,"unavailable" end f.offer() f.run(4) same(f.chat(),OFFER)
+    Incognito.slice=math.huge
+end)
+test("payday between the job and your It's done",function()
+    local f=setup() f.w.receipt={at=1,amount=5} f.w.pending=1250 f.offer() f.run() f.pick("I'll do it") f.close() f.kill()
+    f.w.reply.bonuses,f.w.reply.flags={},{} f.run(1)
+    f.w.receipt={at=2,amount=1250} f.w.pending=0 f.run(1) f.pick("It's done")
+    assert(f.last(1):find("in BuckMe already",1,true),f.last(1))
+    -- Another payday that didn't hold this money changes nothing.
+    f=setup() f.w.receipt={at=1,amount=5} f.w.pending=1250 f.offer() f.run() f.pick("I'll do it") f.close() f.kill() f.run(1)
+    f.w.receipt={at=2,amount=9} f.run(1) f.pick("It's done") assert(f.last()==PAID or f.last(1)==PAID,f.last())
 end)
 print(passed.." phone tests")

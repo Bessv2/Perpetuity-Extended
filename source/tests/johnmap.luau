@@ -1,5 +1,8 @@
 -- John's jobs on GTA's map: his picture on a waiting job and on the area you search.
 local Markers=require("../src/markers")
+local Incognito=require("../src/incognito")
+local slice=Incognito.slice
+Incognito.slice=math.huge -- his picture at once, except in the last test
 local passed=0
 local function test(name,fn) fn() passed+=1 print("PASS "..name) end
 local function same(got,want) if got~=want then error("expected "..tostring(want).."\n     got "..tostring(got),2) end end
@@ -88,5 +91,13 @@ test("no pictures, no problem",function()
     end
     local f=setup() f.full=true f.run(4) assert(not f.at(500)) f.full=nil f.run(4) assert(f.at(500))
     f.blips[f.at(500).id]=nil f.run(4) assert(f.at(500),"a lost marker never came back")
+end)
+test("his marker waits for the picture instead of holding up a frame",function()
+    Incognito.slice=slice
+    local f=setup() f.run(.125) assert(not f.at(500),"the marker came before its picture")
+    f.run(4) assert(f.at(500).art,"no picture") f.job.active=true f.run() assert(f.at(500).art)
+    -- Maps without pictures of our own never wait.
+    f=setup(false) f.run(.125) assert(f.at(500))
+    Incognito.slice=math.huge
 end)
 print(passed.." map tests")

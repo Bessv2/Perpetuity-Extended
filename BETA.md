@@ -2,7 +2,7 @@
 
 # Perpetuity Extended beta: testers wanted
 
-**Version 1.0.0 RC19, for GTA VI Story Mode on Windows. Unofficial, free and open source.**
+**Version 1.0.0 RC20, for GTA VI Story Mode on Windows. Unofficial, free and open source.**
 
 Perpetuity Extended is a huge improvement package for [Perpetuity](https://github.com/wShimp/Perpetuity) by wShimp, not a new mod. It turns John Dog's contracts into a longer game. Take a job, find the target, follow them, talk to them or lure them somewhere quiet, then decide how it ends. Around that you run a crew, take territory from eight gangs and move product.
 
@@ -12,10 +12,10 @@ See the [features](beta/features-poster.png) and [roadmap](beta/roadmap-poster.p
 
 ## Download
 
-**[Get the RC19 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19)**, or download the two files directly:
+**[Get the RC20 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc20)**, or download the two files directly:
 
-- [Perpetuity-Extended-1.0.0-RC19.zip](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc19/Perpetuity-Extended-1.0.0-RC19.zip)
-- [Perpetuity-Extended-Setup.cmd](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc19/Perpetuity-Extended-Setup.cmd)
+- [Perpetuity-Extended-1.0.0-RC20.zip](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc20/Perpetuity-Extended-1.0.0-RC20.zip)
+- [Perpetuity-Extended-Setup.cmd](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc20/Perpetuity-Extended-Setup.cmd)
 
 You need both.
 
@@ -28,7 +28,7 @@ You need both.
 ## Install
 
 1. Close the game and its launcher. Back up your Story Mode saves and your runner's `scripts\.data` folder.
-2. Put both files from the [RC19 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19) in the same folder. Don't unpack the ZIP.
+2. Put both files from the [RC20 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc20) in the same folder. Don't unpack the ZIP.
 3. Double-click the setup file and choose **1**. Windows may warn you first, because the file came from the internet and isn't signed. It's plain text, so you can open it in Notepad and read it before you run it.
 4. Start Story Mode, load a save and press **Page Down**. On a controller, hold R3 and tap D-pad Up.
 
@@ -49,7 +49,7 @@ You don't need to do all of it. One item and an honest report helps.
 7. **Lure them.** Once you know the routine, reply **Get them alone** to John on the phone. Do they go somewhere quiet?
 8. **Talk.** Hold L2 / LT or the right mouse button on a target, with your weapon away. Do your lines come up every time? Do people leave afterwards?
 9. **Your crew.** Bring a bodyguard, buy them a weapon and see if they really carry it.
-10. **Territory.** Take a site and defend it. Do extra guards or scouts show up?
+10. **Territory.** Take a site, defend it, then order a raid on the family you took it from. Do extra guards show up?
 11. **Performance.** Compare your frame rate with the mod on and off. Try **Options > Look and screen > Lighter updates**.
 12. **Other mods.** Tell us which ones you run and whether anything clashes.
 

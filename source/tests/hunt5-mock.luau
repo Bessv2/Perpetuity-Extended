@@ -2610,7 +2610,7 @@ local pausedGame,frontEnd,realTime,screenX=false,false,0,.55
 local neighbors={}
 local function emit(name) error("Extended needs only VISE, but asked a plugin for "..name) end
 local function credit(n)
-    local ledger=if loadedSlot=="CAMP0015" then store else extraSlots[loadedSlot..".campaign"]
+    local ledger=if loadedSlot=="CAMP0015" or extraSlots.shared=="CAMP0015" then store else extraSlots[loadedSlot..".campaign"]
     assert(ledger.transfer.id>0 and ledger.transfer.amount==n)
     n=math.min(2000000-bank,n)
     bank+=n
@@ -3099,6 +3099,8 @@ do
     assert(view.settings[view.selected][1]=="Use for every save" and view.settings[view.selected][2]=="Off")
     enter("ENTER") assert(view.settings[view.selected][2]=="On","the shared campaign switch did nothing")
     enter("ENTER") assert(view.settings[view.selected][2]=="Off")
+    enter("DOWN") assert(view.settings[view.selected][1]=="Start a new campaign" and view.primary=="Start over")
+    enter("ENTER") assert(view.primary=="Confirm" and view.back=="Cancel") enter("BACKSPACE") assert(view.page=="about" and view.primary=="Start over")
     enter("DOWN")
     assert(view.settings[view.selected][1]=="Restart mod" and view.primary=="Restart")
     enter("ENTER") assert(view.primary=="Confirm" and view.back=="Cancel")
@@ -3985,4 +3987,148 @@ do
     assert(not next(controls) and not next(prompts),"controls stayed blocked")
     held=nil advance(2)
     print("PASS controls come back after closing, even with a stuck button")
+end
+
+-- Longer scenes played through the whole mod.
+do
+local function text() return table.concat(drawn," / ") end
+local function check(name,f) local ok,e=pcall(f) assert(ok,name.." : "..tostring(e)) print("PASS "..name) end
+local function watch(s) local got for _,n in ipairs(w.feed) do if (n.who.." "..n.text):find(s,1,true) then got=n end end return got end
+local grow,place for i,s in ipairs(World.sites) do if s.label=="Industrial Weed Grow" then grow,place=i,s end end
+local function ready()
+    if w.job then S.pass(w) end
+    cfg.encounters=false w.event=nil w.warAt=w.t+9999 w.war=nil w.plan=nil w.claim=nil
+    w.bases[grow].owner=World.player w.bases[grow].vacantUntil=nil
+    w.runs.stock.weed=20 w.runs.heat=0 w.runs.tip=nil w.runs.tipAt=w.t+9999 w.runs.active=nil w.runs.owed=0 w.runs.crew={}
+    player.ride=nil player.x,player.y,player.z=place.x+900,place.y,place.z advance(20)
+end
+local truck="CAR0000000000009"
+local function drive(x,y,z) entities[truck]=entities[truck] or {model="truck"} local e=entities[truck] e.x,e.y,e.z=x,y,z player.ride=truck player.x,player.y,player.z=x,y,z end
+local function spotOf(l) for _,q in ipairs(require("../src/venues")) do if q.label==l then return q end end end
+local function open(n) for _=1,3 do if not view.open then break end enter("F3") end enter("F3") if view.tabs==nil then end for _=1,9 do if view.tab==n then break end enter("E") end if view.tabs then enter("ENTER") end assert(view.tab==n,"tab "..tostring(view.tab)) end
+local function load()
+    ready()
+    enter("HOME") for _=1,3 do enter("E") end assert(view.tab==2)
+    enter("ENTER") enter("ENTER") enter("ENTER")
+    local a=assert(w.runs.active,"no run") drive(place.x,place.y,place.z) advance(35) assert(a.stage=="deliver") return a
+end
+check("dying with a load loses it, clears the marker and says so",function()
+    local a=load() a.ambush=false advance(4)
+    local due=w.pending player.dead=true advance(8) player.dead=nil player.ride=nil advance(60)
+    assert(not w.runs.active,"still running") assert(w.pending==due) assert(watch("Run lost"),"nothing said") assert(not findMarker("Deliver - "),"marker left")
+end)
+check("crew sent with a load are never your bodyguard, are saved, and pay once after what you owe",function()
+    ready() w.runs.owed=100
+    local function hire() local q=S.identity(w,"Civilian") assert(S.crew.hire(w,{uid=q.uid,name=q.name,owner="Civilian",role="Local",status="Met"})) return (S.crew.find(w,q.uid)) end
+    local one,two=hire(),hire() advance(4)
+    local prior=S.guard.active S.guard.active=function() return one.uid end
+    enter("HOME") for _=1,3 do enter("E") end enter("ENTER") enter("ENTER") if view.primary~="Send my crew" then enter("RIGHT") end if view.primary~="Send my crew" then enter("DOWN") end enter("ENTER")
+    S.guard.active=prior
+    local c=assert(w.runs.crew[1],"nobody left") assert(c.uid==two.uid,"the bodyguard was sent away")
+    if view.open then enter("HOME") end advance(3)
+    assert(#w.runs.crew==1) assert(store.runs and store.runs.crew,"not saved")
+    c.odds=0 c.back=w.t local due=w.pending advance(6) assert(#w.runs.crew==0 and w.pending==due+c.pay-100 and w.runs.owed==0,"pay "..w.pending-due.." of "..c.pay)
+end)
+check("a world reset leaves nobody from an ambush behind",function()
+    local a=load() a.ambush=true a.odds=50 a.police=false local s=spotOf(a.to) local known={} for id in pairs(entities) do known[id]=true end visible=false
+    drive(s.x+110,s.y,s.z) advance(120) local foes={} for id in pairs(entities) do if not known[id] then table.insert(foes,id) end end assert(#foes>=2)
+    neighbors["vise.mods.restore_all"]() advance(3) mission=true advance(6)
+    for _,id in ipairs(foes) do assert(not entities[id],"ambusher left behind") end mission=false advance(30) w.runs.active=nil player.ride=nil player.x+=900 advance(10)
+end)
+check("an offered walkthrough starts with its key",function()
+    if w.job then S.pass(w) end w.crew=w.crew or {}
+    for _=1,700 do advance(1) if text():find("Walkthrough:",1,true) then break end end
+    assert(text():find("Walkthrough:",1,true),"never offered") advance(1,"H") advance(8) assert(view.tour,"H did nothing") enter("BACKSPACE") advance(4)
+end)
+check("a bribe pays now, and breaking a promise costs reputation",function()
+  for _,W in ipairs({"bribe","spare"}) do
+    if w.job then S.pass(w) end w.offerWorld=nil S.offer(w,player.x,player.y) local job=w.job assert(S.accept(w))
+    local h,known=job.hunt,{} for id in pairs(entities) do known[id]=true end
+    player.x,player.y,player.z=h.x,h.y-90,h.z screenX=nil visible=true
+    local who for _=1,60 do advance(4) for id,e in pairs(entities) do if not known[id] and e.model:upper()==job.model:upper() then who=id end end if who then break end end
+    local e=entities[assert(who,"no target")] screenX=.5 player.x,player.y,player.z=e.x,e.y-20,e.z for _=1,40 do if h.found then break end advance(1) end assert(h.found)
+    player.x,player.y=e.x,e.y-2 advance(3) advance(1,"U") advance(1) assert(view.talk,"no talk")
+    local function say(test) for n,x in ipairs(view.talk.items) do if test(x.choice) then while view.talk.row<n do advance(1,"DOWN") end advance(1,"ENTER") advance(1) return true end end end
+    local due,deal=w.pending,S.deal(job) for _=1,8 do if say(function(c) return c.act==W end) then break end assert(say(function(c) return c.to and not c.act end),"dead end") end
+    assert(not w.job) assert(w.pending==due+(if W=="bribe" then deal else 0),"money "..w.pending-due) assert(store.pending==w.pending and store.known,"not saved")
+    if view.talk then say(function(c) return c.act=="leave" end) end
+    w.rep=3 entities[who].hurt=p entities[who].dead=true advance(12) assert(w.rep==(if W=="spare" then 2 else 3),W.." rep "..w.rep) player.x+=700 advance(12)
+  end
+end)
+check("the leads page lists what you learned",function()
+    if w.job then S.pass(w) end require("../src/known").learn(w,"forger","Len Massey") require("../src/known").learn(w,"breath","Ramon Vidal")
+    enter("HOME") for _=1,9 do if view.tab==5 then break end enter("E") end enter("ENTER") if view.primary=="Done" then enter("BACKSPACE") end
+    for _=1,8 do if view.filter==7 then break end enter("LEFT") end enter("ENTER") assert(view.filter==7 and view.leads and view.leads.total>=2,"leads "..tostring(view.leads and view.leads.total))
+    enter("HOME")
+end)
+check("messages can go to the phone",function()
+    if view.open then enter("HOME") end w.options.messages="phone" local n=#gtaPhone.notices S.say(w,"Crew","A test message for the phone.") advance(8)
+    local g=gtaPhone.notices[#gtaPhone.notices] assert(#gtaPhone.notices>n and tostring(g.title):find("Crew") and tostring(g.text):find("test message")) w.options.messages="right"
+end)
+check("a new hire says something in their own words",function()
+    if w.job then S.pass(w) end ready() local q=S.identity(w,"Civilian") assert(S.crew.hire(w,{uid=q.uid,name=q.name,owner="Civilian",role="Local",status="Met"})) advance(4)
+    local s for _,x in ipairs(drawn) do if tostring(x):find('"',1,true) then s=x end end assert(s)
+end)
+check("a favor comes back a day later",function()
+    require("../src/known").owe(w,777123,"Len Massey",250) local due=w.pending w.world+=90000 for k in pairs({}) do end game+=90000 advance(12)
+    assert(watch("wouldn't forget"))
+end)
+local function noted(s) for _=1,60 do if text():find(s,1,true) then return true end advance(1) end return false end
+w.event=nil w.runs.active=nil w.warAt=w.t+9999 if view.open then enter("HOME") end player.ride=nil if w.job then S.pass(w) end advance(12)
+local function offer() w.offerWorld=nil S.offer(w,player.x,player.y) advance(4) return assert(w.job) end
+local job=offer()
+check("taking a job in the menu sets the GPS",function()
+    custom=false selectedIcon=nil
+    enter("HOME") for _=1,8 do if view.tab==1 then break end enter("Q") end
+    for _=1,4 do if view.pane=="actions" then break end enter("RIGHT") end
+    local g=gpsCalls enter("ENTER") assert(job.active) enter("HOME") advance(12)
+    assert(gpsCalls==g+1,"gpsCalls "..g.." -> "..gpsCalls)
+    local _,area=findMarker("Search area - ") assert(selectedIcon==area)
+end)
+check("the step card is on screen",function()
+    advance(4) assert(view.step and view.step.title==job.hunt.label,"no step in view") sees(job.hunt.label)
+end)
+check("after dying the job and its route come back",function()
+    local g=gpsCalls selectedIcon=nil player.dead=true advance(8) player.dead=nil advance(40)
+    assert(w.job==job,"job gone") assert(noted("Still on the job"),"no notice: "..text():sub(1,300)) assert(gpsCalls==g+1,"no route "..gpsCalls-g)
+end)
+check("the target has a health bar, and the summary follows",function()
+    local h=job.hunt local known={} for id in pairs(entities) do known[id]=true end
+    player.x,player.y,player.z=h.x,h.y-90,h.z
+    local who for _=1,60 do advance(4) for id,e in pairs(entities) do if not known[id] and e.model:upper()==job.model:upper() then who=id end end if who then break end end
+    local e=entities[assert(who,"no target")]
+    screenX=.5 visible=true player.x,player.y,player.z=e.x,e.y-20,e.z
+    for _=1,40 do if h.found then break end advance(1) end assert(h.found)
+    assert(not view.boss) e.cap=e.cap or 100 e.hp=e.cap*.5 advance(3) assert(view.boss and view.boss.name==job.name,"no health bar")
+    sees("Contract target")
+    e.hurt=p e.dead=true advance(3) assert(not w.job,"not finished")
+    assert(noted(job.name.." is done"),"no summary: "..text():sub(1,500))
+end)
+advance(200) player.x+=600 advance(12)
+check("messages wait for the end of a walkthrough, and its own invitation goes away",function()
+    if w.job then S.pass(w) end w.options.messages="right"
+    player.x,player.y,player.z=World.sites[grow].x+900,World.sites[grow].y,World.sites[grow].z advance(1200)
+    local function shown(s) return text():find(s,1,true)~=nil end
+    enter("HOME") setting("tours","Your first job") enter("ENTER") advance(6) assert(view.tour)
+    S.say(w,"Crew","Kept for later")
+    for _=1,160 do advance(1) assert(view.tour) assert(not shown("Kept")) end
+    enter("BACKSPACE") advance(2) if view.open then enter("HOME") end local seen for _=1,900 do advance(1) seen=seen or shown("Kept") end assert(seen,"the message was lost")
+    if view.open then enter("HOME") end
+end)
+check("closing the menu any way puts back a look you did not save",function()
+    local before=store.screen and store.screen.theme
+    enter("HOME") setting("screen","Theme") enter("RIGHT") advance(2) enter("HOME") assert(not view.open)
+    assert((store.screen and store.screen.theme)==before)
+end)
+check("starting a new campaign keeps the old one with the saves you made before",function()
+    if view.open then enter("HOME") end
+    enter("HOME") setting("about","Start a new campaign") assert(view.primary=="Start over") local old=w
+    w.pending=4321 enter("ENTER") assert(view.primary=="Confirm") enter("ENTER") advance(60)
+    assert(not view.open and loadedSlot~="CAMP0015","still in the old campaign") local new=assert(extraSlots[loadedSlot..".campaign"],"the new campaign was not saved")
+    assert((new.pending or 0)==0 and store.pending==4321,"the old campaign changed")
+end)
+check("a shared campaign pays in whichever story you play",function()
+    extraSlots.shared="CAMP0015" loadNumber+=1 loadedSlot="CAMP0030" advance(400)
+    local b=bank game+=2*86400 advance(60) game+=86400 advance(200) assert(bank>b,"never paid")
+end)
 end

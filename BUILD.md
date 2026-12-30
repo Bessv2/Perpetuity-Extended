@@ -35,7 +35,7 @@ Install Node.js (tested with 24), Visual Studio 2022 Build Tools with Desktop de
 
     powershell -NoProfile -File .\build.ps1
 
-The build packages the Luau modules, compiles the native plugin, runs its bank, save-slot and release checks, stages the mod in `build/Files/Perpetuity`, and compiles `build/Install Perpetuity.exe`. It never launches the game. To work on scripts alone, run `node source/build.cjs --release`. The generated scripts are under `source/release/Perpetuity/scripts`. With the Luau CLI available, run `luau source/tests/Run.luau` after packaging to exercise the campaign.
+The build packages the Luau modules, compiles the native plugin, runs its bank, save-slot and release checks, stages the mod in `build/Files/Perpetuity`, and compiles `build/Install Perpetuity.exe`. It never launches the game. To work on scripts alone, run `node source/build.cjs --release`. The generated scripts are under `source/release/Perpetuity/scripts`. With the Luau CLI available, run `luau source/tests/Run.luau` after packaging to exercise the campaign. In Extended, that test is `source/release/Extended/tests/Run.luau`, run from its own folder.
 
 ## Try a local build
 

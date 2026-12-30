@@ -109,12 +109,22 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
         return if crests[id] and id~="Planned" and id~="War" then property else objective
     end
     -- John's picture for his jobs. The ring says which: white waits, gold is yours.
+    local paint,face
+    -- His picture takes a moment to make. His markers wait for it.
+    local function drawn(id)
+        if face or sprites[id]~=nil or not api.style_remove or not api.sprite_add or not api.sprite_remove then return true end
+        paint=paint or Incognito.painter(64)
+        local b=paint()
+        if b then face,paint=buffer.tostring(b),nil end
+        return face~=nil
+    end
     local function portrait(id)
         if sprites[id]~=nil then return sprites[id] or nil end
-        if not api.style_remove or not api.sprite_add or not api.sprite_remove then return nil end
+        if not face then return nil end
         sprites[id]=acquire(api.sprite_add,"operation_"..id,{shape="circle",fit="cover",width=64,height=64,
-            rgba=buffer.tostring(Incognito.pixels(64)),rim=9,rim_color=looks[id][3],ground=0x381D48})
+            rgba=face,rim=9,rim_color=looks[id][3],ground=0x381D48})
         if not sprites[id] then warn("glyph","Custom map icons unavailable. Using tinted stock symbols.") end
+        if sprites.Offer~=nil and sprites.Search~=nil then face=nil end
         return sprites[id] or nil
     end
     local function artwork(id)
@@ -711,6 +721,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
             else plain.." - "..(source or "Contract").." / "..math.ceil(r).." m"
         local title=if target and not approximate then personLabel(detail,plain) else searchLabel(detail,plain)
         if not contract then
+            if not target and not drawn(kind) then return end
             local opts=badge(kind)
             contract=create(x,y,z,title,opts,plain,#C.sites+1,detail) or {title=title}
             contract.job,contract.uid,contract.kind=j,j.uid,kind
@@ -726,9 +737,9 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
         local j=w.job
         local h=j and not j.active and m.offers~=false and type(j.hunt)=="table" and coords(j.hunt.x,j.hunt.y,j.hunt.z) and j.hunt
         if waiting and (not h or waiting.job~=j or not reposition(waiting,w.t,h.x,h.y,h.z)) then remove(waiting) waiting=nil end
-        if not h or waiting or w.t<(m.offerAt or 0) then return end
+        if not h or waiting or w.t<(m.offerAt or 0) or not drawn("Offer") then return end
         local detail="Job offer - "..(if S and S.displayName then S.displayName(j) else j.name).." / $"..tostring(j.fee):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
-        waiting=create(h.x,h.y,h.z,searchLabel(detail,"Job offer"),badge("Offer"),"Job offer",#C.sites+2,detail)
+        waiting=create(h.x,h.y,h.z,searchLabel(detail,"Job offer"),badge("Offer"),"Job offer",0,detail)
         if waiting then waiting.job,waiting.check,waiting.verify,waiting.look=j,w.t+1,w.t+2,0 m.offerAt=nil
         else m.offerAt=w.t+2 end
     end

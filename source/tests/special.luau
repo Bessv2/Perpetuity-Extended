@@ -42,3 +42,8 @@ on=false
 assert(meet({},nil,"Boss").writes==0 and meet({},nil,"Bodyguard").writes==0)
 on=true
 print("PASS nobody is healed mid-fight, and the switch covers bosses and bodyguards")
+row={max=100,hp=100,writes=0} local ability
+local plain=native
+local prepare2=Rivals(function(k,s,h,a) if k=="PED::SET_PED_COMBAT_ABILITY" then ability=a end return plain(k,s,h,a) end,function() return true end,{},{me="me"},function() return true end)
+prepare2({h="skill",identity={uid=77001}},nil,nil,"Bodyguard") assert(ability==2,"a bodyguard fights worse than GTA's own guards")
+print("PASS a bodyguard never loses the skill he came with")

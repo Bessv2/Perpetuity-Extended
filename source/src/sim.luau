@@ -485,7 +485,7 @@ local function campaign(C, cfg)
                 if r[k]~=nil and (type(r[k])~="number" or r[k]<0) then return false end
             end
         end
-        if w.war and w.war.posts~=nil and (type(w.war.posts)~="number" or w.war.posts<3 or w.war.posts>6 or w.war.posts%1~=0) then return false end
+        if w.war and w.war.posts~=nil and (type(w.war.posts)~="number" or w.war.posts<3 or w.war.posts>tactics.posts or w.war.posts%1~=0) then return false end
         if w.claim and (type(w.claim)~="table" or not w.bases[w.claim.site] or w.bases[w.claim.site].head.uid~=w.claim.uid) then return false end
         if w.clean and (type(w.clean)~="table" or not w.claim or w.clean.site~=w.claim.site or w.clean.uid~=w.claim.uid
             or type(w.clean.chapter)~="number" or type(w.clean.reward)~="number" or w.clean.reward<=0) then return false end
@@ -563,6 +563,7 @@ local function campaign(C, cfg)
         w.offerAt=w.t
         w.offerInterval=cfg.betweenJobs
         w.offerWorld=w.world+cfg.betweenJobs
+        w.askedWork=nil
     end
     -- Other mods hear about jobs through this. Without them it does nothing.
     function S.jobEvent() end

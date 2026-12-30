@@ -8,6 +8,7 @@ return function(vise,log,show)
     local phrases={quiet="stay unseen",clean="harm nobody else",cold="get no wanted stars",
         fast="finish within 90 seconds of contact",solo="no bodyguard"}
     local area,inside=nil,false
+    local lost,behind=nil,false
     local active,done,opened
     local key,pending,tryAt,giveUp
     local line,words,ends
@@ -26,6 +27,14 @@ return function(vise,log,show)
         inside=(rt.x-h.x)^2+(rt.y-h.y)^2<=r^2
         return inside
     end
+    -- Found, but left behind: you died, loaded a save or drove off.
+    local function away(h,rt)
+        if lost~=h then lost,behind=h,false end
+        if not rt.x or not rt.y then return false end
+        local d=(rt.x-(h.lastX or h.x))^2+(rt.y-(h.lastY or h.y))^2
+        behind=d>(h.radius+(if behind then margin else 135))^2
+        return behind
+    end
     local function open(j,k)
         return j.flags[k] and table.find(j.bonuses,k)~=nil
     end
@@ -33,8 +42,8 @@ return function(vise,log,show)
     function G.extras(j)
         local left={}
         for _,k in ipairs(j.bonuses) do
-            if j.flags[k] and not (k=="study" and j.scouted) then
-                table.insert(left,if k=="study" then "watch the target unseen for 5 seconds from 18 to 85 m away" else phrases[k])
+            if j.flags[k] and not (k=="study" and j.scouted) and not (k=="identify" and j.hunt and j.hunt.found) then
+                table.insert(left,if k=="study" then "watch the target unseen for 5 seconds from 18 to 85 m away" elseif k=="identify" then "find the target before you strike" else phrases[k])
             end
         end
         if #left==0 then return "Nothing extra is left on this one. Just the job." end
@@ -49,6 +58,7 @@ return function(vise,log,show)
             return "offer","Kill "..j.name.." for "..dollars(j.fee)..". Take the job to start."
         end
         if h.found then
+            if away(h,rt) then return "back","Go back to "..h.label.." and kill "..j.name.."." end
             if open(j,"study") and not j.scouted then
                 return "study","Watch "..j.name.." unseen for 5 seconds from 18 to 85 m away, or make the kill now."
             end
@@ -72,7 +82,7 @@ return function(vise,log,show)
         if not id then return end
         -- Retry spawn explains itself in the same spot.
         if w.job.active and ((ui.retryJob==w.job and ui.retryUntil>w.t) or (ui.pane=="actions" and ui.choice==1)) then return end
-        if id=="go" or id=="find" then text..=" The letter ends with directions." end
+        if id=="go" or id=="find" or id=="back" then text..=" The letter ends with directions." end
         if id=="kill" and w.job.hunt.found and rt.talkable then text..=" Walk up and talk first if you want to hear them out." end
         local j=w.job
         local many=j.hunt.guards or 0

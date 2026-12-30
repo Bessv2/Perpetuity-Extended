@@ -51,7 +51,7 @@ local function call(k,_,a,b,c,d,e,f,out)
     end
     error("unexpected native "..k)
 end
-local function walkable(x,y,z,site,source)
+local function walkable(x,y,z,site,source,_,accept)
     assert(not site)
     probes+=1
     if source~="huntGround" then
@@ -69,8 +69,10 @@ local function walkable(x,y,z,site,source)
     if obstacle=="redirect" and x~=redirect then return nil,"edge" end
     -- Keep the lead's own landing intact while testing an adjacent deck.
     local level=if adjacent and (x-adjacent.x)^2+(y-adjacent.y)^2>1 then z+2 else elevation
-    return {x=x,y=y,z=level or (if obstacle=="ledge" then z+12.1 else z),
+    local p={x=x,y=y,z=level or (if obstacle=="ledge" then z+12.1 else z),
         source=if obstacle=="unverified" then "mesh" else "huntGround",interior=obstacle=="inside"}
+    if accept and not accept(p) then return nil,"unfit" end
+    return p
 end
 local tracked={}
 local director={}
@@ -352,3 +354,11 @@ for _ in pairs(guardModels) do distinct+=1 end
 assert(#venues==50 and distinct==8)
 print("PASS all 50 published search areas on mock terrain, exact civilian target appearances and eight escort models")
 print("PASS hunt party rank, spread, ground and clearance, isolated requests, retry, cancellation, guard losses, re-entry")
+do -- the party makes way for an operation, so its people never stand near one
+    rt.candidates=nearby rt.x=130 rows.player.x=130
+    local kept=C.sites C.sites={{label="Yard",x=60,y=0,z=12}}
+    issue(3,45,"Enforcer") for _=1,120 do assert(not step() and not pending,"a target was put beside an operation") end
+    C.sites={{label="Yard",x=60,y=0,z=12,retired=true}} H.clear() clean()
+    issue(3,45,"Enforcer") load(2) H.clear() clean() C.sites=kept
+    print("PASS targets keep away from operations that are open")
+end

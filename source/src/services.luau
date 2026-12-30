@@ -195,7 +195,7 @@ end
 -- Check only when an encounter can begin, and once more when its actors
 -- have arrived. A fight delays the encounter without consuming its turn.
 function service.calm(w,rt,ui,call)
-    if ui.open or ui.talk or w.t<(rt.calmAt or 0) then return false end
+    if ui.open or ui.talk or rt.touring or w.t<(rt.calmAt or 0) then return false end
     local me=rt.me
     if (call("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",me) or 0)>0
         or call("PED::IS_PED_SHOOTING","h->b",me)==true
@@ -258,8 +258,9 @@ function service.streetSpots(rt,w,field,nearSite,walkable,clear,outing)
             local x,y=rt.x+math.cos(angle)*r,rt.y+math.sin(angle)*r
             local p=walkable(x,y,rt.z,nil,"roam")
             if p and math.abs(rt.z-p.z)<3 then x,y=p.x,p.y end
-            local ground=walkable(x,y,rt.z,nil,"huntGround")
-            if ground and math.abs(rt.z-ground.z)<3 then add(ground) end
+            local function level(q) return math.abs(rt.z-q.z)<3 end
+            local ground=walkable(x,y,rt.z,nil,"huntGround",nil,level)
+            if ground and level(ground) then add(ground) end
             if #spots>=4 then break end
         end
     end

@@ -66,7 +66,7 @@ M.brief={
     diagnostics="Extra numbers for tracking down a problem.",discovered="Which places John can send you to.",
     menuKey="Opens and closes this menu.",menuPad="The buttons that open this menu.",
     offers="Offer each tour once, when it's useful.",version="What you are running.",shared="One campaign for all your story saves.",wages="Whether hired crew cost money.",campaign="This story save's own campaign.",
-    restart="Start the mod again without leaving GTA.",
+    restart="Start the mod again without leaving GTA.",fresh="Begin again in this story.",
 }
 -- The first page has two cards to a row. Nil means the move leaves the page.
 function M.step(n,i,dx,dy)
@@ -155,6 +155,9 @@ function pages.about(c)
         {id="version",kind="info",name="Version",value=extended,about="Perpetuity Extended "..extended.." is built on Perpetuity "..installed.." by wShimp under the MIT license."},
         {id="campaign",kind="info",name="Playing",value=c.x.campaign,about="Each story save remembers its own campaign. Copies of a save share one."},
         {id="shared",kind="toggle",name="Use for every save",value=on(c.x.shared and c.x.shared()),about="Play this same campaign from every story save. Each save keeps its own as well, and gets it back when you turn this off. Takes effect the next time you load a save."},
+        {id="fresh",kind="fresh",name="Start a new campaign",value=if ui.freshConfirm then "Confirm" else "",danger=true,
+            about=ui.freshError or (if ui.freshConfirm then "Start over in this story? The campaign you play now is saved and stays with the saves you made before. Go back to cancel."
+                else "Begin again with nothing, in the story you have loaded. Use this after choosing New Game in the pause menu, which otherwise keeps your old campaign. Save the game afterwards.")},
         {id="restart",kind="restart",name="Restart mod",value=if ui.restartConfirm then "Confirm restart" else "",danger=true,
             about=ui.restartError or (if ui.restartConfirm then "Restart now? Your campaign will be saved. Nearby characters may return in new positions. Go back to cancel."
                 else "Save and restart Extended without leaving GTA. Contracts, territory and earnings carry over. Nearby encounters can restart.")},
@@ -207,11 +210,11 @@ function M.view(v,w,S,cfg,ui,padInput,x)
     v.selected=ui.option
     local r=rows[ui.option]
     v.nav=if ui.page then "Setting" else "Page"
-    v.primary=if r.kind=="restart" then (if ui.restartConfirm then "Confirm" else "Restart") elseif r.kind=="open" then "Open"
+    v.primary=if r.kind=="fresh" then (if ui.freshConfirm then "Confirm" else "Start over") elseif r.kind=="restart" then (if ui.restartConfirm then "Confirm" else "Restart") elseif r.kind=="open" then "Open"
         elseif r.kind=="choose" then "Choose" elseif r.kind=="toggle" or r.kind=="offers" then (if r.value=="On" then "Turn off" elseif r.value=="Off" then "Turn on" else "Change") elseif r.kind=="tour" then "Start" else nil
     if ui.page then v.back="Options" end
     if v.editing then v.nav="Value" v.primary="Apply" v.back="Cancel" end
-    if ui.restartConfirm then v.back="Cancel" end
+    if ui.restartConfirm or ui.freshConfirm then v.back="Cancel" end
     v.lookProblem=ui.lookProblem
 end
 local shared={theme="themes",accent="accents"}
@@ -221,8 +224,8 @@ function M.back(ui,x)
         ui.lookDraft=nil
         x.theme.apply(x.arrange.theme,x.arrange.accent)
     elseif ui.setting then ui.setting=nil
-    elseif ui.restartConfirm then ui.restartConfirm=nil
-    elseif ui.page and not ui.tabs then ui.option=ui.pageRow or 1 ui.page=nil ui.restartError=nil
+    elseif ui.restartConfirm or ui.freshConfirm then ui.restartConfirm=nil ui.freshConfirm=nil
+    elseif ui.page and not ui.tabs then ui.option=ui.pageRow or 1 ui.page=nil ui.restartError=nil ui.freshError=nil
     else return false end
     ui.lookProblem=nil
     return true
@@ -261,7 +264,7 @@ function M.apply(ui,w,S,cfg,map,save,padInput,rt,x)
     save()
 end
 function M.input(ui,w,S,cfg,dy,dx,enter,padInput,C,action,x)
-    if dy~=0 then ui.restartConfirm=nil ui.restartError=nil ui.tourProblem=nil end
+    if dy~=0 then ui.restartConfirm=nil ui.restartError=nil ui.freshConfirm=nil ui.freshError=nil ui.tourProblem=nil end
     local rows=build(ui,w,S,cfg,padInput,x)
     local r=rows[math.clamp(ui.option,1,#rows)]
     if ui.lookDraft then
@@ -300,6 +303,10 @@ function M.input(ui,w,S,cfg,dy,dx,enter,padInput,C,action,x)
         local ok,why=x.play(r.id)
         ui.tourProblem=if ok then nil else why
         padInput.gate()
+    elseif r.kind=="fresh" then
+        ui.freshError=nil
+        if ui.freshConfirm then ui.freshConfirm=nil ui.freshError=x.fresh()
+        else ui.freshConfirm=true end
     elseif r.kind=="restart" then
         ui.restartError=nil
         if ui.restartConfirm then ui.restartConfirm=nil ui.restart=true

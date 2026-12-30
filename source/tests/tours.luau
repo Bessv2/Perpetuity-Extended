@@ -12,7 +12,7 @@ local function setup(store)
     f.frozen=false f.rendering=false f.focus=false f.alive={}
     f.t=Tours({
         store={get=function(k) return f.store[k] end,set=function(k,v) f.store[k]=v return true end},
-        log=function(s) f.logged=s end,sites=f.sites,player="Crew",
+        log=function(s) f.logged=s end,sites=f.sites,player="Crew",staged=function() return f.staged==true end,
         notify=function(...) table.insert(f.notes,{...}) end,
         call=function(name,sig,...)
             local a={...}
@@ -34,6 +34,9 @@ local function setup(store)
             elseif name=="ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION" then return f.ground
             elseif name=="ENTITY::FREEZE_ENTITY_POSITION" then f.frozen=a[2]
             elseif name=="ENTITY::GET_ENTITY_HEALTH" then return f.hp
+            elseif name=="PED::COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS" then return f.foes or 0
+            elseif name=="PED::IS_PED_SHOOTING" then return f.shooting==true
+            elseif name=="PED::IS_PED_IN_MELEE_COMBAT" then return f.melee==true
             elseif name=="PLAYER::GET_PLAYER_WANTED_LEVEL" then return f.stars end
         end,
     })
@@ -186,4 +189,28 @@ test("frames do nothing while the map, the menu or no walkthrough is up",functio
     local f=setup() f.t.frame(.02) f.loaded=false f.w.job=hunt() f.t.start("job",f.w,f.rt,f.ui) f.t.next(f.w,f.rt,f.ui)
     local n=f.calls["CAMERA::SET_CAM_COORD"] f.frame(.5) same(f.calls["CAMERA::SET_CAM_COORD"],n)
     f=setup() f.t.start("menu",f.w,f.rt,f.ui) f.frame(.5) same(f.calls["CAMERA::SET_CAM_COORD"],nil)
+end)
+test("the menu walkthrough plays from inside a car, but not in a chase or a fight",function()
+    local f=setup() f.rt.car="v" assert(f.t.start("menu",f.w,f.rt,f.ui)) f.run(1) assert(f.t.running())
+    f.stars=4 f.run(1) f.clean()
+    for _,why in ipairs({"stars","foes","shooting","melee"}) do
+        f=setup() f.rt.car="v" f[why]=if why=="stars" or why=="foes" then 3 else true
+        local ok,text=f.t.start("menu",f.w,f.rt,f.ui) same(ok,false) assert(#text>10) same(f.t.running(),false)
+    end
+end)
+test("a gunfight without stars is still a fight",function()
+    local f=setup() f.w.job=hunt() f.foes=2 same(f.t.start("job",f.w,f.rt,f.ui),false) f.run(120) same(#f.notes,0)
+    f.foes=0 f.t.start("job",f.w,f.rt,f.ui) f.run(1) assert(f.t.running()) f.foes=1 f.run(1) f.clean()
+end)
+test("people from a visit, an event or a run keep the camera near you too",function()
+    for _,k in ipairs({"visit","enc","staged"}) do
+        local f=setup() f.w.job=hunt() if k=="staged" then f.staged=true else f.rt[k]={} end
+        f.t.start("job",f.w,f.rt,f.ui) f.t.next(f.w,f.rt,f.ui) f.run(4) same(f.focus,false) same(f.frozen,false)
+    end
+end)
+test("an offer behind the menu waits for you",function()
+    for _,k in ipairs({"open","talk"}) do
+        local f=setup() f.w.job=hunt() while #f.notes==0 do f.run() end
+        f.ui[k]=true f.run(60) f.ui[k]=false assert(f.t.accept(f.w,f.rt,f.ui),k)
+    end
 end)

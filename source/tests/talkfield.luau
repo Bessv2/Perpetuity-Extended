@@ -204,4 +204,37 @@ test("a calm gang member uses the same prompt, camera and leads list",function()
     w.event={kind="Hangout",owner="M7",site=site,person=900,approached=true,ends=0} f.rt.visit.e=w.event
     run(1) assert(f.prompt()) f.fight=true run(1) same(f.prompt(),nil)
 end)
+test("coming back after leaving early still teaches what they know",function()
+    local f,w=setup()
+    for _,s in ipairs(Targets) do
+        local back=s.nodes.again.ask same(back[1][1],"Where were we?") assert(s.nodes[back[1].to],s.name)
+        for _,act in ipairs({"spare","bribe"}) do local has for _,c in ipairs(back) do has=has or c.act==act end assert(has,s.name.." lost "..act) end
+    end
+    f.talk() f.say(function(c) return c.to~=nil and not c.act end) f.ui.talk=nil f.run(1)
+    f.talk() same(f.ui.talk.node,"again") f.say(function(c) return c.to~=nil and not c.act end)
+    for _=1,8 do if #Known.leads(w)>0 then break end
+        local taught for _,x in ipairs(f.ui.talk.items) do taught=taught or x.choice.lead end
+        f.say(function(c) return if taught then c.lead~=nil else c.to~=nil and not c.act end) end
+    assert(#Known.leads(w)>0,"nothing learned")
+end)
+test("someone fighting anybody won't stop to talk, and a talk that ends never calls off their fight",function()
+    for _,foe in ipairs({"rival","me"}) do
+        local S=Campaign(C,Config) local w=S.new(12) w.options={} w.rep=0
+        local site for i,b in ipairs(w.bases) do if b.owner=="M7" and not b.head.due then site=i break end end
+        local fighting,task local rt={me="me",x=0,y=0,z=0} local at={me={0,0,0},ana={2,0,0}}
+        local function call(n,_,a,b)
+            if n:find("IS_PED_IN_COMBAT") then return fighting~=nil and a=="ana" and (b==fighting or b==string.rep("\0",16)) end
+            if n:find("LOS") then return true elseif n:find("HEALTH") then return 200 elseif n:find("TASK") and a=="ana" then task=n return end
+            return false
+        end
+        local st=Street({S=S,w=w,memory={tactic=function() end,question=function() end,peace=function() end},history=function() return {} end,canSpare=function() return false end,spared=function() end,place=function() return "" end})
+        w.event={kind="Hangout",owner="M7",site=site,person=900,approached=true,ends=0}
+        rt.visit={e=w.event,lead="ana",actors={{h="ana",identity={uid=900,name="Ana",trait="Bold",grudge=0},owner="M7"}}}
+        local field=Field({call=call,native=call,S=S,search={talker=function() end},people={open=st.open,refresh=st.refresh,reply=st.choose},groups=C.groups,state=function() return rt end,
+            exists=function() return true end,dead=function() return false end,pos=function(h) return table.unpack(at[h]) end,wander=function() task="WANDER" end,notify=function() end,log=function() end,dollars=tostring,broker="J"})
+        same(field.near(w,rt),"ana") local ui={talk=field.begin(w,rt)}
+        local function run(s) for _=1,s*20 do w.t+=.05 if ui.talk and not field.valid(w,rt,ui.talk) then ui.talk=nil end field.frame(w,rt,ui,.05) end end
+        run(.5) fighting=foe task="COMBAT" run(2) same(ui.talk,nil) same(task,"COMBAT") same(field.near(w,rt),nil)
+    end
+end)
 print("talk field tests done")

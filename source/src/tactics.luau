@@ -2,6 +2,7 @@
 -- More people, never tougher ones.
 local T={delay=6}
 local most,rest=3,2*86400
+T.posts=6+most -- the most guards a raid can meet. A campaign with more is damaged.
 function T.alert(w,id)
     local f=w.families[id]
     if not f or not f.alert then return 0 end

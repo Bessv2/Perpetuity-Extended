@@ -119,29 +119,36 @@ return function(C,NPC,rt,call,exists,dead,pos,walkable,log,tough)
             end
             -- Start on actual terrain. A nearby route can suggest another
             -- XY after repeated failures, but it cannot establish a floor.
-            local p,reason=walkable(x,y,q.z,nil,"huntGround",true)
+            -- Why a spot with solid ground won't do, cheapest check first.
+            local function unfit(p)
+                if not (math.abs(p.z-q.z)<=12) or (lead and not (math.abs(p.z-lead.z)<1.8)) then return "height" end
+                if distance(p,q)>reach^2 or (lead and distance(lead,p)>12^2) then return "bounds" end
+                -- The party makes way for an operation's own people within 170 m.
+                for _,s in ipairs(C.sites or {}) do if not s.retired and distance(p,s)<(if lead then 172 else 180)^2 then return "operation" end end
+                local d=distance(rt,p)
+                if d<(if lead then 16^2 else 26^2) then return "player" end
+                for _,a in ipairs(g.actors) do if distance(p,a.p)<3.6^2 then return "party" end end
+                -- Prefer a point outside the camera. A distant road approach
+                -- may keep the entire search area in frame for several seconds.
+                if d<65^2 and call("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD","v3,buf,buf->b",p.x,p.y,p.z+1,screenX,screenY)
+                    and (n<12 or d<36^2) then return "camera" end
+                return nil
+            end
+            local cause
+            local function fits(p) cause=unfit(p) return cause==nil end
+            local p,reason=walkable(x,y,q.z,nil,"huntGround",true,fits)
             if not lead and (reason=="interior" or reason=="covered" or (p and p.interior)) then g.indoor=true end
             if not p and (manual or n>=30) and budget==3 then
                 budget-=2
                 local alt=walkable(x,y,origin.z,nil,if n%2==0 then "mesh" else "auto")
-                if alt and not alt.interior then p,reason=walkable(alt.x,alt.y,q.z,nil,"huntGround",true) end
+                if alt and not alt.interior then p,reason=walkable(alt.x,alt.y,q.z,nil,"huntGround",true,fits) end
             end
-            if not p or p.source~="huntGround" then why=reason or "ground" continue end
+            if not p or p.source~="huntGround" then why=if reason=="unfit" then cause else reason or "ground" continue end
             if (p.interior and type(p.interior)~="number") or (lead and p.interior~=lead.interior) then
                 why="interior" continue
             end
-            if not (math.abs(p.z-q.z)<=12) or (lead and not (math.abs(p.z-lead.z)<1.8)) then why="height" continue end
-            if distance(p,q)>reach^2
-                or (lead and distance(lead,p)>12^2) then why="bounds" continue end
-            local d=distance(rt,p)
-            if d<(if lead then 16^2 else 26^2) then why="player" continue end
-            local occupied=false
-            for _,a in ipairs(g.actors) do if distance(p,a.p)<3.6^2 then occupied=true break end end
-            if occupied then why="party" continue end
-            -- Prefer a point outside the camera. A distant road approach
-            -- may keep the entire search area in frame for several seconds.
-            if d<65^2 and call("GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD","v3,buf,buf->b",p.x,p.y,p.z+1,screenX,screenY)
-                and (n<12 or d<36^2) then why="camera" continue end
+            why=unfit(p)
+            if why then continue end
             local ok,blocked=clear(p)
             if ok then return p end
             why=blocked

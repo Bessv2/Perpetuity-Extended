@@ -50,3 +50,9 @@ test("scouts come from the family that planned the raid",function()
         assert(not (w.event and w.event.scout),"one group of scouts for each raid")
     end
 end)
+test("a raid on a fortified site can be saved",function()
+    local w=S.new(5) local i=site(w,"M7")
+    w.war={site=i,uid=w.bases[i].head.uid,attacker=C.player,lost=0,defeated=0,ends=w.t+300,wave=12,extra=3}
+    for n=3,9 do w.war.posts=n assert(S.valid(w),n.." guards refused") end
+    for _,n in ipairs({2,10,7.5,"7"}) do w.war.posts=n assert(not S.valid(w),tostring(n)) end
+end)

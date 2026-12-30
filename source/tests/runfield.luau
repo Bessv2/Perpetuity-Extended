@@ -26,7 +26,7 @@ local function setup(mine)
         n=n:match("::(.+)")
         if n=="GET_PLAYER_WANTED_LEVEL" then return f.stars elseif n=="SET_PLAYER_WANTED_LEVEL" then f.stars=x
         elseif n=="GET_ENTITY_SPEED" then return e[h].speed elseif n=="IS_PED_SHOOTING" then return false
-        elseif n=="IS_PED_INCAPACITATED" then return e[h].down==true elseif n=="HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return true
+        elseif n=="IS_PED_INCAPACITATED" then return e[h].down==true elseif n=="HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return f.los~=false
         elseif n=="IS_POINT_ON_ROAD" then return f.road==true elseif n=="GET_ENTITY_MODEL" then return e[h].model elseif n=="IS_PED_A_PLAYER" then return h=="me"
         elseif n=="IS_PED_IN_COMBAT" then return f.combat[h]~=nil else error("unknown "..n) end
     end
@@ -105,4 +105,23 @@ test("rivals never appear on a road or take over someone who was already there",
     local f,w,a,b=loaded(true) f.road=true f.go({x=b.x+120,y=b.y,z=b.z}) f.run(6) same(#f.npcs(),0) f.road=false f.run(1) assert(#f.npcs()>=0)
     f,w,a,b=loaded(true) for i=0,40 do f.ents["walker"..i]={x=b.x+math.cos(i)*(18+i%24),y=b.y+math.sin(i)*(18+i%24),z=0,model="walker",stranger=true} end
     f.go({x=b.x+120,y=b.y,z=b.z}) f.run(8) for h in pairs(f.combat) do assert(not h:find("walker")) end
+end)
+test("ambushers you can't see from the car still get the fight going",function()
+    local f,w,a,b=loaded(true) f.los=false f.go({x=b.x+120,y=b.y,z=b.z}) f.run(8) assert(#f.npcs()>=2) same(next(f.combat),nil)
+    f.go(b) f.run(4) assert(next(f.combat),"parked on the spot and nobody moved")
+    for _,h in ipairs(f.npcs()) do f.ents[h].dead=true end f.run(4) assert(w.pending>0)
+    -- Not quite on the spot, but close enough to hand over.
+    f,w,a,b=loaded(true) f.go({x=b.x+120,y=b.y,z=b.z}) f.run(8) f.go({x=b.x+16,y=b.y,z=b.z}) f.run(5) assert(next(f.combat) or w.pending>0)
+end)
+test("ambushers you beat stay beaten",function()
+    local f,w,a,b=loaded(true) f.go({x=b.x+120,y=b.y,z=b.z}) f.run(8) assert(#f.npcs()>0) f.go(b) f.run(1)
+    for _,h in ipairs(f.npcs()) do f.ents[h].dead=true end f.stars=1 f.run(4) same(w.pending,0)
+    f.go({x=b.x+900,y=b.y,z=b.z}) f.run(3) f.stars=0 f.run(1) f.go({x=b.x+120,y=b.y,z=b.z}) f.run(8) same(#f.npcs(),0) f.go(b) f.run(4) assert(w.pending>0)
+end)
+test("dying on the way to the pickup keeps the run and the supplier",function()
+    local f,w=setup(false) assert(f.runs.borrow(w,1,f.rt)) f.run(1) f.field.died(w) assert(w.runs.active)
+    f,w=loaded() f.on=false f.run(1) f.field.died(w) assert(w.runs.active,"switched off, everything waits")
+end)
+test("a marker the game drops is asked for again",function()
+    local f,w=setup() f.begin() f.run(1) same(f.mark,"Pick up - Industrial Weed Grow") f.mark=nil f.run(1) same(f.mark,"Pick up - Industrial Weed Grow")
 end)

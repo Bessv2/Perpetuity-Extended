@@ -91,6 +91,8 @@ return function(vise,running,log,lists,load)
         own=text
         if index then reindex() end
     end
+    -- Which of the overhaul's scripts run is known here. Ask instead of looking again.
+    function N.on() return places or apps end
     function N.remembered() return size end
     function N.show(s)
         if not index or type(s)~="string" then return s end

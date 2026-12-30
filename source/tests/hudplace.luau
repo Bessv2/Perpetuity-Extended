@@ -60,3 +60,12 @@ test("a place the player chose still wins",function()
     local v={notices=busy(1).notices,messages="top"}
     for _,b in ipairs(screen(1920,1080,v,Arrange(s))) do assert(b[1]<900 and b[2]>700) end
 end)
+test("bigger messages stay on the screen and can be moved where they are drawn",function()
+    for _,q in ipairs(sizes) do
+        local s=store() s.get=function() return {items={notices={size=160}}} end
+        local a=Arrange(s) local v={notices=busy(1).notices}
+        local top,low,left=math.huge,0,math.huge
+        for _,b in ipairs(screen(q[1],q[2],v,a)) do top=math.min(top,b[2]) low=math.max(low,b[4]) left=math.min(left,b[1]) assert(b[1]>=-1 and b[2]>=-1 and b[3]<=q[1]+1 and b[4]<=q[2]*.43+1,q[1].."x"..q[2]) end
+        local box=a.boxes.notices assert(box[1]<=left+1 and box[2]<=top+1 and box[2]+box[4]>=low-q[2]*.012,string.format("%dx%d: the frame is at %d, the card at %d to %d",q[1],q[2],box[2],top,low))
+    end
+end)

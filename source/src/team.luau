@@ -410,7 +410,7 @@ function Team.view(v,t,w,S,C,journal)
             else "Bring one reserve with you. Complete a contract together to earn Trust. Death is permanent."
         if not active then v.primary="Bring as bodyguard" end
     elseif t.posting then
-        if i>0 or r.from>0 then a.compare=comparison(w,S,C,p,i,r.from) end
+        if not r.gear and (i>0 or r.from>0) then a.compare=comparison(w,S,C,p,i,r.from) end
         if r.gear then
             local own=S.gear.get(p.gear)
             a.hint=(if own then "Replaces their "..own.name.."." else "They carry standard crew equipment now.").." They bring it whenever they are your bodyguard. Crew funds hold $"..math.floor(w.families[C.player].funds).."."

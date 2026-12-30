@@ -86,3 +86,12 @@ test("the checks cope with a VISE that reports nothing",function()
     same(by.vise.good,true) same(by.key.good,true) same(by.pad.good,true) same(by.pause.value,"1.70 s") same(by.pause.good,false) same(by.others.value,"1")
     f.version={version="0.9.6"} f.e.forget() for _,r in ipairs(f.e.checks({key="F1",pad="Up",padText=""})) do by[r.id]=r end same(by.vise.good,false)
 end)
+test("a full store explains the refused save instead of sending you to setup",function()
+    local f=setup() local function row(used) for _,r in ipairs(f.e.checks({key="F1",pad="Up",padText="",stuck=true,used=used})) do if r.about:find("refused",1,true) or r.about:find("space VISE allows",1,true) then return r.about end end end
+    assert(row(40000):find("setup",1,true)) assert(row(950000):find("tries again",1,true))
+end)
+test("the size on screen is counted at most every 30 seconds",function()
+    local f=setup() local n=0 local store={keys=function() n+=1 return {"a"} end,get=function() return "hello" end}
+    local first=f.e.used(store,10) assert(first>5) f.e.used(store,39) same(n,1) f.e.used(store,41) same(n,2)
+    same(Extras.size(store),first) same(Extras.size({keys=function() error("closed") end}),nil)
+end)

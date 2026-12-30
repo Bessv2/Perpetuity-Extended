@@ -59,7 +59,7 @@ local function rivals(call,exists,NPC,rt,on)
         if type(prior)~="number" or prior<accuracy then
             call("PED::SET_PED_ACCURACY","h,i32->",h,accuracy)
         end
-        call("PED::SET_PED_COMBAT_ABILITY","h,i32->",h,if tier==1 then 1 else 2)
+        call("PED::SET_PED_COMBAT_ABILITY","h,i32->",h,if tier==1 and special~="Bodyguard" then 1 else 2)
         local goal=max*(1+tier)
         if goal>max then
             call("PED::SET_PED_MAX_HEALTH","h,i32->",h,goal)

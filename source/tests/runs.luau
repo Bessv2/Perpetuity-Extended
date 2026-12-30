@@ -168,3 +168,28 @@ test("a campaign with runs is saved in a few short strings and comes back the sa
     out.runs={main="garbage"} Mail.restore(out) same(out.runs,nil)
     out.runs={stock={weed=3}} Mail.restore(out) same(out.runs.stock.weed,3)
 end)
+test("a stopped shipment goes to a buyer in reach whenever there is one",function()
+    for seed=1,120 do
+        local f,r,w=setup() w.runs.seed=seed*7919 w.runs.tipAt=w.t f.run(1)
+        if w.runs.tip then
+            local at=r.spot(w.runs.tip.at) local near=false
+            for _,p in ipairs(Venues) do local d=math.sqrt((p.x-at.x)^2+(p.y-at.y)^2) if d>=600 and d<6000 then near=true end end
+            local a=r.take(w) local t=r.spot(a.to) assert(not near or math.sqrt((t.x-at.x)^2+(t.y-at.y)^2)<6000,"seed "..seed)
+        end
+    end
+end)
+test("ambushes happen about as often as the odds say, rare on quiet runs and common on hot ones",function()
+    for _,heat in ipairs({0,100}) do
+        local sum,n,hits=0,0,0
+        for seed=1,400 do
+            local f,r,w=stocked(GROW) w.runs.seed=seed*7919 w.runs.heat=heat
+            local a=r.start(w,"weed",1+seed%3) if a then n+=1 sum+=a.odds/100 if a.ambush then hits+=1 end end
+        end
+        assert(n>300 and math.abs(hits-sum)<n*.09,"heat "..heat..": "..hits.." of "..n..", expected "..math.floor(sum))
+    end
+end)
+test("crew bring back their pay minus what you owe",function()
+    local f,r,w=stocked(GROW) w.crew={{uid=4,name="Tariq"}} w.runs.owed=100
+    assert(r.send(w,"weed",1)) local c=w.runs.crew[1] c.odds=0 c.back=w.t f.run(2) same(w.pending,c.pay-100) same(w.runs.owed,0) same(w.runs.last.pay,c.pay-100)
+    assert(f.news[#f.news]:find("$"..(c.pay-100).." goes to BuckMe",1,true),f.news[#f.news])
+end)

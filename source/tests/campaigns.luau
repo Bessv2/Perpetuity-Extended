@@ -121,9 +121,9 @@ do -- the storage file was lost but the saves still carry their tags
     g.load("B") assert(c.find()=="CAMP0008")
     print("PASS new campaigns never reuse a tag seen in a save")
 end
-for _,why in ipairs({"wait","unread","unavailable","storage"}) do
+for _,why in ipairs({"wait","unread","unavailable","storage","full"}) do
     local text=world().start().message(why)
-    assert(type(text)=="string" and #text>20 and #text<=110,why)
+    assert(type(text)=="string" and #text>20 and #text<=140,why)
 end
 
 do -- one campaign for every save, and back again
@@ -140,4 +140,32 @@ do -- one campaign for every save, and back again
     g.load("A") assert(c.find()==a) g.load("B") assert(c.find()==b)
     g.data.shared="nonsense" g.load("A") assert(c.find()==a)
     print("PASS one campaign can be shared by all saves, and each save gets its own back")
+end
+do -- a full store still opens the campaigns it holds
+    local g=world()
+    local size=function() local n=2 for k,v in pairs(g.data) do n+=Rules.check(k,v) end return n end
+    local function open() g.gen=0 g.tag=nil g.writes=0 return Campaigns(g.vise,size) end
+    local c=open() g.load("A") local a=assert(c.find()) g.save("A") c.saved()
+    for i=1,60 do g.data["fill"..i]=string.rep("x",16300) end
+    c=open() g.load("A") assert(c.find()==a,"a full store locked everyone out")
+    g.load("B") local id,why=c.find() assert(not id and why=="full" and g.data.campaigns==1)
+    assert(c.share(a)) g.load("B") assert(c.find()==a) c.share(nil)
+    -- Far below 1 MB, a refused write means the limit itself is too low.
+    for i=1,60 do g.data["fill"..i]=nil end g.limit=30000 g.data.fill=string.rep("x",15000)
+    c=open() g.load("A") id,why=c.find() assert(not id and why=="storage")
+    -- A file VISE can't open takes nothing at all.
+    g.vise.storage.set=function() return false end
+    c=open() g.load("A") id,why=c.find() assert(not id and why=="frozen" and c.message(why):find("backup",1,true))
+    print("PASS a full or damaged data file says so, and a full one still plays")
+end
+do -- start over inside the story that is loaded
+    local g=world()
+    local c=g.start() assert(not c.fresh())
+    g.load("A") local a=assert(c.find()) g.save("A") c.saved()
+    assert(c.fresh()) local b=assert(c.find()) assert(b~=a and g.saves.A==a,"the old save must keep its campaign")
+    g.save("B") c.saved() c=g.start() g.load("A") assert(c.find()==a) g.load("B") assert(c.find()==b)
+    c.share(a) assert(not c.fresh(),"sharing decides for every save") c.share(nil)
+    g.busy=true local ok,why=c.fresh() assert(not ok and why=="wait") g.busy=false
+    assert(c.find()==b)
+    print("PASS a new campaign can start in the loaded story, and older saves keep theirs")
 end

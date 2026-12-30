@@ -136,4 +136,30 @@ test("another family never continues the first one's story",function()
     local e=f.visit("Hangout") e.owner="Kolt" f.rt.visit.actors[1].owner="Kolt"
     same(f.circle.begin(w,f.rt).scene.id,"calmLoyal")
 end)
+test("a wounded rival comes before your bodyguard",function()
+    local f,w=setup() f.circle=Circle({S=f.S,groups=C.groups,open=f.people.open,talkable=function(h) return f.ents[h]~=nil end,status=function() end,wounded=function() return f.wounded end})
+    same(f.circle.near(w,f.rt),"guard") f.wounded="rival" same(f.circle.near(w,f.rt),nil) same(f.circle.begin(w,f.rt),nil)
+    f.wounded=nil same(f.circle.near(w,f.rt),"guard")
+end)
+test("letting go halfway keeps the story for the next try",function()
+    local f,w=setup() local t=f.circle.begin(w,f.rt)
+    f.circle.after(w,t,f.say(t,function(c) return c.to~=nil and not c.act and not c.lead end)) same(f.circle.near(w,f.rt),"guard")
+    f.guard.trust=1 f.visit("Hangout") t=f.circle.begin(w,f.rt)
+    f.circle.after(w,t,f.say(t,function(c) return c.to~=nil and not c.act and not c.lead end)) same(f.circle.near(w,f.rt),"lead")
+    f.reach(t,"leave") same(f.circle.near(w,f.rt),nil)
+end)
+test("what you tell someone from your past stands after you walk away",function()
+    for _,act in ipairs({"truce","enemy"}) do
+        local f,w=setup() w.rep=0 f.lead.grudge=2 f.visit("Reunion") same(f.rt.visit.settled,nil)
+        f.reach(f.circle.begin(w,f.rt),act) same(f.rt.visit.settled,true)
+    end
+end)
+test("emptying someone's pockets pays exactly what was in them, once",function()
+    for uid=1,6 do
+        local f,w=setup() local t={uid=uid,name="N",owner="M7",site=f.site,trait="Bold",actor={identity={uid=uid},owner="M7"},items={{"x",choice={act="rob"}}},row=1}
+        f.people.open(t) t.items={{"Your pockets.",choice={act="rob",to=nil}}} t.row=1
+        local before=w.pending pcall(f.people.choose,t) same(w.pending-before,40+uid%5*15)
+        t.items={{"Your pockets.",choice={act="rob"}}} t.row=1 pcall(f.people.choose,t) same(w.pending-before,40+uid%5*15)
+    end
+end)
 print("circle tests done")

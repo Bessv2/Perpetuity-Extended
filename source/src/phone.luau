@@ -1,5 +1,5 @@
 -- John Dog on GTA's own phone: a row in Contacts and one conversation in
--- Messages. It follows the current job, so F3 and the phone always agree.
+-- Messages. It follows the current job, so the menu and the phone always agree.
 -- This uses VISE's phone functions directly. Its phone library also draws over
 -- the phone and clears every mod's texts when it unloads.
 local yes,no="I'll do it","Not now"
@@ -10,6 +10,7 @@ local most=16
 local keep=4 -- texts that stay when the conversation starts again
 local low=3 -- room left when he says good-bye until the phone is put away
 local askAt,giveUp=20,240 -- seconds after a kill, and after he asked
+local moods={"letter","go","paid","later","closed","call","hush","peek"} -- in the order he needs them
 local clears=4 -- cleared conversations hold one of 16 shared places until Messages opens
 local Incognito=Incognito or require("./incognito")
 local Moods=Moods or require("./johnmoods")
@@ -29,6 +30,7 @@ return function(vise,log,o)
     local spoke -- his latest text
     local checkAt -- when the buttons are looked at again
     local shots={} -- a picture key for each kind of text, or false
+    local work -- the picture being made: name, step()
     local asked -- the job the buttons on the phone belong to
     local count,cleared,unread=0,0,false
     local warned=false
@@ -83,37 +85,56 @@ return function(vise,log,o)
     local function wanted(w)
         return not dead and w.options.texts~=false and o.enabled(w,"contracts")
     end
-    -- VISE puts the picture of his row on the conversation with the next text.
-    local function picture(w)
-        if face==nil and (not faceAt or w.t>=faceAt or faceAt-w.t>again) then
-            local ok,key,why=pcall(function() return vise.gameui.picture_rgba("perpetuity_john_dog",128,128,Incognito.pixels(128)) end)
-            if ok and (type(key)=="string" or type(key)=="number") then face=key
-            else
+    -- One picture at a time, a slice on each tick. The key once VISE has it,
+    -- false if VISE won't take it. Nil means not yet, and true that VISE said so.
+    local function make(name,look)
+        if not work or work.name~=name then work={name=name,step=Incognito.painter(128,nil,look)} end
+        local b=work.step()
+        if not b then return nil end
+        local ok,key,why=pcall(function() return vise.gameui.picture_rgba(name,128,128,b) end)
+        if ok and (type(key)=="string" or type(key)=="number") then work=nil return key end
+        if ok and why=="unavailable" then return nil,true end
+        work=nil
+        return false
+    end
+    local function paused(w) return faceAt~=nil and w.t<faceAt and faceAt-w.t<=again end
+    -- first: the kind of text that is waiting for its picture.
+    local function pictures(w,first)
+        if paused(w) or face==false then return end
+        if face==nil then
+            local key,wait=make("perpetuity_john_dog")
+            face=key
+            if wait then
                 tries-=1
-                if why=="unavailable" and tries>0 then faceAt=w.t+again else face=false end
+                if tries>0 then faceAt=w.t+again else face,work=false,nil end
             end
+        else
+            local mood=work and work.mood or first and Moods[first] and shots[first]==nil and first
+            for _,name in ipairs(moods) do if mood then break elseif shots[name]==nil then mood=name end end
+            if not mood then return end
+            local key,wait=make("perpetuity_john_"..mood,Moods[mood])
+            shots[mood]=key
+            if work then work.mood=mood end
+            if wait then faceAt=w.t+again end
         end
+        -- VISE puts the picture of his row on the conversation with the next text.
         if face and contact and not worn then
             worn=true
             pcall(vise.gameui.phone.contact_add,o.name,nil,face,nil,false,contact)
         end
     end
-    -- Each text wears its own picture, loaded the first time it is needed.
-    local function shot(mood)
-        if not face or not Moods[mood] then return face or nil end
-        if shots[mood]==nil then
-            local ok,key,why=pcall(function() return vise.gameui.picture_rgba("perpetuity_john_"..mood,128,128,Incognito.pixels(128,nil,Moods[mood])) end)
-            if ok and (type(key)=="string" or type(key)=="number") then shots[mood]=key
-            elseif not (ok and why=="unavailable") then shots[mood]=false end
-        end
-        return shots[mood] or face
+    -- Each text wears its own picture. It waits for that one, but never for VISE.
+    local function dressed(w,mood)
+        if face~=false and (face==nil or Moods[mood] and shots[mood]==nil) then pictures(w,mood) end
+        return face==false or paused(w) or face~=nil and (not Moods[mood] or shots[mood]~=nil)
     end
+    local function shot(mood) return shots[mood] or face or nil end
     -- VISE copies the picture of his row when a text is sent.
     local function wear(key)
         if contact then pcall(vise.gameui.phone.contact_add,o.name,nil,key,nil,false,contact) end
     end
     local function bind(w)
-        picture(w)
+        pictures(w)
         if contact then return true end
         if bindAt and w.t<bindAt then return false end
         local ok,id,why=pcall(function()
@@ -160,7 +181,7 @@ return function(vise,log,o)
         while outbox[1] do
             local m=outbox[1]
             if not m.at or m.at-w.t>10 then m.at=w.t+(m.wait or 0) end
-            if w.t<m.at then return false end
+            if w.t<m.at or not (m.mine or dressed(w,m.mood)) then return false end
             if count>=most and not open(w) then trim() end
             local ok,why=post(m)
             if not ok then
@@ -215,7 +236,7 @@ return function(vise,log,o)
             local r=w.reply
             if was=="active" and r and r.uid==old.uid and type(r.amount)=="number" then
                 -- The money is settled. He still likes to hear it from you.
-                report={r=r,at=w.t}
+                report={r=r,at=w.t,since=w.receipt and w.receipt.at or 0}
             elseif was=="active" and w.retired and w.retired.status=="Let go" and w.retired.name==old.name then
                 table.insert(out,john(w.retired.said or "Contract closed.","closed"))
                 if w.retired.said then asks=chat.letGo((w.retired.deal or 0)>0) end
@@ -227,8 +248,7 @@ return function(vise,log,o)
             end
         end
         if j and report then
-            local r=report.r
-            out={} add(finished(w,chat.heard(w,r)))
+            out={} add(finished(w,chat.heard(w,report.r,report.since)))
             for _,m in ipairs(out) do m.wait=0 end
         end
         if now=="offer" then
@@ -282,7 +302,7 @@ return function(vise,log,o)
         -- What you left unanswered is over after five minutes.
         if asks and not report and not reading and spoke and w.t-spoke>300 then asks=nil end
         -- The clean bonus is still open right after a kill, so look again.
-        if report then asks=chat.report(w,report.r,w.clean~=nil and w.clean.uid==report.r.uid) end
+        if report then asks=chat.report(w,report.r,w.clean~=nil and w.clean.uid==report.r.uid,report.since) end
         local list={}
         if not resting then
             local room=most-count
@@ -312,7 +332,7 @@ return function(vise,log,o)
             report.asked=w.t
             queue(lines(chat.asking(w),true),"always")
         elseif w.t-report.asked>=giveUp then
-            queue(finished(w,chat.heard(w,report.r)),"closed")
+            queue(finished(w,chat.heard(w,report.r,report.since)),"closed")
         end
     end
     local function starts(w,rt,ui)

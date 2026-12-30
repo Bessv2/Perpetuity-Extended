@@ -40,7 +40,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     end
     local w,journal,people,storage
     local slot,loadNumber,highWater=nil,0,0
-    local campaigns=guide.campaigns(vise)
+    local campaigns=guide.campaigns(vise,Own.extras.size)
     local recovering
     local retry,wait=0,0
     local filters={"All","Gang","Civilian","Animal","Dead","Rivals","Leads"}
@@ -104,6 +104,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         for i=#list,1,-1 do
             local offer,event=list[i].offer,list[i].event
             if (offer and (offer~=w.job or offer.active)) or (event and event~=w.war and event~=w.plan) then table.remove(list,i) end
+        end
+        -- Cards wait for the end of a walkthrough. Its own invitation is answered.
+        if rt.touring then
+            for i=#list,1,-1 do if list[i].title:sub(1,12)=="Walkthrough:" then table.remove(list,i) end end
+            return
         end
         if not list[1] or ui.open or ui.talk then return end
         Notices.phone(list,dt,w.options.messages,Notices.send)
@@ -373,7 +378,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     Display.arrange=own.arrange
     own.lines=Lines
     own.addons=Own.addons({vise=vise,S=S,sites=C.sites,version="__EXTENDED_VERSION__",log=log,state=function() return if rt.blocked then nil else w end})
-    own.tours=Tours({product=function(d) return own.runs and enabled(d,"runs") and own.runs.product(d) end,store=vise.storage,call=call,log=log,notify=notify,sites=C.sites,player=CREW,hash=vise.joaat and vise.joaat("DEFAULT_SCRIPTED_CAMERA"),
+    own.tours=Tours({product=function(d) return own.runs and enabled(d,"runs") and own.runs.product(d) end,store=vise.storage,call=call,log=log,notify=notify,sites=C.sites,player=CREW,staged=function() return own.field~=nil and own.field.party()~=nil end,hash=vise.joaat and vise.joaat("DEFAULT_SCRIPTED_CAMERA"),
         keys=function() return "H or D-pad Left" end,tab=function() own.tab() end})
     -- What the Options pages need besides the campaign.
     local function optionPages()
@@ -382,13 +387,20 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             share=function()
                 local all=campaigns.shared()==slot
                 if not campaigns.share(if all then nil else slot) then notify("Campaign not changed","VISE refused to save it. Try again.",6) end
+            end,fresh=function()
+                if campaigns.shared() then return "Turn off Use for every save first." end
+                if not save() then return "Could not finish saving. Nothing has changed." end
+                local ok,why=campaigns.fresh()
+                if not ok then return if why then campaigns.message(why) else "Could not start a new campaign. Nothing has changed." end
+                loadNumber=-1 -- the next tick loads the campaign that belongs to this save now
+                return nil
             end,arrange=own.arrange,theme=own.theme,operations=operations,campaign="Campaign "..tonumber(slot:match("%d+$")),tours=own.tours,
             play=function(id) return own.tours.start(id,w,rt,ui) end,
             checks=function()
                 -- Asking VISE for its scripts is not free. Once a second is plenty.
                 if not rt.checks or w.t>=rt.checks.at then
-                    rt.checks={at=w.t+1,rows=own.checks({key=w.options.menuKey,pad=padInput.padChoice,padText=padInput.padLabel(),stuck=rt.noSave,used=own.used(vise.storage),
-                        addons=own.addons.status(),original=guide.original(vise),overhaul=guide.original(vise,"real_apps")})}
+                    rt.checks={at=w.t+1,rows=own.checks({key=w.options.menuKey,pad=padInput.padChoice,padText=padInput.padLabel(),stuck=rt.noSave,used=own.used(vise.storage,vise.perf.now_ms()/1000),
+                        addons=own.addons.status(),original=guide.original(vise),overhaul=names.on()})}
                 end
                 return rt.checks.rows
             end}
@@ -396,7 +408,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     local function stop()
         steps.clear()
         compat.menu(false)
-        phone.reset(ui)
+        phone.app.reset(ui)
+        rt.touring=nil
         own.tours.reset()
         if own.field then own.field.reset() end
         if own.talks then own.talks.reset() end
@@ -1141,7 +1154,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if call("PATH::GET_SAFE_COORD_FOR_PED","v3,b,buf,i32->b",x,y,-201,true,buf,0)==true
             and (buffer.readf32(buf,0)-x)^2+(buffer.readf32(buf,4)-y)^2<=60^2 then return buffer.readf32(buf,8),buffer.readf32(buf,0),buffer.readf32(buf,4) end
     end
-    local function walkable(x,y,z,site,source,allowInside)
+    local function walkable(x,y,z,site,source,allowInside,accept)
         local p
         local crewPost=site and rt.scene and rt.scene.center==site and rt.scene.owner==CREW and not rt.scene.battle
         if source=="huntGround" then
@@ -1251,6 +1264,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             -- street. Only a verified interior may have a roof overhead.
             local top=surface(p.x,p.y,p.z+18)
             if not top or math.abs(top-p.z)>.6 then return nil,"covered" end
+            -- The roof check is the dearest one. Ask the caller about this spot first.
+            if accept and not accept(p) then return nil,"unfit" end
             if Footing.roof(p,own.floor,own.street) then return nil,"roof" end
         end
         if not site then
@@ -1276,7 +1291,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         nearby=function(x,y,z,r) return rt.candidates and rt.candidates(x,y,z,r) or {closest(x,y,z,r)} end,
         notify=function(title,text,seconds,pay) notify(title,text,seconds,nil,pay) end,on=function(d) return enabled(d,"runs") end,
         mark=function(d,x) map.run(d,x) end,navigate=function(d,manual) return (map.runRoute(d,manual)) end})
-    own.talks=TalkField({call=call,native=vise.native.call,S=S,search=search,people=setmetatable({},{__index=function(_,k) return people[k] end}),exists=exists,dead=dead,pos=pos,
+    own.talks=TalkField({call=call,native=vise.native.call,S=S,search=setmetatable({},{__index=function(_,k) return search[k] end}),people=setmetatable({},{__index=function(_,k) return people[k] end}),exists=exists,dead=dead,pos=pos,
         wander=function(h,where) if NPC.set_ambient_wander then NPC.set_ambient_wander(h,where) end end,notify=notify,log=log,dollars=steps.dollars,broker=cfg.broker,
         groups=C.groups,state=function() return rt end,busy=function() return rt.scene and rt.scene.battle or w.claim~=nil end,
         hash=vise.joaat and vise.joaat("DEFAULT_SCRIPTED_CAMERA")})
@@ -2251,7 +2266,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     end
     -- Navigation follows the visible rows. Horizontal input only changes tabs on the tab bar.
     local function selectTab(delta)
-        ui.restartConfirm=nil ui.restartError=nil ui.features=nil ui.featureError=nil
+        ui.restartConfirm=nil ui.restartError=nil ui.freshConfirm=nil ui.freshError=nil ui.features=nil ui.featureError=nil
         ui.raidOrder=nil ui.team=nil ui.naming=nil ui.atlas=nil ui.legend=nil ui.siteAction=nil ui.filterCursor=nil ui.setting=nil
         ui.runs=nil
         ui.page=nil if ui.lookDraft then components.options.back(ui,optionPages()) end
@@ -2839,6 +2854,11 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             if ui.releasing and ui.heldFor>=1.5 then ui.releasing=false log("Controls returned / a button still reads as held") end
         else ui.heldFor=nil end
         if not ui.releasing then controls(math.clamp(dt,0,.5)) end
+        -- However the menu closed, nothing half-edited stays behind.
+        if not ui.open then
+            if own.arrange.editing then own.arrange.cancel() end
+            if ui.lookDraft then components.options.back(ui,optionPages()) end
+        end
         if not wasOpen and (ui.open or ui.talk or ui.app or own.tours.running()) then
             padInput.sample(true)
             padInput.gate()
@@ -3104,7 +3124,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 v.people={} v.filter=7 v.total=v.leads.total
                 v.filterFrom,v.filterSlide,v.filterCursor=ui.filterFrom,ui.filterSlide,ui.filterCursor
                 v.nav=if ui.filterCursor then "Category" else "Lead"
-                if ui.filterCursor then v.primary="Select" end
+                if ui.filterCursor then v.primary="Select" v.back="Cancel" elseif v.leads.total==0 then v.nav=nil end
                 return v
             end
             local first=math.max(1,q.person-5)
@@ -3537,6 +3557,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
 
     local function clearSession()
         own.reset()
+        phone.reset(ui)
         rt=table.clone(initial)
         services.population(rt,call,exists,closest,log)
         rt.marks=Nav.BlipTracker.new()
@@ -3826,7 +3847,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         own.talks.prompt(w,who or nil)
         rt.talkable=own.talks.open(w)
         rt.ask=who and cfg.intelKey
-        rt.talker=who or nil
+        -- Let go of the button by accident, and the same talk is still there for a moment.
+        local held=not who and not ui.open and not ui.talk and not ui.app and not own.tours.running() and own.focus.waiting(w)
+        rt.talker=who or held and own.talks.valid(w,rt,held) and held.h or nil
         local t3=now and now()
         updateLeader()
         if rt.leadPin then
@@ -3925,6 +3948,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         own.field.tick(w,rt,ui,delta)
         phone.tick(w,rt,ui)
         own.tours.tick(w,rt,ui,delta)
+        rt.touring=own.tours.running() or nil
         own.look()
         updateLabels(true)
         if not rt.started then
@@ -3964,6 +3988,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             rt.blocked="Restart the game to resume. See vise.log for details."
             rt.ready=false ui.open=false ui.talk=nil ui.app=nil
             rt.stopped=pcall(stop)
+            pcall(phone.reset,ui) -- nobody is left to answer John's buttons
             if active and rt.stopped then
                 rt.canResume=true
                 rt.blocked="Press "..padInput.either().." to restart from the last mod save."

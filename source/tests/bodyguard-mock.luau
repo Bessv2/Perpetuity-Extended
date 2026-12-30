@@ -2965,6 +2965,7 @@ local function tap(k) advance(1,k) advance(1) end
 local party=string.rep("G",16)
 local member,changedGroup,boosts=nil,false,0
 local direct
+local handed={gave={},asked={},wore={},freed=0}
 fake.native.call=function(name,sig,...)
     local a,b,c,d,e=...
     if name=="MAP::BLIP_ADD_FOR_ENTITY" and (b==member or direct and b==direct) then
@@ -3020,6 +3021,12 @@ fake.native.call=function(name,sig,...)
         return
     end
     if name:find("STAMINA") then changedGroup=true return end
+    -- What the mod hands a crew member: a bought weapon and the clothes they joined in.
+    if name=="VISE::_GIVE_ITEM_TO_PED" then table.insert(handed.gave,{a,b}) return end
+    if name=="VISE::_REQUEST_MODEL_OUTFIT" then table.insert(handed.asked,b) return string.rep("o",16) end
+    if name=="MISC::_HAS_OUTFIT_REQUEST_LOADED" then return true end
+    if name=="INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED" then table.insert(handed.wore,a) return end
+    if name=="MISC::_RELEASE_OUTFIT_REQUEST" then handed.freed+=1 return end
     return native(name,sig,...)
 end
 local function PIC() end
@@ -3033,6 +3040,7 @@ first.female=true
 first.name="Inez Varela"
 first.guardModel=World.women.Guardia[1]:upper()
 first.trait,first.trust="Bold",3
+first.outfit=12345
 assert(S.change(w,1,World.player,w.bases[1].head.uid,"Dispute"))
 local initial=ids
 tap("F3") tap("RB")
@@ -3073,6 +3081,14 @@ assert(S.guard.pending() and view.team.rows[1].note=="On the way" and view.prima
 advance(5)
 local h=assert(member,tostring(logs))
 assert(entities[h].model:upper()==first.guardModel,"bodyguard lost her original appearance")
+do
+    local gave=0
+    for _,g in ipairs(handed.gave) do if g[1]==h then gave+=1 assert(g[2]==0x5875B5DC,"wrong weapon") end end
+    assert(gave==1,"the bought pistol was handed over "..gave.." times")
+    assert(#handed.asked==1 and handed.asked[1]==12345,"asked for the wrong clothes")
+    assert(#handed.wore==1 and handed.wore[1]==h and handed.freed==1,"the clothes never arrived")
+    print("PASS a bodyguard arrives with the weapon you bought and the clothes they joined in")
+end
 local shield,shieldID=findMarker("Bodyguard - ")
 assert(shield and shield.entity==h,"missing bodyguard marker")
 assert(view.team.active==first.uid and S.guard.active()==first.uid and S.stillHere(first.uid))

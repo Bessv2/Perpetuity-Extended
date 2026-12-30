@@ -92,11 +92,12 @@ return function(o)
     end
     -- Everyone else worth talking to: your bodyguard and calm gang members.
     local circle=o.groups and Circle({S=S,groups=o.groups,open=function(t) o.people.open(t) end,status=function(uid) return S.peaceful and S.peaceful(uid) end,
+        wounded=function() return o.people.hint and o.people.hint() end,
         talkable=function(h,holding,range)
             local rt=o.state()
             return o.exists(h) and o.dead(h)==false and beside(rt,h,(range or reach)+(if holding then 1.5 else 0)) and not (o.busy and o.busy())
                 and call("PED::IS_PED_IN_ANY_VEHICLE","h,b->b",h,false)~=true and call("PED::IS_PED_INCAPACITATED","h->b",h)~=true
-                and call("PED::IS_PED_IN_COMBAT","h,h->b",h,if h==(rt.guard and rt.guard.h) then none else rt.me)~=true
+                and call("PED::IS_PED_IN_COMBAT","h,h->b",h,none)~=true
                 and call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,h,true,false)==true
         end})
     -- Can John's target be spoken to right now?
@@ -243,7 +244,7 @@ return function(o)
             if at_once then destroy(r.cam) else leaving={cam=r.cam,left=.4} end
         end
         local t=r.t
-        if t.stands and o.exists(t.h) and o.dead(t.h)==false then
+        if t.stands and o.exists(t.h) and o.dead(t.h)==false and call("PED::IS_PED_IN_COMBAT","h,h->b",t.h,none)~=true then
             call("TASK::CLEAR_PED_TASKS","h,b->",t.h,false)
             local x,y,z=o.pos(t.h)
             if z then o.wander(t.h,{x=x,y=y,z=z,radius=5,min_length=1.5,time_between_walks=9}) end

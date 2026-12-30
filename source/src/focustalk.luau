@@ -50,6 +50,8 @@ return function(o)
         return true
     end
     function F.pause(w,t) paused={t=t,till=w.t+memory} end
+    -- Who you let go of a moment ago. A talk that has started may offer nothing new.
+    function F.waiting(w) return if paused and w.t<=paused.till then paused.t else nil end
     function F.resume(w,who)
         local p=paused
         if not p then return end

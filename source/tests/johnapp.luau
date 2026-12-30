@@ -2,6 +2,8 @@
 local App=require("../src/johnapp")
 local Steps=require("../src/steps")
 local pretend=require("./lib/vise-phone")
+local Incognito=require("../src/incognito")
+Incognito.slice=math.huge -- his icon at once
 local passed=0
 local function test(name,fn) fn() passed+=1 print("PASS "..name) end
 local function same(got,want) if got~=want then error("expected "..tostring(want).."\n     got "..tostring(got),2) end end
@@ -37,7 +39,7 @@ end
 test("his tile is on the home screen with his picture",function()
     local f=setup() f.run()
     local id,a=f.tile() assert(id) same(a.label,"John Dog") assert(f.phone.shots[a.icon]) same(a.dot,false)
-    local own=require("../src/incognito").pixels(128,22,require("../src/johnmoods").app)
+    local own=Incognito.painter(128,22,require("../src/johnmoods").app)()
     assert(buffer.tostring(f.phone.shots[a.icon].pixels)==buffer.tostring(own),"the app has its own icon")
     f.run(20) local n=0 for _ in pairs(f.phone.apps) do n+=1 end same(n,1)
 end)
@@ -122,5 +124,15 @@ end)
 test("an older officer job still opens the page",function()
     local f=setup() f.w.job={uid=1,name="Officer",fee=500,reward=50,site=3,active=true,bonuses={},flags={}} f.run() f.launch()
     same(f.view().title,"Officer") same(f.labels(),"A Set GPS | Y Read his letter")
+end)
+test("his icon is made in small steps, and VISE saying later loses nothing",function()
+    Incognito.slice=4000
+    local f=setup() f.run(.1) assert(not f.tile(),"the icon was made in one go") f.run(3) assert(f.tile() and #f.logs==0)
+    f=setup(function(q) q.phone.ready=false end) f.run(8) f.phone.ready=true f.run(6) assert(f.tile())
+    Incognito.slice=math.huge
+end)
+test("everything VISE says about the phone's place on screen is used",function()
+    local f=setup() f.run() f.launch() f.vise.gameui.phone.screen_rect=function() return .1,.2,.3,.4 end
+    same(table.concat(f.view().rect," "),"0.1 0.2 0.3 0.4")
 end)
 print(passed.." app tests")

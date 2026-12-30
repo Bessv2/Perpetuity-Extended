@@ -1,11 +1,12 @@
 -- Jobs that other mods bring. John passes them on, and his own letters stay
 -- in order. A campaign keeps its own copy of a job it has started, so the
 -- mod that brought it can be removed at any time.
+local validText=validText or require("./labeltext")
 local G={mods=32,ids=64,names=26,letters=900}
 local extras={quiet=true,clean=true,cold=true,fast=true,study=true,identify=true,solo=true}
 G.extras="quiet, clean, cold, fast, study, identify or solo"
 local function number(n,low,high) return type(n)=="number" and n==n and n>=low and n<=high end
-local function text(s,most) return type(s)=="string" and #s<=most and s:find("%S")~=nil and not s:find("[%c~|]") and utf8.len(s)~=nil end
+local function text(s,most) return type(s)=="string" and #s<=most and s:find("%S")~=nil and not s:find("[%c~|]") and validText(s) end
 -- A clean copy of what the other mod sent, or nothing and the reason.
 function G.check(t)
     if type(t)~="table" then return nil,"A job must be a table." end

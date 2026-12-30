@@ -487,7 +487,7 @@ local function paint(ui,v,angle)
             if v.selectHit then keycap("Up / Down","Choose hit") else keycap("Left / Right","Rotate") keycap("Up / Down","Zoom") end
         elseif v.nav then
             local across=v.editing or v.filterCursor or (find and find.col and find.enabled and not find.choices)
-            keycap(if across then "Left / Right" elseif v.cards then "Arrows" else "Up / Down",v.nav)
+            keycap(if across then "Left / Right" elseif v.cards then (if pad then "D-pad" else "Arrows") else "Up / Down",v.nav)
             if v.featureGroups then keycap("Left / Right","Group") end
             if v.people and v.filterCursor then keycap("Down","Results")
             elseif v.people and not (find and find.col) then keycap("Left / Right","Category") end

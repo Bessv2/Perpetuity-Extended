@@ -64,3 +64,10 @@ test("a bodyguard gets their weapon and their own clothes, and requests are alwa
     for _=1,10 do k.tick(1) end assert(count("MISC::_RELEASE_OUTFIT_REQUEST")==1,"a slow request must be let go")
     k.start("h",{outfit=5,guardModel="0XABC"},"0xABC") k.clear() assert(count("MISC::_RELEASE_OUTFIT_REQUEST")==2)
 end)
+test("a weapon is not compared with a site post",function()
+    local w=S.new(5) local p=member(w) local i=1 while C.sites[i].retired do i+=1 end
+    w.bases[i].owner=C.player assert(S.crew.assign(w,p.uid,i)) w.families[C.player].funds=5000
+    local t=Team.open(w,S,C,journal) for n,r in ipairs(t.rows) do if r.id==p.uid then t.at=n end end
+    Team.input(t,w,S,C,journal,0,0,true) for n,r in ipairs(t.rows) do if r.gear then t.at=n break end end
+    assert(t.rows[t.at].gear) local v={} Team.view(v,t,w,S,C,journal) assert(v.team.compare==nil and v.primary=="Buy")
+end)

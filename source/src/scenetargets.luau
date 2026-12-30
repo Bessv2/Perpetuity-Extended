@@ -16,7 +16,10 @@ local function finish(s)
     for _,node in pairs(n) do if node.ask=="ending" then node.ask=ending end end
     n.free={say=s.free,ask={{"Go on, then.",act="leave"}}}
     n.paid={say=s.paid,ask={{"Drive carefully.",act="leave"}}}
-    n.again={say=s.again,ask=ending}
+    -- Leaving early must not cost you what they know.
+    local back=table.clone(ending)
+    table.insert(back,1,{"Where were we?",to=s.first})
+    n.again={say=s.again,ask=back}
     s.starts={"again"}
     return s
 end

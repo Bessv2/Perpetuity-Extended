@@ -2,23 +2,40 @@
 -- one and bring their own. They get copies, so a running job stays ours.
 local Guests=Guests or require("./guestjobs")
 local each,all,prefix=20,60,"perpetuityextended"
+local room=230 -- meters between a job and any operation
 return function(o)
     local A={}
     local S=o.S
     local list,refused,queue={},{},{}
     local events,exports=o.vise.events,o.vise.exports
     local function find(id) for i,s in ipairs(list) do if s.id==id then return i,s end end end
+    -- Jobs this campaign can still get. Another campaign may still need the rest.
+    local function waiting()
+        local w,left=o.state(),{}
+        for _,s in ipairs(list) do if not (w and Guests.done(w,s.id)) then table.insert(left,s) end end
+        return left
+    end
+    -- Close to an operation, that site's own people take the target's place.
+    local function crowded(s)
+        for _,p in ipairs(o.sites or {}) do
+            if not p.retired and (p.x-s.x)^2+(p.y-s.y)^2<room^2 then return "x and y must be at least "..room.." m from "..p.label.."." end
+        end
+    end
     local function add(t)
         local s,why=Guests.check(t)
         if s then
+            why=crowded(s)
+            if why then s=nil end
+        end
+        if s then
             local i,old=find(s.id)
             if old and old.mod~=s.mod then why="This id is already used by "..old.mod.."."
-            elseif old then list[i]=s return true
+            elseif old then list[i]=s refused[s.mod]=nil return true
             else
-                local n=0
-                for _,x in ipairs(list) do if x.mod==s.mod then n+=1 end end
+                local n,left=0,waiting()
+                for _,x in ipairs(left) do if x.mod==s.mod then n+=1 end end
                 if n>=each then why="One mod can have "..each.." jobs waiting."
-                elseif #list>=all then why="There are already "..all.." jobs waiting."
+                elseif #left>=all then why="There are already "..all.." jobs waiting."
                 else table.insert(list,s) refused[s.mod]=nil return true end
             end
         end
@@ -31,6 +48,9 @@ return function(o)
         local i=find(id)
         if not i then return false,"No waiting job has this id." end
         table.remove(list,i)
+        local w=o.state()
+        local a=w and w.job and w.job.added
+        if a and a.id==id then return false,"This job has already been offered. It won't be offered again." end
         return true
     end
     local function details(j)
@@ -71,7 +91,7 @@ return function(o)
     end
     function A.status()
         local jobs,names,n={},{},0
-        for _,s in ipairs(list) do
+        for _,s in ipairs(waiting()) do
             if not jobs[s.mod] then jobs[s.mod]=0 n+=1 table.insert(names,s.mod) end
             jobs[s.mod]+=1
         end

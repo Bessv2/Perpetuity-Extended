@@ -55,6 +55,8 @@ return function(o)
             return a,v,calmScene(w,a.identity,a.owner)
         end
         local g=rt.guard
+        -- A wounded rival won't wait. Your bodyguard will.
+        if o.wounded and o.wounded() then return end
         if g and g.identity and not g.needsAid and not g.aidCheck then
             local s,id=crewScene(w,g.identity)
             if s and o.talkable(g.h,nil,2.2) then return g,nil,s,id end
@@ -91,6 +93,10 @@ return function(o)
     -- Any answer counts as having talked. They won't start over on the spot.
     function M.after(w,t,e)
         if e.refused then return end
+        -- What you said stands, even when you walk away.
+        if t.visit and (e.act=="truce" or e.act=="enemy") then t.visit.settled=true end
+        -- Halfway through, the talk can still be picked up again.
+        if not (e.over or e.act or #(e.leads or {})>0) then return end
         if t.guard then Known.crewTalked(w) elseif t.event then talked[t.event]=true end
         if t.id then Known.mark(w,t.id,"done") end
         if t.first then

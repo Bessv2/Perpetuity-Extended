@@ -1,4 +1,4 @@
-# Perpetuity Extended 1.0.0 RC19
+# Perpetuity Extended 1.0.0 RC20
 
 Based on Perpetuity 0.5.16 by wShimp.
 
@@ -59,6 +59,8 @@ Pages fade and slide, and the highlight glides from row to row. To have everythi
 | Save or cancel | Enter / Backspace | A / B or Cross / Circle |
 
 VISE doesn’t give scripts the mouse, so there is no dragging. The theme and layout are shared by all your campaigns.
+
+**Starting over.** Choosing New Game in the pause menu keeps your old campaign. To begin again, load the story you want, open **Options → About and restart → Start a new campaign** and confirm. Then save the game. The old campaign stays with the saves you made before.
 
 **Compatibility** checks your VISE version, whether your campaign can save, the original mod, Real Florida Overhaul, keys that other mods use and the longest pause Extended has caused. A yellow dot marks something to change, and the text beside it says how.
 
@@ -252,11 +254,11 @@ A talk with a target can end three ways:
 - **Take their money.** The amount they name goes to your BuckMe payout.
 - **Do the job.** The talk ends and the contract goes on as usual.
 
-Either way John sends the next name. Let three go in a row, counting a sale as two, and he pays a quarter less until you finish two jobs for him.
+Either way John sends the next name. Let three go, counting a sale as two, and he pays a quarter less. Finishing two jobs in a row for him clears the count.
 
 **Leads.** Some answers give you a lead. **People → Leads** keeps what you learned, who told you and who might know more. A lead can open new lines in later talks.
 
-**Wounded gang members.** Knock one down and use the same prompt. How they answer depends on their temperament, and each one answers two questions at most. You can learn about a planned raid, where their officer is or which site has nobody in charge.
+**Wounded gang members.** Knock one down and use the same prompt. How they answer depends on their temperament, and each one answers two questions at most each time you talk. You can learn about a planned raid, where their officer is or which site has nobody in charge.
 
 **Your bodyguard.** When someone in your crew trusts you, they have something to say about once a game day. How they talk depends on their temperament.
 
@@ -324,13 +326,13 @@ If your bodyguard falls behind on foot, they’ll jog to catch up as soon as the
 
 Your crew can respond to a nearby attacker while your weapon is holstered. Your active bodyguard is excluded from hostage selection where the game supports it. If a robbery still makes them surrender, they can recover on foot when able to move. When a contract or reunion ends, fallen people can stay for up to 90 seconds after cleanup before the game takes over. Leaving the area or reaching the 16-body limit can return them to the game sooner.
 
-**Weapons and clothes.** Under **Crew → Roster → Manage**, you can buy a crew member a weapon from the crew’s money: a pistol for $400, a submachine gun for $900, a shotgun for $1,200 or a rifle for $2,500. They keep it, and they keep the clothes you first saw them in.
+**Weapons and clothes.** Under **Crew → Roster → Manage**, you can buy a crew member a weapon from the crew’s money: a pistol for $400, a submachine gun for $900, a shotgun for $1,200 or a rifle for $2,500. They keep it. People you hire while they are still standing in front of you also keep the clothes they wore. Former rivals don’t.
 
 **Wages.** Hired crew cost a signing fee and wages, paid from what your sites earn and never from your own money. Turn off **Options → Jobs and alerts → Crew wages** and everyone works for free.
 
 ## Fight for a site
 
-**Rivals learn.** A family you keep hitting posts up to three more guards. Leave it alone and it relaxes again after a few game days. The extra guards are no tougher than the others.
+**Rivals learn.** Each site you take from a family lets it post one more guard, up to three, when you order a raid on it. This wears off after a few game days. The extra guards are no tougher than the others.
 
 **Scouts.** Before a family raids you, it may send people to watch the site. Take out their leader to delay the raid.
 
