@@ -8,7 +8,7 @@
 
 Extended needs only VISE. You don't need the original mod, and Extended never changes it if you have it. It is based on Perpetuity 0.5.16. Please don't report Extended's bugs to the original author.
 
-**[Download RC19](../../releases/tag/v1.0.0-rc19) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml)**
+**[Download RC19](../../releases/tag/v1.0.0-rc19) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
 
 [How to install](INSTALL.txt) | [Player guide](GUIDE.md) | [Features](beta/features-poster.png) | [Roadmap](beta/roadmap-poster.png) | [The original mod](https://github.com/wShimp/Perpetuity)
 

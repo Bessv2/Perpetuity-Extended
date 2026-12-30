@@ -54,7 +54,12 @@ You don't need to do all of it. One item and an honest report helps.
 
 ## Tell us what happened
 
-Use the [feedback form](../../issues/new?template=beta-feedback.yml). You need a free GitHub account, and what you post is public. For a bug, please close the game and copy `vise.log` from your runner folder **before you start it again**, because a new start may replace it. The log can contain folder names from your PC, such as your Windows user name, so look through it before you post it.
+Two ways, whichever you prefer:
+
+- **[Join our Discord](https://discord.gg/AeqJnJYCZU)** and post in #bug-reports or #ideas. You can also ask for help installing there.
+- **[Use the feedback form](../../issues/new?template=beta-feedback.yml)** on GitHub. You need a free GitHub account.
+
+What you post in either place can be seen by others. For a bug, please close the game and copy `vise.log` from your runner folder **before you start it again**, because a new start may replace it. The log can contain folder names from your PC, such as your Windows user name, so look through it before you post it.
 
 ## Check your download
 
