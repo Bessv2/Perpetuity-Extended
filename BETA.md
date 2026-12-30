@@ -10,6 +10,15 @@ See the [features](beta/features-poster.png) and [roadmap](beta/roadmap-poster.p
 
 > **This is a real beta.** It passes our simulated tests, but most of what's new in this version has not been played in the game yet. Expect bugs, and back up your saves first.
 
+## Download
+
+**[Get the RC19 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19)**, or download the two files directly:
+
+- [Perpetuity-Extended-1.0.0-RC19.zip](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc19/Perpetuity-Extended-1.0.0-RC19.zip)
+- [Perpetuity-Extended-Setup.cmd](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc19/Perpetuity-Extended-Setup.cmd)
+
+You need both.
+
 ## What you need
 
 - GTA VI Story Mode, game build 1.0.2.1
@@ -19,7 +28,7 @@ See the [features](beta/features-poster.png) and [roadmap](beta/roadmap-poster.p
 ## Install
 
 1. Close the game and its launcher. Back up your Story Mode saves and your runner's `scripts\.data` folder.
-2. From the [RC19 download page](../../releases/tag/v1.0.0-rc19), put `Perpetuity-Extended-1.0.0-RC19.zip` and `Perpetuity-Extended-Setup.cmd` in the same folder. Don't unpack the ZIP.
+2. Put both files from the [RC19 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19) in the same folder. Don't unpack the ZIP.
 3. Double-click the setup file and choose **1**. Windows may warn you first, because the file came from the internet and isn't signed. It's plain text, so you can open it in Notepad and read it before you run it.
 4. Start Story Mode, load a save and press **Page Down**. On a controller, hold R3 and tap D-pad Up.
 

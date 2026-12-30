@@ -8,7 +8,7 @@
 
 Extended needs only VISE. You don't need the original mod, and Extended never changes it if you have it. It is based on Perpetuity 0.5.16. Please don't report Extended's bugs to the original author.
 
-**[Download RC19](../../releases/tag/v1.0.0-rc19) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
+**[Download RC19](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
 
 [How to install](INSTALL.txt) | [Player guide](GUIDE.md) | [Features](beta/features-poster.png) | [Roadmap](beta/roadmap-poster.png) | [The original mod](https://github.com/wShimp/Perpetuity)
 
@@ -51,7 +51,7 @@ In **Options → Gameplay**, choose **Contracts only** for John Dog’s jobs or 
 
 ## Install
 
-Get VISE 0.9.7 or newer working in your runner first. Then [download the ZIP and `Perpetuity-Extended-Setup.cmd`](../../releases/tag/v1.0.0-rc19) into the same folder and double-click the setup file. It installs, updates and uninstalls the mod.
+Get VISE 0.9.7 or newer working in your runner first. Then [download the ZIP and `Perpetuity-Extended-Setup.cmd`](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc19) into the same folder and double-click the setup file. It installs, updates and uninstalls the mod.
 
 The ZIP also works in VISE Manager and Tequila's mod manager. Afterwards, run the setup file and choose 3 to raise VISE's storage limits, which mod managers don't change. [INSTALL.txt](INSTALL.txt) has the details.
 
