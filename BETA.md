@@ -74,7 +74,7 @@ What you post in either place can be seen by others. For a bug, please close the
 ## Check your download
 
 SHA-256 of the ZIP: `36ff66cd85e1f0ff641bc2cb66a21fbc99c374091ac17bac936fc475763a6b9f`
-SHA-256 of the setup file: `31a23bf341358742da26cf4e2a2d3a8edac71886763f549e15281b5b096fb38c`
+SHA-256 of the setup file: `558e6100d6870f48cb593255ac53f6ceeeaad51509549ade4aa62f5b392a80aa`
 
 ---
 
