@@ -378,6 +378,15 @@ try {
     Write-Host "`nRunner: $runner"
     Get-Renderer $runner | ForEach-Object { Write-Host $_ }
     & $actions[$action] $runner | ForEach-Object { Write-Host $_ }
+    if ($ask -and $action -eq 'install') {
+        # Anything but a yes runs option 3, which is safe to repeat.
+        Write-Host "`nDid you update the vise.ini?"
+        if ((Read-Host 'Type y or n and press Enter').Trim() -in 'y','yes') { Write-Host "`nAll set. You can close this window." }
+        else {
+            Write-Host "`nUpdating vise.ini"
+            Set-Limit $runner | ForEach-Object { Write-Host $_ }
+        }
+    }
 } catch { Write-Host "`n$($_.Exception.Message)" -ForegroundColor Yellow; $failed=1 }
 if ($ask) { Read-Host "`nPress Enter to close" | Out-Null }
 exit $failed

@@ -395,6 +395,27 @@ Test 'double-clicking asks what to do and where' {
     Setup $w "`"$picked`"" @('2','')
     Check ($code -eq 0 -and @(Leftovers "$picked\scripts").Count -eq 0) 'dropping the folder on the file did not uninstall'
 }
+Test 'after installing by double-click it asks about vise.ini' {
+    foreach ($case in @(@('y','You can close this window','already at the maximum'),@('YES','You can close this window','already at the maximum'),@('n','already at the maximum','You can close this window'),@('','already at the maximum','You can close this window'))) {
+        $w=World; $r=Runner $w
+        Setup $w "`"$r`"" @('1',$case[0],'')
+        Check ($code -eq 0 -and (Installed $r) -and (Text "$r\vise.ini") -match '1048576') "'$($case[0])' exit code $code"
+        Check ($out -match 'Did you update the vise\.ini\?') "'$($case[0])' was not asked"
+        Check ($out -match $case[1] -and $out -notmatch $case[2]) "'$($case[0])' got the wrong answer"
+    }
+}
+Test 'the vise.ini question belongs to a double-clicked install only' {
+    $w=World; $r=Runner $w
+    Setup $w "install `"$r`""
+    Check ($code -eq 0 -and $out -notmatch 'Did you update') 'a script was asked'
+    foreach ($choice in '3','5','2') {
+        Setup $w "`"$r`"" @($choice,'')
+        Check ($code -eq 0 -and $out -notmatch 'Did you update') "choice $choice asked too"
+    }
+    $w=World -NoZip; $r=Runner $w
+    Setup $w "`"$r`"" @('1','')
+    Check ($code -eq 1 -and $out -notmatch 'Did you update') 'asked after a failed install'
+}
 Test 'odd folder names work' {
     $w=World; $r=Runner $w "Bob's GTA & (VI) [x64] 100% !"
     Setup $w "install `"$r`""

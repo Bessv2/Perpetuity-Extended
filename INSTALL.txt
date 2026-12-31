@@ -24,6 +24,9 @@ INSTALL WITH THE SETUP FILE
 It copies the mod and sets VISE's three storage limits in vise.ini to their
 maximum. To update, do the same with the newer ZIP.
 
+At the end it asks "Did you update the vise.ini?" Type y and you can close the
+window. Type n and it checks the limits again, and raises any that are too low.
+
 TEQUILA'S NATIVE PC RENDERER
 
 The setup file tells you whether it is on and which folder the game loads mods
