@@ -70,11 +70,23 @@ John Dog texts you a name. You find the person and decide how it ends. The money
 | Start a walkthrough when one is offered | H | Hold D-pad Left |
 | Talk to John’s target, or question a gang member who is down | Hold right mouse, or U | Hold L2 / LT |
 
+**How to read the controls in this guide.** Each section starts with the buttons it needs. **R3** means pressing the right stick in, which Xbox players may know as RS. In the menu, the left stick works like the D-pad. If you chose another menu key or shortcut, use yours in place of Page Down or R3 + D-pad Up. Walking, driving, shooting, greeting and putting your weapon away use GTA’s own buttons, and those depend on your settings and runner.
+
 The game keeps running while the menu is open. The menu opens with **Page Down**. Campaigns that still used the old F3 move to it once, because many mods use F3 and F4. In **Options → Controls → Menu hotkey**, press Enter, choose Page Down, Page Up, Home, End, Insert or F1 to F11 with Left and Right, then press Enter to apply. Backspace cancels the change. Each campaign remembers its own key. To set the key before you start the game, run the setup file and choose **4**. Whichever you used last wins.
 
 The controller shortcut is **R3 + D-pad Up**, because Driver's HUD also uses R3 + D-pad Down. Change it under **Options → Controls → Controller shortcut** to D-pad Up, Left, Right or Down with R3, or switch it off. The menu ignores the shortcut while you hold LB or RB, because other mods use those combinations.
 
 ### Your first evening
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open GTA’s phone | Your usual phone key | Your usual phone button, normally D-pad Up |
+| Read and answer John | Pick **John Dog** in **Messages**, then an answer | Same, with the phone’s own buttons |
+| Talk to someone within 3.5 m, weapon away | Hold right mouse, or press U | Hold L2 / LT |
+| Open or close the menu | Page Down | R3 + D-pad Up |
+| Change tabs | Q / E | L1 / R1 or LB / RB |
 
 You need VISE 0.9.7 or newer, already working, and the mod installed. The install notes that come with the mod explain setup. Back up your saves and use a spare save slot, because this is a beta.
 
@@ -98,6 +110,15 @@ You need VISE 0.9.7 or newer, already working, and the mod installed. The instal
 | Just the jobs | Turn on **Options → Gameplay → Contracts only**. |
 
 ### Coming from Perpetuity
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open or close the menu, instead of F3 | Page Down | R3 + D-pad Up |
+| Talk to someone within 3.5 m, weapon away | Hold right mouse, or press U | Hold L2 / LT |
+| Answer John | **Messages** on GTA’s phone | Same |
+| Choose another menu key | **Options → Controls → Menu hotkey** | **Options → Controls → Controller shortcut** |
 
 Extended is built on Perpetuity 0.5.16 and has parts of 0.6.0. The eight gangs, the 38 sites, your crew and the 50 contracts are all here.
 
@@ -139,6 +160,16 @@ Install the new version over the old one with the setup file. Your campaign carr
 
 ### Walkthroughs
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Start the one being offered | H | Hold D-pad Left for half a second |
+| Open **Options → Walkthroughs** | Page Down, then Q once. Pick the card with the arrow keys and press Enter | R3 + D-pad Up, then L1 / LB once. Pick the card with the D-pad and press A / Cross |
+| Play the selected one | Enter | A / Cross |
+| Next picture | Enter | A / Cross |
+| End the tour | Backspace | B / Circle |
+
 Short tours show how things work by cutting between the real places, with a caption for each. They are optional. When one fits the moment, a message names it: press **H** or hold **D-pad Left** within 12 seconds to start. Each is offered once, and you can play any of them from **Options → Walkthroughs**, where you can also switch the offers off.
 
 | Walkthrough | What it covers |
@@ -154,6 +185,17 @@ Short tours show how things work by cutting between the real places, with a capt
 ## John Dog’s jobs
 
 ### Work a contract
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open **Contracts** | Page Down | R3 + D-pad Up |
+| Take the job, or set the GPS again | Enter | A / Cross |
+| Put the offer off (**Not now**) | Right, then Enter | D-pad Right, then A / Cross |
+| Bring the target back (**Retry spawn**, during a job) | Right, then Enter | D-pad Right, then A / Cross |
+| Drop the job (**Abandon**, during a job) | Right twice, then Enter twice | D-pad Right twice, then A / Cross twice |
+| Read the letter | Up, then Up / Down to scroll | D-pad Up, then Up / Down to scroll |
 
 John Dog is an anonymous man who watches people who hurt others and get away with it. He picks the names himself, tells you what they did and pays you out of his own pocket. You never learn who he is. His letters tell one story across all 50 jobs, and you still decide what happens when you find someone. You can play every job from your phone and the map without opening the menu. If you do open it, **What to do**, beside the letter in **Contracts**, gives your next step in plain words, and the four steps under the letter show how far along you are. The same step appears on GTA’s objective line for ten seconds whenever it changes, and again when you close the menu from Contracts.
 
@@ -173,6 +215,14 @@ If nobody appears, stand near the entrance or outside at street level (nobody wa
 
 ### Pay and bonuses
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Ask which bonuses you have | Text John **What pays extra?** | Same, on GTA’s phone |
+| See them in the menu | Page Down opens **Contracts** | R3 + D-pad Up opens **Contracts** |
+| Leave your bodyguard behind | **Crew → Roster**, select them, Enter | **Crew → Roster**, select them, A / Cross |
+
 The fee depends on how many guards there are, your reputation and how far you are in GTA’s story. It goes up with each chapter, to $25,000 at most. The quoted fee stays fixed once John sends the offer.
 
 Every job has two bonuses, and each one adds about half the fee. Ask John **What pays extra?** to see yours.
@@ -191,6 +241,14 @@ Each bonus you earn also adds a point of reputation, up to 25. Reputation raises
 
 ### When John has half the story
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Watch the target | Stay back and keep them in view. No button needed | Same |
+| Stop the attackers | GTA’s own aim and fire | GTA’s own aim and fire |
+| Tell John | **It’s done** in **Messages** | Same, on GTA’s phone |
+
 In five of the 50 jobs, the people around the target aren't bodyguards. They came to kill him. The letter doesn't tell you which jobs, because John doesn't know yet.
 
 1. **Watch him for about five seconds** once you have found him, or start the fight. John texts you that he got it wrong. If his texts are off, you get an alert instead.
@@ -202,6 +260,14 @@ If he dies after John's warning, there is no fee and the story goes on without h
 You can't talk to these five or lure them away, because the men with them won't leave them alone.
 
 ### Watch, follow and lure a target
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Follow | Walk, and stay 20 to 60 m back. No button needed | Same |
+| Lure them away | Text John **Get them alone** | Same, on GTA’s phone, or in John’s app |
+| Calm the guards | Put your weapon away and step back | Same |
 
 Targets don’t just stand there. They sit, lean, smoke or take a call at spots GTA already has nearby, and move between a few stops. Their guards go with them.
 
@@ -217,11 +283,15 @@ To have targets wait in one place as before, turn off **Options → Jobs and ale
 
 Walk up to one of John’s targets, within about 3.5 m, and use the **Talk** prompt. The camera moves behind your shoulder and you pick what to say. Everyone has their own conversation, except the five in [When John has half the story](#when-john-has-half-the-story).
 
-| Keyboard | Controller | Action |
-|---|---|---|
-| Up / Down | D-pad or left stick | Choose a line |
-| Enter | A or Cross | Say it |
-| Backspace | B or Circle | Walk away |
+**Controls**
+
+| To do this | Holding the button (controller) | Holding right mouse | After pressing U |
+|---|---|---|---|
+| Start, within 3.5 m, weapon away | Hold L2 / LT | Hold right mouse | U |
+| Choose a line | D-pad or left stick | W / S | Up / Down |
+| Say it | A / Cross | E | Enter |
+| Walk away | Let go | Let go | Backspace |
+| Carry on from the same line | Hold again within 8 seconds | Hold again within 8 seconds | – |
 
 **Hold to talk.** You can also face them with your weapon away and hold **L2 / LT**, or the **right mouse button**. The talk stays open while you hold it. Choose with the D-pad or left stick and say it with A or Cross. With the mouse, choose with W and S and say it with E. Let go to walk away. Hold again within 8 seconds to carry on from the same line. With a weapon out, the button aims as usual, with one exception: aim at someone who is down for about a second to question them.
 
@@ -250,6 +320,15 @@ Either way John sends the next name. Let three go, counting a sale as two, and h
 **Options → Jobs and alerts** has two more switches. **Hold to talk** turns off holding the button, and **Conversation camera** leaves the camera where it is. Opening a talk, moving between lines and each kind of answer have their own sound. **Menu and event sounds** turns them off.
 
 #### John Dog on your phone
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open GTA’s phone | Your usual phone key | Your usual phone button, normally D-pad Up |
+| Answer a text | Open **Messages**, then **John Dog**, and pick an answer | Same, with the phone’s own buttons |
+| Press a button in his app | 1, 2 or 3 | A, X, Y on Xbox. Cross, Square, Triangle on PlayStation |
+| Close his app | Backspace | B / Circle |
 
 John is a contact on GTA’s phone, and you talk to him in **Messages**. Tap an answer and he writes back a moment later. He never calls. If you call him, he doesn’t pick up and sends a text instead.
 
@@ -292,6 +371,13 @@ Turn off **Options → Jobs and alerts → John Dog’s texts and app** to remov
 
 #### Jobs from other mods
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open **Options → Jobs and alerts** | Page Down, then Q once. Pick the card with the arrow keys and press Enter | R3 + D-pad Up, then L1 / LB once. Pick the card with the D-pad and press A / Cross |
+| Switch **Jobs from other mods** on or off | Up / Down, then Enter | D-pad Up / Down, then A / Cross |
+
 Other installed mods can bring jobs for John to pass on. The letter shows who wants it done and which mod it came from. These jobs take turns with John’s and never use up one of his 50 letters. Turn them off under **Options → Jobs and alerts → Jobs from other mods**. **Compatibility** lists the mods that bring them. If you make mods, the add-on guide shows how. It is **Add-on guide.md** in the ZIP and [docs/ADDONS.md](docs/ADDONS.md) in the source.
 
 #### With Real Florida Overhaul
@@ -302,7 +388,22 @@ While its place and app names are on, John’s texts, steps, letters and map mar
 
 ### Read the map
 
-From the **Map** tab, press **Down** to select an owner. From the owner list, choose either route.
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Map** tab | Page Down, then E twice | R3 + D-pad Up, then R1 / RB twice |
+| Choose a family | Up / Down | D-pad Up / Down |
+| Open the family | Enter | A / Cross |
+| Choose one of its sites | Up / Down | D-pad Up / Down |
+| Set GPS to the site | Enter | A / Cross |
+| See its officers | Right | D-pad Right |
+| Look for the selected officer (**Seek lead**), or pin their site | Enter | A / Cross |
+| Go to the dots on the map | Left from the family list | D-pad Left from the family list |
+| Go back | Backspace | B / Circle |
+| Show nearby sites on the minimap, menu closed | No key | Hold D-pad Down |
+
+The **Map** tab opens on the list of owners. From there, choose either route.
 
 - **Enter** opens the family. **Up / Down** cycles through the sites it holds. Check the highlighted site's distance, income and status, then press **Enter** to set GPS. On a controller, use the D-pad and the confirm button.
 - Within a family, press **Right** for the chain of command. **Up / Down** selects an officer. Use **Seek lead** if their location is unknown. **Left** returns to the highlighted site. **Back** returns to the owner list.
@@ -311,6 +412,17 @@ From the **Map** tab, press **Down** to select an owner. From the owner list, ch
 **Options → Look and screen → Map Key** explains each crest and marker. Crossed flags mean a turf war. A clock in a gang’s color means its crew is moving in. John Dog’s picture marks his jobs: a white ring for one that is waiting, a gold ring for the area you are searching. A white question mark signals a street encounter. Hold **D-pad Down** for nearby sites within one mile. Your route, active objectives and raids remain visible. The pause map keeps all sites.
 
 ### Take a site
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Map** tab | Page Down, then E twice | R3 + D-pad Up, then R1 / RB twice |
+| Set GPS to a site | Enter on the family, Up / Down to the site, Enter | A / Cross on the family, D-pad to the site, A / Cross |
+| Question someone who is down | Hold right mouse, or press U | Hold L2 / LT |
+| Question at gunpoint | Aim at them for about a second | Aim at them for about a second |
+| Claim the site | Get 185 m away. No button needed | Same |
+| Set your Home | **Crew → Assignments**, Enter on the site, then **Set as Home** or **Move Home here** | **Crew → Assignments**, A / Cross on the site, then **Set as Home** or **Move Home here** |
 
 1. **Pick one.** Open **Map**, choose a family and look at its sites. The [site list](#all-38-sites) shows what each one earns and makes. A site that makes something gives you drug runs as well.
 2. **Find the leader.** A mask in the gang’s color marks the site leader once you know who it is. If you don’t, put one of the gang down and question them.
@@ -334,6 +446,14 @@ If it fails, the family keeps the site but has no leader for a while. **A site w
 
 ### Defend what you hold
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Go to the fight | **Map**, Enter on your crew, Up / Down to the site, Enter for GPS | **Map**, A / Cross on your crew, D-pad to the site, A / Cross for GPS |
+| Answer a warning from John | **Set my GPS** in **Messages**, when he offers it | Same, on GTA’s phone |
+| Question someone who is down | Hold right mouse, or press U | Hold L2 / LT |
+
 **Rivals learn.** Each site you take from a family lets it post one more guard, up to three, when you order a raid on it. This wears off after a few game days. The extra guards are no tougher than the others.
 
 **Scouts.** Before a family raids you, it may send people to watch the site. Take out their leader to delay the raid.
@@ -354,6 +474,17 @@ When you leave, the campaign can settle the fight as usual. Surviving defenders 
 
 ### Fund and order a raid
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Crew** tab | Page Down, then E once | R3 + D-pad Up, then R1 / RB once |
+| Go to **Funds** | Left / Right to **Funds**, then Down | D-pad Left / Right to **Funds**, then Down |
+| Move money | Up / Down to **Add to reserves** or **Withdraw**, Enter, Up / Down for the amount, Enter, Enter | D-pad to **Add to reserves** or **Withdraw**, A / Cross, D-pad for the amount, A / Cross, A / Cross |
+| Review a raid | **Map**, Enter on the family, Up / Down to the site, Left | **Map**, A / Cross on the family, D-pad to the site, D-pad Left |
+| Send it | Enter | A / Cross |
+| Back out for free | Backspace | B / Circle |
+
 In **Crew → Funds**, choose **Add to reserves** to set aside pending BuckMe earnings, or **Withdraw** to put money back into your next BuckMe payout. Use **Up / Down** to choose an amount, then **Review** and **Confirm**. Crew reserves hold up to **$25,000**. Money already paid into your bank stays there.
 
 Once you have an operating site, open a rival family under **Map**, highlight one of its sites and press **Left** to review a raid. You can also choose **Order raid** from the site's actions. The review shows the target, distance, deployment cost and remaining reserves. Back out for free or choose **Send raid** to attack immediately.
@@ -362,11 +493,30 @@ Deployment costs **$240–$690** depending on your reserves. Better-funded crews
 
 ### Who runs a site
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Crew** tab | Page Down, then E once | R3 + D-pad Up, then R1 / RB once |
+| Go to **Assignments** | Left / Right to **Assignments**, then Down | D-pad Left / Right to **Assignments**, then Down |
+| Choose a site | Up / Down | D-pad Up / Down |
+| Open it (**Manage site**) | Enter | A / Cross |
+| Put someone in charge, or recall a manager | Up / Down to their row, then Enter | D-pad to their row, then A / Cross |
+
 At a site you own, each confirmed guard recognizes you as a friendly when they arrive. They keep their posts. When a rival attacks, they switch to defending the operation. Returning to the site applies the same check to anyone who has just arrived.
 
 **Crew → Roster** lists both kinds of site lead. A foreman is the local who runs an operation until you send someone. They draw no crew wage and use no roster slot. A manager is a recruit you put in charge. They earn Trust and can be transferred or recalled. In **Assignments**, read across each row to see the operation, the person in charge and the income. The blue pin follows your selection. Mint dots show your other operations, including those below the visible list.
 
 ### All 38 sites
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Map** tab | Page Down, then E twice | R3 + D-pad Up, then R1 / RB twice |
+| Go to the dots on the map | Left | D-pad Left |
+| Choose a site | Up / Down | D-pad Up / Down |
+| Open the site, then its actions | Enter | A / Cross |
 
 Sites change hands while you play, so the owner is only where things stand in a new campaign. Income is what a site earns every 10 minutes of play before wages and a manager’s extra. Sites with extra storage let you hold 10 more of each product you make.
 
@@ -417,6 +567,16 @@ The first local visit to a new raid allows at least 60 seconds for two waves or 
 
 ### Hire people
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Greet someone | GTA’s own greet prompt | GTA’s own greet prompt |
+| Open the **Crew** tab | Page Down, then E once | R3 + D-pad Up, then R1 / RB once |
+| Go to **Recruit** | Left / Right to **Recruit**, then Down | D-pad Left / Right to **Recruit**, then Down |
+| Choose a person | Up / Down | D-pad Up / Down |
+| Hire them | Enter, then Enter again to confirm | A / Cross, then A / Cross again to confirm |
+
 Your crew can have up to 12 people, managers included. **Crew → Recruit** lists who is willing to join. There are three ways to get someone on that list:
 
 - **Greet locals** in the street. Named locals who like you can join.
@@ -426,6 +586,14 @@ Your crew can have up to 12 people, managers included. **Crew → Recruit** list
 Hiring costs $50, then $8 per person every 10 minutes. Both come out of what your sites earn, never your own money. With no sites, the fees wait for your first earnings. **Options → Jobs and alerts → Crew wages** turns them off.
 
 ### Choose the right person
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Crew** tab | Page Down, then E once | R3 + D-pad Up, then R1 / RB once |
+| See someone’s temperament and Trust | Up / Down to their name in **Recruit** or **Roster** | D-pad to their name in **Recruit** or **Roster** |
+| Compare managers for a site | **Assignments**, Enter on the site, Up / Down | **Assignments**, A / Cross on the site, D-pad Up / Down |
 
 Everyone has a temperament, and it decides what they are good at.
 
@@ -440,6 +608,17 @@ Everyone has a temperament, and it decides what they are good at.
 **Trust** runs from 1 to 5. Each level adds health and aim to a bodyguard, and $1 and one defense point to a manager. Managers earn it over time, and bodyguards earn it by finishing contracts with you. If someone dies, they are gone for good.
 
 ### Bring a bodyguard
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Crew** tab | Page Down, then E once | R3 + D-pad Up, then R1 / RB once |
+| Open someone’s choices | Select them in **Roster**, then Enter (**Manage**) | Select them in **Roster**, then A / Cross (**Manage**) |
+| Call them | Up to **Bring as bodyguard**, then Enter | D-pad Up to **Bring as bodyguard**, then A / Cross |
+| Buy a weapon | Down to the weapon, then Enter twice | D-pad Down to the weapon, then A / Cross twice |
+| Give first aid, or send them home | Select them in **Roster**, then Enter | Select them in **Roster**, then A / Cross |
+| Talk to someone within 3.5 m, weapon away | Hold right mouse, or press U | Hold L2 / LT |
 
 Under **Crew → Roster**, select a reserve and choose **Manage → Bring as bodyguard**. A mint shield marks your companion. A gold shield with a cross means they are down. Stand within 3.5 m on foot, select their name in **Roster** and choose **First aid**. You get one attempt per call.
 
@@ -456,6 +635,20 @@ Your crew can respond to a nearby attacker while your weapon is holstered. Your 
 ## Drug runs
 
 ### Run weed, pills and contraband
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Runs** tab | Page Down, then E three times | R3 + D-pad Up, then R1 / RB three times |
+| Choose a product, then a buyer | Up / Down and Enter for each | D-pad Up / Down and A / Cross for each |
+| **Drive it myself** | Enter | A / Cross |
+| **Send my crew** | Right, then Enter | D-pad Right, then A / Cross |
+| Load up or hand over | Stop the car. No button needed | Same |
+| Take a shipment | Clear the guards and walk up to it. No button needed | Same |
+| Set the route again during a run | Open **Runs**, then Enter | Open **Runs**, then A / Cross |
+| Call it off | Open **Runs**, Right, Enter. With a load on board, Enter again | Open **Runs**, D-pad Right, A / Cross. With a load on board, A / Cross again |
+| Watch how runs work | H on the Runs page | **Options → Walkthroughs** |
 
 Some sites make something you can sell while you play. Open the **Runs** tab, pick a product, pick one of three buyers and choose **Drive it myself** or **Send my crew**.
 
@@ -502,11 +695,27 @@ Your crew keep their own bonuses, listed under **Crew**. Police, bystanders, ord
 
 ### How rivalries start
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **People** tab | Page Down, then E four times | R3 + D-pad Up, then R1 / RB four times |
+| Show only rivals | Left / Right to **Rivals**, then Down | D-pad Left / Right to **Rivals**, then Down |
+
 Someone who defeats you or escapes two separate fights can become a rival. A first escape can also count if you questioned them, both of you drew blood, you wounded them repeatedly, you broke a truce or they lost a friend. An officer with a grudge can lead a reprisal. Discover the encounter to meet your new rival. Driving past an unopened question mark won’t create one.
 
 Routine member and raider deaths stay in **People**. Higher ranks and your assigned crew still get a brief alert with a short click.
 
 ### Approach a white question mark
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Reveal the scene | Slow down and get within 24 m in clear view. No button needed | Same |
+| **Help**, on foot | Hold right mouse, or press U | Hold L2 / LT |
+| Talk to a calm group’s leader | Hold right mouse, or press U | Hold L2 / LT |
+| Leave | Walk away | Walk away |
 
 Spontaneous encounters are rare, about a quarter as often as in RC20. After a fight, a job or another encounter, nothing new starts for about **two and a half minutes**. A group can appear close by or up to about 100 m away, always out of view. If only one gang is around, that is the gang you meet. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
 
@@ -537,6 +746,14 @@ Look under **News** for follow-up stories and **People** for individual historie
 
 ### Follow a rival’s money
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **Map** tab | Page Down, then E twice | R3 + D-pad Up, then R1 / RB twice |
+| Choose the family | Up / Down | D-pad Up / Down |
+| Open it. **Reserves** and **Last transaction** are on the left | Enter | A / Cross |
+
 Rival families can hold up to **$25,000**. Operations bring in money and cost money to maintain. Families also pay to send people into the streets and launch raids. Well-funded rivals can bring their next wave in up to nine seconds sooner. Deals and extortion can turn a profit if they go through.
 
 Check a family’s balance and most recent transaction after a deployment. Interrupt an exchange and see what the gang misses out on. Your own contract rates and crew pay are unchanged.
@@ -549,6 +766,18 @@ The starting leaders, named contract parties and people already in your campaign
 
 ### Look someone up
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open the **People** tab | Page Down, then E four times | R3 + D-pad Up, then R1 / RB four times |
+| Change category | Left / Right, then Down | D-pad Left / Right, then Down |
+| Sort and filter | Up from the first name | D-pad Up from the first name |
+| Inspect the selected person | Enter | A / Cross |
+| Rotate / zoom the figure | Left / Right, Up / Down | D-pad or left stick |
+| Switch between the figure and the list of hits | Enter | A / Cross |
+| Go back | Backspace | B / Circle |
+
 Select a person under **People** to inspect a recorded hit. **Simulated path** lists up to three structures along an estimated bullet path, in order. A chest hit might show upper ribs, left lung and heart. A recorded central impact below the pelvis can register as a groin hit. If the record lacks enough detail, the journal keeps the broader region. The estimate has no effect on health or combat.
 
 Open **People** and select a wildlife encounter. Color variants such as Leonida Wild White Tom now use their species' wireframe, including older English entries. If the game saved only a partial pose, the viewer uses a complete anatomical reference and overlays any recorded hit direction.
@@ -556,6 +785,16 @@ Open **People** and select a wildlife encounter. Color variants such as Leonida 
 ## Settings and help
 
 ### Make it yours
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open **Options** | Page Down, then Q once | R3 + D-pad Up, then L1 / LB once |
+| Open a card | Arrow keys, then Enter | D-pad, then A / Cross |
+| Switch a setting on or off | Up / Down, then Enter | D-pad Up / Down, then A / Cross |
+| Pick from a list, such as the theme | Enter, Left / Right, Enter to keep it | A / Cross, D-pad Left / Right, A / Cross to keep it |
+| Cancel or go back | Backspace | B / Circle |
 
 The tabs run down the left side. Under each name is what is going on there now, such as “A job is waiting” or “0 of 12 hired”. A gold number means something new, and a red timer means a turf war. The top of each page says what the page is for. The solid colored button or row is always what Enter, Cross or A will press.
 
@@ -588,6 +827,15 @@ VISE doesn’t give scripts the mouse, so there is no dragging. The theme and la
 
 ### Choose what runs
 
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Open **Options → Gameplay** | Page Down, then Q once. Pick the card with the arrow keys and press Enter | R3 + D-pad Up, then L1 / LB once. Pick the card with the D-pad and press A / Cross |
+| Choose a feature | Up / Down | D-pad Up / Down |
+| Jump to the next group | Left / Right | D-pad Left / Right |
+| Switch it on or off | Enter | A / Cross |
+
 Open **Options → Gameplay**. Use Up and Down to highlight a feature and Enter or the controller confirm button to switch it on or off. Each campaign keeps its own choices. Existing campaigns start with every feature enabled.
 
 **Contracts only** keeps John Dog’s letters, searches, targets, guards, bonuses and BuckMe payments. Other automatic activity pauses and only targets get name labels. Turn the preset off to restore your previous choices. Your crew, site ownership and history stay saved.
@@ -614,6 +862,14 @@ For a custom setup, leave Contracts only off and choose individual features.
 Turning off a parent setting keeps the choices beneath it. Switching off wars, disabling operations or enabling Contracts only cancels scheduled attacks. Switching off raids on your crew cancels only scheduled attacks against you. Finish an active battle or resolve a takeover claim before pausing operations or enabling Contracts only.
 
 ### Fix a problem
+
+**Controls**
+
+| To do this | Keyboard | Controller |
+|---|---|---|
+| Tell John the target is missing | **I can’t find them** in **Messages** | Same, on GTA’s phone |
+| Open **Options → Compatibility** | Page Down, then Q once. Pick the card with the arrow keys and press Enter | R3 + D-pad Up, then L1 / LB once. Pick the card with the D-pad and press A / Cross |
+| Close anything | Backspace, or Page Down | B / Circle |
 
 | What you see | What to do |
 |---|---|
