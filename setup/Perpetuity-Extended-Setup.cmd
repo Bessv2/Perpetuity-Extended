@@ -5,6 +5,7 @@ rem   Perpetuity-Extended-Setup.cmd install    ["runner folder"]
 rem   Perpetuity-Extended-Setup.cmd uninstall  ["runner folder"]
 rem   Perpetuity-Extended-Setup.cmd setting    ["runner folder"]   only fixes vise.ini
 rem   Perpetuity-Extended-Setup.cmd key "Page Down" ["runner folder"]   sets the menu key
+rem   Perpetuity-Extended-Setup.cmd check      ["runner folder"]   only looks, changes nothing
 setlocal DisableDelayedExpansion
 title Perpetuity Extended Setup
 set "PE_SELF=%~f0"
@@ -52,11 +53,36 @@ function Get-ModFiles($root) {
         }
     }
 }
-# Tequila keeps a second copy of VISE and its scripts in "native".
+# Where mods load from. Tequila's native PC renderer uses the VISE in "native" if there
+# is one, and otherwise shares the main folder with Classic.
 function Get-Roots($runner) {
-    $runner
-    $native=Join-Rel $runner 'native'
-    if ((Test-File $native 'vise_core.dll') -or @(Get-ModFiles $native).Count) { $native }
+    $roots=@($runner,(Join-Rel $runner 'native') | Where-Object { (Test-File $_ 'vise_core.dll') -or @(Get-ModFiles $_).Count })
+    if ($roots.Count) { $roots } else { $runner }
+}
+# The runner folder as Tequila's launcher knows it, and the renderer chosen on its Play tab.
+function Get-Tequila {
+    try {
+        $config=[IO.File]::ReadAllText("$env:APPDATA\app.tequila.launcher\launcher-config.json") | ConvertFrom-Json
+        @{Runner=[IO.Path]::GetFullPath([IO.Path]::GetDirectoryName($config.paths.larpExe)).TrimEnd('\');Native=$config.launch.engine -eq 'native'}
+    } catch { }
+}
+function Get-Renderer($runner) {
+    if (-not (Test-File $runner 'tequila.exe')) { return }
+    $program=Test-File $runner 'native/tequila-native.exe'
+    $native=Join-Rel $runner 'native'; $ownVise=Test-File $native 'vise_core.dll'; $vise=Test-File $runner 'vise_core.dll'
+    $chosen=Get-Tequila
+    if (-not $chosen -or $chosen.Runner -ne $runner.TrimEnd('\')) {
+        "Tequila, $(if ($program) { 'with' } else { 'without' }) the native PC renderer. Its launcher isn't set to this folder, so setup can't tell which one you play."
+        return
+    }
+    if (-not $chosen.Native) {
+        'Tequila. The native PC renderer is off, so you play Classic.'
+        if ($ownVise -and -not $vise) { "VISE is only in the native folder, so the mod won't run in Classic. Turn on the native PC renderer in Tequila, or install VISE in the main folder." }
+        return
+    }
+    "Tequila. The native PC renderer is on, and it loads mods from the $(if ($ownVise) { 'native' } else { 'main' }) folder."
+    if (-not $program) { 'But native\tequila-native.exe is missing, so Tequila starts Classic. Update or repair Tequila.' }
+    elseif (-not (Test-File $native 'render.pack')) { 'Tequila prepares the game the first time you start it this way, which can take a while.' }
 }
 
 # A write-protected file can be moved, but not deleted.
@@ -186,11 +212,16 @@ function Assert-NotManaged($runner) {
     $owner=Get-Owner $runner
     if ($owner) { throw "$owner installed this mod, so update or remove it there." }
 }
+function Get-ViseVersion($root) {
+    $bundle=Join-Rel $root 'vise-bundle.json'
+    if ([IO.File]::Exists($bundle) -and [IO.File]::ReadAllText($bundle) -match '"version"\s*:\s*"(\d+\.\d+\.\d+)') { [version]$Matches[1] }
+}
 function Assert-Vise($runner) {
-    if (-not (Test-File $runner 'vise_core.dll')) { throw "VISE isn't installed in this folder. Get it from https://github.com/letilav0/VISE/releases and then run this again.`n  $runner" }
-    $bundle=Join-Rel $runner 'vise-bundle.json'
-    if ([IO.File]::Exists($bundle) -and [IO.File]::ReadAllText($bundle) -match '"version"\s*:\s*"(\d+\.\d+\.\d+)' -and [version]$Matches[1] -lt $oldestVise) {
-        throw "This runner has VISE $($Matches[1]). The mod needs $oldestVise or newer. Update VISE first."
+    $roots=@($runner,(Join-Rel $runner 'native') | Where-Object { Test-File $_ 'vise_core.dll' })
+    if (-not $roots.Count) { throw "VISE isn't installed in this folder. Get it from https://github.com/letilav0/VISE/releases and then run this again.`n  $runner" }
+    foreach ($root in $roots) {
+        $version=Get-ViseVersion $root
+        if ($version -and $version -lt $oldestVise) { throw "This folder has VISE $version. The mod needs $oldestVise or newer. Update VISE first.`n  $root" }
     }
 }
 
@@ -243,8 +274,26 @@ function Set-Limit($runner) {
     $raisedText
 }
 
+# Looks at everything and changes nothing.
+function Show-State($runner) {
+    foreach ($root in Get-Roots $runner) {
+        "`n$(if ($root -eq $runner) { 'Main folder' } else { 'Native folder' })"
+        $version=Get-ViseVersion $root
+        "  VISE$(if (-not (Test-File $root 'vise_core.dll')) { ': not installed' } elseif ($version) { " $version$(if ($version -lt $oldestVise) { ", too old. The mod needs $oldestVise or newer" })" } else { ': installed' })"
+        $on=Test-File $root $main; $file=if ($on) { $main } elseif (Test-File $root $mainOff) { $mainOff }
+        "  The mod: $(if (-not $file) { 'not installed' } else {
+            if ($latin.GetString([IO.File]::ReadAllBytes((Join-Rel $root $file))) -match '^-- Perpetuity Extended ([^|\r\n]+?) \|') { $Matches[1] } else { 'installed' }
+            if (-not $on) { '(switched off)' }
+        })"
+        "  VISE's storage limits: $(if ($null -eq (Get-NewIni (Join-Rel $root 'vise.ini'))) { 'at the maximum' } else { 'too low. Run this again and choose 3' })"
+        if (Test-File $root 'scripts/InPerpetuity.luau') { '  The original Perpetuity is on too. Only one can run.' }
+    }
+}
+
 function Get-MenuKey($runner) {
-    if ((Test-File $runner $keyFile) -and [IO.File]::ReadAllText((Join-Rel $runner $keyFile)) -match 'menuKey="([^"]+)"' -and $menuKeys -contains $Matches[1]) { $Matches[1] }
+    foreach ($root in Get-Roots $runner) {
+        if ((Test-File $root $keyFile) -and [IO.File]::ReadAllText((Join-Rel $root $keyFile)) -match 'menuKey="([^"]+)"' -and $menuKeys -contains $Matches[1]) { return $Matches[1] }
+    }
 }
 function Resolve-Key($text) {
     $want=$text -replace '[\s"]',''
@@ -267,7 +316,13 @@ function Resolve-Runner($path) {
     $path=$path.Trim().Trim('"')
     if ([IO.File]::Exists($path)) { $path=[IO.Path]::GetDirectoryName($path) }
     if (-not $path -or -not [IO.Directory]::Exists($path)) { throw "That folder doesn't exist.`n  $path" }
-    [IO.Path]::GetFullPath($path)
+    Get-Main $path
+}
+# Tequila's "native" folder belongs to the runner above it.
+function Get-Main($path) {
+    $full=[IO.Path]::GetFullPath($path).TrimEnd('\')
+    $above=[IO.Path]::GetDirectoryName($full)
+    if ($above -and [IO.Path]::GetFileName($full) -eq 'native' -and (Test-File $above 'tequila.exe')) { $above } else { [IO.Path]::GetFullPath($path) }
 }
 # Runners with VISE: around this file, then the ones the launchers and VISE Manager know.
 function Find-Runners {
@@ -278,8 +333,10 @@ function Find-Runners {
     try { $places+=@(([IO.File]::ReadAllText("$env:LOCALAPPDATA\VISE\manager-settings.json") | ConvertFrom-Json).custom_runners) } catch {}
     $seen=@{}
     foreach ($place in $places) {
-        if ($place -and (Test-File $place 'vise_core.dll')) {
-            $full=[IO.Path]::GetFullPath($place).TrimEnd('\')
+        if (-not $place) { continue }
+        $place=Get-Main $place
+        if ((Test-File $place 'vise_core.dll') -or (Test-File $place 'native/vise_core.dll')) {
+            $full=$place.TrimEnd('\')
             if (-not $seen[$full]) { $seen[$full]=$true; $full }
         }
     }
@@ -300,7 +357,7 @@ function Select-Runner($ask) {
     Resolve-Runner $answer
 }
 
-$actions=@{install='Install-Mod';uninstall='Uninstall-Mod';setting='Set-Limit';key='Set-MenuKey'}
+$actions=@{install='Install-Mod';uninstall='Uninstall-Mod';setting='Set-Limit';key='Set-MenuKey';check='Show-State'}
 $ask=-not $actions.ContainsKey("$env:PE_1")
 $failed=0
 try {
@@ -309,9 +366,9 @@ try {
     if ($ask) {
         # Double-clicked, or a runner folder was dropped on this file.
         if ($env:PE_1) { $runner=Resolve-Runner $env:PE_1 }
-        Write-Host "PERPETUITY EXTENDED SETUP`n`n  1  Install or update`n  2  Uninstall`n  3  Only fix the VISE settings (after installing with a mod manager)`n  4  Choose the key that opens the menu`n"
-        $action=@{'1'='install';'2'='uninstall';'3'='setting';'4'='key'}[(Read-Host 'Type 1, 2, 3 or 4 and press Enter').Trim()]
-        if (-not $action) { throw 'Nothing was changed. Type 1, 2, 3 or 4 next time.' }
+        Write-Host "PERPETUITY EXTENDED SETUP`n`n  1  Install or update`n  2  Uninstall`n  3  Only fix the VISE settings (after installing with a mod manager)`n  4  Choose the key that opens the menu`n  5  Check what's installed (changes nothing)`n"
+        $action=@{'1'='install';'2'='uninstall';'3'='setting';'4'='key';'5'='check'}[(Read-Host 'Type a number from 1 to 5 and press Enter').Trim()]
+        if (-not $action) { throw 'Nothing was changed. Type a number from 1 to 5 next time.' }
         if ($action -eq 'key') {
             Write-Host "`nKeys: $($menuKeys -join ', ')`nMany mods use F3 and F4."
             $menuKey=Resolve-Key (Read-Host 'Type a key and press Enter')
@@ -319,6 +376,7 @@ try {
     }
     $runner=if ($runner) { Resolve-Runner $runner } else { Select-Runner $ask }
     Write-Host "`nRunner: $runner"
+    Get-Renderer $runner | ForEach-Object { Write-Host $_ }
     & $actions[$action] $runner | ForEach-Object { Write-Host $_ }
 } catch { Write-Host "`n$($_.Exception.Message)" -ForegroundColor Yellow; $failed=1 }
 if ($ask) { Read-Host "`nPress Enter to close" | Out-Null }

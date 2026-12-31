@@ -1,10 +1,64 @@
-# Perpetuity Extended 1.0.0 RC24
+# Perpetuity Extended player guide
 
-Based on Perpetuity 0.5.16 by wShimp.
+For version 1.0.0 RC24. Based on Perpetuity 0.5.16 by wShimp.
 
 GTA VI Story Mode · Windows x64 · VISE 0.9.7 or newer
 
-The install notes that come with the mod explain setup. The game keeps running with the menu open.
+John Dog texts you a name. You find the person and decide how it ends. The money lets you build a crew, take sites from eight gangs and sell what those sites make. You can do only the jobs, or all of it.
+
+**Where to start**
+
+| You are | Go to |
+|---|---|
+| New to the mod | [Your first evening](#your-first-evening) |
+| Coming from the original Perpetuity | [Coming from Perpetuity](#coming-from-perpetuity) |
+| Back after an earlier version of Extended | [What changed while you were away](#what-changed-while-you-were-away) |
+| Stuck, or something looks wrong | [Fix a problem](#fix-a-problem) |
+
+**Contents**
+
+- **[Start here](#start-here)**
+  - [Controls](#controls)
+  - [Your first evening](#your-first-evening)
+  - [Coming from Perpetuity](#coming-from-perpetuity)
+  - [What changed while you were away](#what-changed-while-you-were-away)
+  - [Walkthroughs](#walkthroughs)
+- **[John Dog’s jobs](#john-dogs-jobs)**
+  - [Work a contract](#work-a-contract)
+  - [Pay and bonuses](#pay-and-bonuses)
+  - [When John has half the story](#when-john-has-half-the-story)
+  - [Watch, follow and lure a target](#watch-follow-and-lure-a-target)
+  - [Talk to people](#talk-to-people)
+- **[Territory](#territory)**
+  - [Read the map](#read-the-map)
+  - [Take a site](#take-a-site)
+  - [Defend what you hold](#defend-what-you-hold)
+  - [Fund and order a raid](#fund-and-order-a-raid)
+  - [Who runs a site](#who-runs-a-site)
+  - [All 38 sites](#all-38-sites)
+- **[Your crew](#your-crew)**
+  - [Hire people](#hire-people)
+  - [Choose the right person](#choose-the-right-person)
+  - [Bring a bodyguard](#bring-a-bodyguard)
+- **[Drug runs](#drug-runs)**
+  - [Run weed, pills and contraband](#run-weed-pills-and-contraband)
+- **[Rivals and the street](#rivals-and-the-street)**
+  - [Who is tougher](#who-is-tougher)
+  - [How rivalries start](#how-rivalries-start)
+  - [Approach a white question mark](#approach-a-white-question-mark)
+  - [Follow a rival’s money](#follow-a-rivals-money)
+  - [Who you’ll meet](#who-youll-meet)
+  - [Look someone up](#look-someone-up)
+- **[Settings and help](#settings-and-help)**
+  - [Make it yours](#make-it-yours)
+  - [Choose what runs](#choose-what-runs)
+  - [Fix a problem](#fix-a-problem)
+  - [Known limits](#known-limits)
+  - [Words you will see](#words-you-will-see)
+
+## Start here
+
+### Controls
 
 | Action | Keyboard | Controller |
 |---|---|---|
@@ -16,11 +70,74 @@ The install notes that come with the mod explain setup. The game keeps running w
 | Start a walkthrough when one is offered | H | Hold D-pad Left |
 | Talk to John’s target, or question a gang member who is down | Hold right mouse, or U | Hold L2 / LT |
 
-The menu opens with **Page Down**. Campaigns that still used the old F3 move to it once, because many mods use F3 and F4. In **Options → Controls → Menu hotkey**, press Enter, choose Page Down, Page Up, Home, End, Insert or F1 to F11 with Left and Right, then press Enter to apply. Backspace cancels the change. Each campaign remembers its own key. To set the key before you start the game, run the setup file and choose **4**. Whichever you used last wins.
+The game keeps running while the menu is open. The menu opens with **Page Down**. Campaigns that still used the old F3 move to it once, because many mods use F3 and F4. In **Options → Controls → Menu hotkey**, press Enter, choose Page Down, Page Up, Home, End, Insert or F1 to F11 with Left and Right, then press Enter to apply. Backspace cancels the change. Each campaign remembers its own key. To set the key before you start the game, run the setup file and choose **4**. Whichever you used last wins.
 
 The controller shortcut is **R3 + D-pad Up**, because Driver's HUD also uses R3 + D-pad Down. Change it under **Options → Controls → Controller shortcut** to D-pad Up, Left, Right or Down with R3, or switch it off. The menu ignores the shortcut while you hold LB or RB, because other mods use those combinations.
 
-## Walkthroughs
+### Your first evening
+
+You need VISE 0.9.7 or newer, already working, and the mod installed. The install notes that come with the mod explain setup. Back up your saves and use a spare save slot, because this is a beta.
+
+1. **Load a save in Story Mode.** In a brand-new story, save once and load that save. John’s first text arrives shortly after you are in free roam.
+2. **Answer John.** Open **Messages** on GTA’s phone. He tells you who, why, where and how much. Reply **I’ll do it**, and your GPS is set.
+3. **Search the circle.** The gold ring and yellow circle on the map mark the area. Text John **What now?** to hear which corner to try first.
+4. **Find the target.** Get within 25 m and keep them in clear view for a second. The mod names and marks them. You don’t need binoculars.
+5. **Look before you act.** They have guards. Stand back and watch, or put your weapon away, walk up and hold **L2 / LT** or the **right mouse button** to talk.
+6. **Decide how it ends.** Do the job, take their money or let them go. If you do the job, get away and answer John with **It’s done**.
+7. **Get paid.** The money reaches BuckMe at the next 9 AM in the game. Your first job pays roughly $1,300 to $1,500 early in the story, plus about half of that again for each of its two bonuses: stay unseen, and harm nobody else.
+8. **Open the menu once.** Press **Page Down**, or hold R3 and tap D-pad Up. Look through the tabs, then watch **Options → Walkthroughs → The menu**.
+
+**What to do next**
+
+| If you want | Try |
+|---|---|
+| More story | Reply **Any work?** to John. His next letter comes about two game hours after the last job. |
+| Money now | Open **Runs**. If you have no site, John’s supplier may lend you 10 crates to sell. |
+| People on your side | Greet locals in the street. The ones who like you show up under **Crew → Recruit**. |
+| Territory | [Take your first site](#take-a-site). Go in with armor, because gang bosses have four times the usual health. |
+| Just the jobs | Turn on **Options → Gameplay → Contracts only**. |
+
+### Coming from Perpetuity
+
+Extended is built on Perpetuity 0.5.16 and has parts of 0.6.0. The eight gangs, the 38 sites, your crew and the 50 contracts are all here.
+
+**Before you play**
+
+- Only one of the two mods can run at a time. If both are on, Extended waits. The install notes explain how to switch.
+- Campaigns can’t be moved over. You start a new one, and your old campaign stays with the original mod.
+- The menu key is **Page Down**, not F3.
+
+**What works differently**
+
+| In Perpetuity | In Extended |
+|---|---|
+| Letters arrive in the menu | John texts you, and every job can be played from the phone and map |
+| John Dog has his own lore | He is an anonymous man who watches people who hurt others. All 100 letters are new |
+| You look for clues to find a target | You can also just get within 25 m, or ask John **What now?** |
+| Targets stand and wait | They follow a routine. You can tail them, lure them away or talk to them |
+| Questions for wounded enemies | Conversations with 45 targets, gang members, leaders and your own crew, with no dice |
+| Sites earn money in the background | They also make weed, pills or contraband that you can sell |
+| Crew carry standard equipment | You can buy each person a weapon, and switch wages off |
+
+### What changed while you were away
+
+Install the new version over the old one with the setup file. Your campaign carries on with the same job, money, crew and sites.
+
+| Version | What it brought |
+|---|---|
+| RC24 | [In five of the 50 jobs](#when-john-has-half-the-story), the target is the one in danger, and you protect them. |
+| RC23 | Every job can be played from the phone and map. John texts you when somebody attacks one of your places. The site panel only shows during a fight or alert. |
+| RC22 | A new John Dog and one story across all 50 jobs. Every target has a new reason, and letters you already had show their new text. Owen Finch is now Owen Frost. |
+| RC21 | People who are down count as out of the fight, and turf wars end when they should. Sites without a leader can be taken. An ally who is promoted to lead a rival site turns on you. Street encounters are about four times rarer. |
+| RC20 | **Start a new campaign** in Options, and repairs to saving, conversations and jobs from other mods. |
+
+**Three habits to change**
+
+- **There is one talk button.** Hold **L2 / LT** or the **right mouse button**, or press **U**. D-pad Right and H no longer start conversations.
+- **You don’t have to finish people off.** Someone you shot in the legs or knocked out counts as cleared.
+- **You don’t need the menu for a job.** Text John instead.
+
+### Walkthroughs
 
 Short tours show how things work by cutting between the real places, with a caption for each. They are optional. When one fits the moment, a message names it: press **H** or hold **D-pad Left** within 12 seconds to start. Each is offered once, and you can play any of them from **Options → Walkthroughs**, where you can also switch the offers off.
 
@@ -34,178 +151,9 @@ Short tours show how things work by cutting between the real places, with a capt
 
 **Enter** or **A / Cross** goes to the next picture. **Backspace** or **B / Circle** ends the tour. The camera returns to you at the end, or at once if you are hurt, wanted or attacked. Places far away show on the map until they have loaded.
 
-## Make it yours
+## John Dog’s jobs
 
-The tabs run down the left side. Under each name is what is going on there now, such as “A job is waiting” or “0 of 12 hired”. A gold number means something new, and a red timer means a turf war. The top of each page says what the page is for. The solid colored button or row is always what Enter, Cross or A will press.
-
-**Options** opens on seven cards: Gameplay, Look and screen, Jobs and alerts, Controls, Walkthroughs, Compatibility, and About and restart. Each card shows its current setting, and every setting has a short description under its name. **Backspace** or the back button returns to the cards.
-
-**Messages** from the mod appear on the right side of the screen, above the middle, so they stay clear of GTA’s button prompts, texts and calls. Under **Options → Jobs and alerts → Where messages appear**, you can move them to the top center or have them arrive as texts on GTA’s phone.
-
-If your frame rate drops, try **Look and screen → Lighter updates**. The mod then checks people and places five times a second instead of ten.
-
-Pages fade and slide, and the highlight glides from row to row. To have everything change at once, turn off **Look and screen → Menu motion**.
-
-**Theme** offers Sunset, Original, Dark and High contrast, and **Accent color** changes the highlight. Both preview as you choose.
-
-**Arrange your screen** moves everything the mod keeps on screen: messages, your next step, site status, the takeover timer, target health, runs, heat and more.
-
-| Action | Keyboard | Controller |
-|---|---|---|
-| Next item | Tab | LB / RB |
-| Move, or change the size or opacity | Arrow keys, hold to go faster | D-pad or left stick |
-| Switch between moving, size and opacity | Space | X or Square |
-| Hide or show the item | H | Y or Triangle |
-| Reset the item / reset everything | R / Delete | LT / R3 |
-| Save or cancel | Enter / Backspace | A / B or Cross / Circle |
-
-VISE doesn’t give scripts the mouse, so there is no dragging. The theme and layout are shared by all your campaigns.
-
-**Starting over.** Choosing New Game in the pause menu keeps your old campaign. To begin again, load the story you want, open **Options → About and restart → Start a new campaign** and confirm. Then save the game. The old campaign stays with the saves you made before.
-
-**Compatibility** checks your VISE version, whether your campaign can save, the original mod, Real Florida Overhaul, keys that other mods use and the longest pause Extended has caused. A yellow dot marks something to change, and the text beside it says how.
-
-## Choose what runs
-
-Open **Options → Gameplay**. Use Up and Down to highlight a feature and Enter or the controller confirm button to switch it on or off. Each campaign keeps its own choices. Existing campaigns start with every feature enabled.
-
-**Contracts only** keeps John Dog’s letters, searches, targets, guards, bonuses and BuckMe payments. Other automatic activity pauses and only targets get name labels. Turn the preset off to restore your previous choices. Your crew, site ownership and history stay saved.
-
-For a custom setup, leave Contracts only off and choose individual features.
-
-| Setting | What changes when you switch it off |
-|---|---|
-| Hitman contracts | John Dog holds an unanswered offer. You can finish an accepted job. New letters wait until you switch it back on. |
-| Operations | GTA handles the sites. Perpetuity pauses operation spawns, site income, leadership changes, handoffs, takeovers and wars. |
-| Site takeovers | Killing a leader leaves the family in control, and sites without a leader can’t be taken. Existing claims and handoffs can finish. Turf wars can still change ownership. |
-| Gang wars | No new automatic wars, raid tips or crew raid orders. An active battle plays out. |
-| Raids on your crew | Rivals can still attack one another. Your crew gets no new attacks. |
-| Operation income | Your sites pause pay and Trust cycles. Pending payments still arrive. Missed cycles earn no back pay. |
-| Leadership challenges | Veterans stop ousting living leaders. Vacancies can still be filled. |
-| Street encounters | Random street scenes end. Contract parties stay in place. |
-| Reprisals, Drive-bys, Funerals | Turn off each type of future encounter separately. Funerals also controls tips and markers for gatherings. |
-| Conversations | You can’t talk to targets or question wounded gang members. The hint and the talk button turn off. |
-| Bystander records | People stops recording new bystanders and wildlife. Characters involved in jobs, crew and encounters still keep their records. |
-| News feed | New stories stop. Earlier reports stay in the archive. |
-| Tougher targets | Contract targets, their bodyguards and gang bosses keep the health, aim and protection GTA gave them. This works with Contracts only too. People you have already met keep their extra health until they leave the area. |
-
-Turning off a parent setting keeps the choices beneath it. Switching off wars, disabling operations or enabling Contracts only cancels scheduled attacks. Switching off raids on your crew cancels only scheduled attacks against you. Finish an active battle or resolve a takeover claim before pausing operations or enabling Contracts only.
-
-## Who is tougher
-
-Only three kinds of people are stronger than GTA made them:
-
-| Who | Health | Aim and combat skill |
-|---|---|---|
-| Contract targets | 2 to 4 times, by rank | Better, by rank |
-| A target's own bodyguards | 2 times | Better |
-| Gang bosses | 4 times | Best |
-
-Your crew keep their own bonuses, listed under **Crew**. Police, bystanders, ordinary gang members, raiders and rivals who remember you fight as GTA made them. Rivals still hold grudges, set ambushes and come looking for you.
-
-## Read the map
-
-From the **Map** tab, press **Down** to select an owner. From the owner list, choose either route.
-
-- **Enter** opens the family. **Up / Down** cycles through the sites it holds. Check the highlighted site's distance, income and status, then press **Enter** to set GPS. On a controller, use the D-pad and the confirm button.
-- Within a family, press **Right** for the chain of command. **Up / Down** selects an officer. Use **Seek lead** if their location is unknown. **Left** returns to the highlighted site. **Back** returns to the owner list.
-- From the owner list, **Left** moves to the dots on the full map. Choose a dot and press **Enter** to open its site. Press **Enter** again for actions. At your own operation, choose **Assign Crew** to compare, transfer or recall a manager. Confirm the change to save it.
-
-**Options → Look and screen → Map Key** explains each crest and marker. Crossed flags mean a turf war. A clock in a gang’s color means its crew is moving in. John Dog’s picture marks his jobs: a white ring for one that is waiting, a gold ring for the area you are searching. A white question mark signals a street encounter. Hold **D-pad Down** for nearby sites within one mile. Your route, active objectives and raids remain visible. The pause map keeps all sites.
-
-## Run weed, pills and contraband
-
-Some sites make something you can sell while you play. Open the **Runs** tab, pick a product, pick one of three buyers and choose **Drive it myself** or **Send my crew**.
-
-| Product | Made at |
-|---|---|
-| Weed | Weed grows |
-| Pills | Trap houses and labs |
-| Contraband | Shipping yards, warehouses, boatworks, fishing and cigar sites |
-
-Each site makes about 4 units every 10 minutes. One site holds 20. Extra sites of the same kind and stash houses hold 10 more each. A car takes 20 at a time. If you lose your last site of a kind, its product goes with it.
-
-**Driving it yourself**
-
-1. Drive any car to the site and stop for two seconds.
-2. Follow the route to the buyer. The load stays in the car you put it in. To switch cars, stop the new one right beside it.
-3. Lose any police and deal with anyone waiting for you.
-4. Stop at the buyer. The money reaches BuckMe at 9 AM.
-
-Far buyers and rival ground pay more and are riskier. If the car is destroyed or you go down, that load is gone, but the site stays yours. Calling a run off before the pickup costs nothing.
-
-**Sending crew.** A free recruit takes the load for about half the pay. The page shows the time and the chance of losing it. You never lose the recruit to a run.
-
-**Heat.** Every run raises it and time brings it down. High heat makes ambushes likelier, makes crew lose more loads and can put one or two wanted stars on you during a run. Police are never stronger than GTA makes them.
-
-**Shipments.** Now and then a rival crew hands over a load at a place on your map. Get there within 15 minutes, clear them, walk up and take it. You are then given a buyer. Only their leader is tougher than usual.
-
-**No site yet?** John's supplier lends you 10 crates. He takes $300 from the sale. If you lose the load you still owe him, and it comes out of your next sale.
-
-Turn all of it off with **Drug runs** in Options > Gameplay. Your product and heat are kept.
-
-## Fund and order a raid
-
-In **Crew → Funds**, choose **Add to reserves** to set aside pending BuckMe earnings, or **Withdraw** to put money back into your next BuckMe payout. Use **Up / Down** to choose an amount, then **Review** and **Confirm**. Crew reserves hold up to **$25,000**. Money already paid into your bank stays there.
-
-Once you have an operating site, open a rival family under **Map**, highlight one of its sites and press **Left** to review a raid. You can also choose **Order raid** from the site's actions. The review shows the target, distance, deployment cost and remaining reserves. Back out for free or choose **Send raid** to attack immediately.
-
-Deployment costs **$240–$690** depending on your reserves. Better-funded crews can send reinforcements sooner. You pay once, even if the attack fails. Join the fight within **six minutes** or let your crew handle it. Wait for any planned or active turf war to finish before ordering another.
-
-## Who runs a site
-
-At a site you own, each confirmed guard recognizes you as a friendly when they arrive. They keep their posts. When a rival attacks, they switch to defending the operation. Returning to the site applies the same check to anyone who has just arrived.
-
-**Crew → Roster** lists both kinds of site lead. A foreman is the local who runs an operation until you send someone. They draw no crew wage and use no roster slot. A manager is a recruit you put in charge. They earn Trust and can be transferred or recalled. In **Assignments**, read across each row to see the operation, the person in charge and the income. The blue pin follows your selection. Mint dots show your other operations, including those below the visible list.
-
-## Who you’ll meet
-
-Women make up about one in three new gang members selected by Perpetuity over time. Each fresh post gets its own roll. A trio can have anywhere from zero to three women, and the next group has no quota to make up. Your crew and the unaffiliated gangs draw from their own pools. The eight named rival gangs use their own female models.
-
-The starting leaders, named contract parties and people already in your campaign keep their identities. The game also provides its own residents, so individual locations can look quite different. Women can become rivals, take charge of a site, join your crew or serve as your bodyguard.
-
-## Follow a rival’s money
-
-Rival families can hold up to **$25,000**. Operations bring in money and cost money to maintain. Families also pay to send people into the streets and launch raids. Well-funded rivals can bring their next wave in up to nine seconds sooner. Deals and extortion can turn a profit if they go through.
-
-Check a family’s balance and most recent transaction after a deployment. Interrupt an exchange and see what the gang misses out on. Your own contract rates and crew pay are unchanged.
-
-## Approach a white question mark
-
-Spontaneous encounters are rare, about a quarter as often as in RC20. After a fight, a job or another encounter, nothing new starts for about **two and a half minutes**. A group can appear close by or up to about 100 m away, always out of view. If only one gang is around, that is the gang you meet. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
-
-Travel away from busy sites and contract parties. Slow below about 18 mph and get a clear view within **24 m** to reveal the scene. You can pull over and come back if you pass it at speed. For a **Help** action, get out of your vehicle, close the menu, keep a clear view and hold **L2 / LT** or the **right mouse button**.
-
-| Scene | What to try |
-|---|---|
-| Extortion | Use **Help** within 9 m of the collector before the exchange ends. |
-| Execution | Use **Help** within 10 m of the captive and keep them alive until they escape. |
-| Defection | Use **Help** within 5 m, then stay within 7 m for six seconds. Check **Crew → Recruit** after the encounter. |
-| Wounded survivor | Use **Help** within 3 m. Stay beside them for two seconds. |
-| Deal | Watch the dealer from 3–10 m away for three uninterrupted seconds. Get too close and the buyer may leave. |
-| Informant | Approach on foot within 5 m for a tip about a leader or raid. |
-| Reunion | Get within 8 m in clear view. Wait for recognition, then leave peacefully until you are more than 32 m apart. |
-| Funeral | Stand quietly on foot with the lead mourner in view within 7 m for 20 continuous seconds. |
-| Ambush | Look to either side for a rival’s backup. |
-| Drive-by | Watch the passenger and the rival on the roadside. |
-
-If you kill a family member, the family can hold a wake at its own gathering place. Ask another member **“What is your crew planning?”** to learn where. An imminent raid takes priority. You can also pass within 110 m of the location during the hour after a loss. The family needs at least a minute to gather, a living host and clear ground. The white question mark appears once the group is there, or earlier if someone tips you off.
-
-New street groups wait while you search for a contract target. People in an undiscovered encounter keep their identities hidden until you approach or deliberately interact with them.
-
-Someone you wounded might confront you, set an ambush or come after you in a passing car. A driver needs money and a clear stretch of road. A quiet reunion is rare, and an existing truce or alliance still protects you from that person's revenge.
-
-An encounter can continue after a truce, a rescue or a word of thanks. Moving well away, entering another operation or starting a battle can still end it.
-
-Look under **News** for follow-up stories and **People** for individual histories. **Brief alerts** and **Menu and event sounds** can be switched off separately under **Options → Jobs and alerts**.
-
-## How rivalries start
-
-Someone who defeats you or escapes two separate fights can become a rival. A first escape can also count if you questioned them, both of you drew blood, you wounded them repeatedly, you broke a truce or they lost a friend. An officer with a grudge can lead a reprisal. Discover the encounter to meet your new rival. Driving past an unopened question mark won’t create one.
-
-Routine member and raider deaths stay in **People**. Higher ranks and your assigned crew still get a brief alert with a short click.
-
-## Work a contract
+### Work a contract
 
 John Dog is an anonymous man who watches people who hurt others and get away with it. He picks the names himself, tells you what they did and pays you out of his own pocket. You never learn who he is. His letters tell one story across all 50 jobs, and you still decide what happens when you find someone. You can play every job from your phone and the map without opening the menu. If you do open it, **What to do**, beside the letter in **Contracts**, gives your next step in plain words, and the four steps under the letter show how far along you are. The same step appears on GTA’s objective line for ten seconds whenever it changes, and again when you close the menu from Contracts.
 
@@ -223,7 +171,25 @@ All 50 contracts can use indoor locations once you’re inside. The game must co
 
 If nobody appears, stand near the entrance or outside at street level (nobody waits on a roof) and text John **I can’t find them**. The same button is in his app under **More**, and in **Contracts** as **Retry spawn**. **Easy contract mode** under **Options → Jobs and alerts** shows a crosshair from acceptance.
 
-## When John has half the story
+### Pay and bonuses
+
+The fee depends on how many guards there are, your reputation and how far you are in GTA’s story. It goes up with each chapter, to $25,000 at most. The quoted fee stays fixed once John sends the offer.
+
+Every job has two bonuses, and each one adds about half the fee. Ask John **What pays extra?** to see yours.
+
+| Bonus | How you keep it | How you lose it |
+|---|---|---|
+| Stay unseen | Don’t let the target or guards notice you | Being seen, or starting a talk |
+| Harm nobody else | Hurt only the target | Hurting a guard or bystander. Attackers in a rescue job don’t count |
+| No wanted stars | Stay clear of the police | A wanted star once you are near the target |
+| Finish within 90 seconds of contact | Be quick once the target is there | Taking longer |
+| Identify before the first hit | Find and mark the target before you attack | Shooting first |
+| Watch first | Watch the target unseen for 5 seconds from 18 to 85 m away | Being seen before you have watched |
+| Work alone | Leave your bodyguard at home | Bringing one |
+
+Each bonus you earn also adds a point of reputation, up to 25. Reputation raises later fees a little. Breaking your word to someone you let go costs a point.
+
+### When John has half the story
 
 In five of the 50 jobs, the people around the target aren't bodyguards. They came to kill him. The letter doesn't tell you which jobs, because John doesn't know yet.
 
@@ -235,7 +201,7 @@ If he dies after John's warning, there is no fee and the story goes on without h
 
 You can't talk to these five or lure them away, because the men with them won't leave them alone.
 
-## Watch, follow and lure a target
+### Watch, follow and lure a target
 
 Targets don’t just stand there. They sit, lean, smoke or take a call at spots GTA already has nearby, and move between a few stops. Their guards go with them.
 
@@ -247,7 +213,7 @@ Targets don’t just stand there. They sit, lean, smoke or take a call at spots 
 
 To have targets wait in one place as before, turn off **Options → Jobs and alerts → Target routines**.
 
-## Talk to people
+### Talk to people
 
 Walk up to one of John’s targets, within about 3.5 m, and use the **Talk** prompt. The camera moves behind your shoulder and you pick what to say. Everyone has their own conversation, except the five in [When John has half the story](#when-john-has-half-the-story).
 
@@ -281,9 +247,9 @@ Either way John sends the next name. Let three go, counting a sale as two, and h
 
 **Longer stories.** Two stories run over several game days, one talk at a time: someone is selling your crew’s hours, and a family wants out. In the second you can give your word to leave each other alone. Take one of their places and the deal is off.
 
-**Options → Jobs and alerts** has three switches. **Talk prompts** replaces GTA’s own prompt with a small hint, **Hold to talk** turns off holding the button, and **Conversation camera** leaves the camera where it is. Opening a talk, moving between lines and each kind of answer have their own sound. **Menu and event sounds** turns them off.
+**Options → Jobs and alerts** has two more switches. **Hold to talk** turns off holding the button, and **Conversation camera** leaves the camera where it is. Opening a talk, moving between lines and each kind of answer have their own sound. **Menu and event sounds** turns them off.
 
-### John Dog on your phone
+#### John Dog on your phone
 
 John is a contact on GTA’s phone, and you talk to him in **Messages**. Tap an answer and he writes back a moment later. He never calls. If you call him, he doesn’t pick up and sends a text instead.
 
@@ -324,17 +290,156 @@ Use **A / X / Y** on Xbox, **Cross / Square / Triangle** on PlayStation, or **1 
 
 Turn off **Options → Jobs and alerts → John Dog’s texts and app** to remove him from the phone. His jobs stay on the map. If your version of VISE has no phone support, everything stays in the menu.
 
-### Jobs from other mods
+#### Jobs from other mods
 
 Other installed mods can bring jobs for John to pass on. The letter shows who wants it done and which mod it came from. These jobs take turns with John’s and never use up one of his 50 letters. Turn them off under **Options → Jobs and alerts → Jobs from other mods**. **Compatibility** lists the mods that bring them. If you make mods, the add-on guide shows how. It is **Add-on guide.md** in the ZIP and [docs/ADDONS.md](docs/ADDONS.md) in the source.
 
-### With Real Florida Overhaul
+#### With Real Florida Overhaul
 
 While its place and app names are on, John’s texts, steps, letters and map markers use them too. **Vice City Pawn** becomes **Miami Pawn**, for example, and **BuckMe** becomes **Cash App**. Your saves don’t change.
 
-Contract fees scale with story progress. The quoted fee stays fixed once John sends the offer.
+## Territory
 
-## Bring a bodyguard
+### Read the map
+
+From the **Map** tab, press **Down** to select an owner. From the owner list, choose either route.
+
+- **Enter** opens the family. **Up / Down** cycles through the sites it holds. Check the highlighted site's distance, income and status, then press **Enter** to set GPS. On a controller, use the D-pad and the confirm button.
+- Within a family, press **Right** for the chain of command. **Up / Down** selects an officer. Use **Seek lead** if their location is unknown. **Left** returns to the highlighted site. **Back** returns to the owner list.
+- From the owner list, **Left** moves to the dots on the full map. Choose a dot and press **Enter** to open its site. Press **Enter** again for actions. At your own operation, choose **Assign Crew** to compare, transfer or recall a manager. Confirm the change to save it.
+
+**Options → Look and screen → Map Key** explains each crest and marker. Crossed flags mean a turf war. A clock in a gang’s color means its crew is moving in. John Dog’s picture marks his jobs: a white ring for one that is waiting, a gold ring for the area you are searching. A white question mark signals a street encounter. Hold **D-pad Down** for nearby sites within one mile. Your route, active objectives and raids remain visible. The pause map keeps all sites.
+
+### Take a site
+
+1. **Pick one.** Open **Map**, choose a family and look at its sites. The [site list](#all-38-sites) shows what each one earns and makes. A site that makes something gives you drug runs as well.
+2. **Find the leader.** A mask in the gang’s color marks the site leader once you know who it is. If you don’t, put one of the gang down and question them.
+3. **Take out the leader.** They have four times the usual health and the best aim. Taking out the leader opens the site.
+4. **Clear guards for better odds.** With only the leader down your chance is 50%. Every guard you put down raises it, and clearing everyone makes it certain. Down counts as cleared.
+5. **Finish the site’s own objectives if it has any.** The map shows them with an orange question mark.
+6. **Leave.** Get 185 m away. That decides it.
+7. **Wait a game day.** Your crew moves in and the site starts to pay.
+
+| Guards you cleared, out of four | Your chance |
+|---|---|
+| None | 50% |
+| One | 63% |
+| Two | 75% |
+| Three | 88% |
+| All four | 100% |
+
+If it fails, the family keeps the site but has no leader for a while. **A site without a leader can be taken too.** Put every guard down, at least one of them yourself. The chance starts at 25%, and each guard you put down adds 3 points. Guards you already know by name add more.
+
+**Then look after it.** Make one site your **Home** under **Crew → Assignments**. Home can’t be raided, and its manager builds Trust twice as fast. You can move Home once per game day. If you took a site from a family you had peace with, that peace is over.
+
+### Defend what you hold
+
+**Rivals learn.** Each site you take from a family lets it post one more guard, up to three, when you order a raid on it. This wears off after a few game days. The extra guards are no tougher than the others.
+
+**Scouts.** Before a family raids you, it may send people to watch the site. Take out their leader to delay the raid.
+
+With **Options → Jobs and alerts → Brief alerts** on, a panel shows the owner, leader status and confirmed defenders of a hostile site as soon as there is a fight or its people are alerted. It stays hidden while you only look around. The count can grow as people arrive. After the leader falls, the panel uses the same defender count as your takeover attempt. During a turf war, the panel shows who is standing, down and dead on both sides, and lists pending arrivals separately as **incoming**.
+
+**Someone who is down is out of the fight.** You don’t have to finish people you shot in the legs or knocked out. They count for takeovers and turf wars. Walk up and hold the talk button to question them. One more hit or a kick kills them.
+
+Home can’t be raided, and rivals leave a site alone for about 15 minutes of play after you take it.
+
+Guards and raiders arrive at separate places around a site, away from each other and from you. An ally who gets promoted to lead a rival site ends your alliance.
+
+New attacks on your crew give you five minutes plus 15 seconds per kilometer of travel, up to seven minutes. If you never show up and the attackers win, they now have a 65% chance of taking the site, up from 50%. Home stays protected. Rivals don’t attack a site while you are still standing in the fight you just finished.
+
+If the clock runs out while you’re at a contested site, a **last minute** starts. It ends as soon as one side has nobody standing. After that minute, the site is held if a defender still stands or no raiders are left. Otherwise the campaign settles the fight. Defeating the defending leader preserves your chance to claim the site while the fight continues.
+
+When you leave, the campaign can settle the fight as usual. Surviving defenders keep their identities through a takeover. Results already recorded in your campaign stand.
+
+### Fund and order a raid
+
+In **Crew → Funds**, choose **Add to reserves** to set aside pending BuckMe earnings, or **Withdraw** to put money back into your next BuckMe payout. Use **Up / Down** to choose an amount, then **Review** and **Confirm**. Crew reserves hold up to **$25,000**. Money already paid into your bank stays there.
+
+Once you have an operating site, open a rival family under **Map**, highlight one of its sites and press **Left** to review a raid. You can also choose **Order raid** from the site's actions. The review shows the target, distance, deployment cost and remaining reserves. Back out for free or choose **Send raid** to attack immediately.
+
+Deployment costs **$240–$690** depending on your reserves. Better-funded crews can send reinforcements sooner. You pay once, even if the attack fails. Join the fight within **six minutes** or let your crew handle it. Wait for any planned or active turf war to finish before ordering another.
+
+### Who runs a site
+
+At a site you own, each confirmed guard recognizes you as a friendly when they arrive. They keep their posts. When a rival attacks, they switch to defending the operation. Returning to the site applies the same check to anyone who has just arrived.
+
+**Crew → Roster** lists both kinds of site lead. A foreman is the local who runs an operation until you send someone. They draw no crew wage and use no roster slot. A manager is a recruit you put in charge. They earn Trust and can be transferred or recalled. In **Assignments**, read across each row to see the operation, the person in charge and the income. The blue pin follows your selection. Mint dots show your other operations, including those below the visible list.
+
+### All 38 sites
+
+Sites change hands while you play, so the owner is only where things stand in a new campaign. Income is what a site earns every 10 minutes of play before wages and a manager’s extra. Sites with extra storage let you hold 10 more of each product you make.
+
+| Site | Held by at the start | Income every 10 minutes | Makes | Attackers in a raid |
+|---|---|---|---|---|
+| Illegal Sneaker Trade | San4San | $110 | – | 6 |
+| JanJak's Garage | San4San | $90 | – | 8 |
+| La Perle Trap House | San4San | $105 | Pills | 8 |
+| Parlor Apartments | San4San | $120 | – | 8 |
+| Sound4Sound Studio | San4San | $95 | – | 8 |
+| Nova Auto Junkyard | M7 | $115 | – | 12 |
+| Weed Grow | M7 | $95 | Weed | 10 |
+| Fishing Shacks | Kingfishers | $100 | Contraband | 8 |
+| Manatee Motel | Kingfishers | $80 | – | 8 |
+| Sunrise RV Park | Kingfishers | $95 | – | 12 |
+| Biker Hideout | Final Chapter | $125 | – | 6 |
+| Farm Fix Meth Lab | Final Chapter | $105 | Pills | 10 |
+| Hog Stars Garage | Final Chapter | $85 | – | 6 |
+| Irons Building Supply | Final Chapter | $120 | – | 8 |
+| Brooks Boatworks | Kolt & Associates | $90 | Contraband | 10 |
+| June Warehouse | Kolt & Associates | $125 | Contraband | 6 |
+| Kingpin Bowling | Kolt & Associates | $105 | – | 12 |
+| La Cascara Motel | Kolt & Associates | $85 | – | 12 |
+| Stash House | Kolt & Associates | $120 | Extra storage | 8 |
+| Palmer Fishing Warehouse | La Polilla Negra | $80 | Contraband | 12 |
+| Watson Bay Safehouse | La Polilla Negra | $75 | Extra storage | 10 |
+| Kamar Devon Community Center | PTT Youngin$ | $125 | – | 8 |
+| Southside Trap House | PTT Youngin$ | $75 | Pills | 6 |
+| Casa Guardia | Guardia Brothers | $95 | – | 10 |
+| Saber Shipping Facility | Guardia Brothers | $100 | Contraband | 12 |
+| Saber Shipping Yard | Guardia Brothers | $80 | Contraband | 10 |
+| Carter Mining Boathouse | Other Criminals | $125 | Contraband | 6 |
+| Chatfield Storage & Logistics | Other Criminals | $75 | Extra storage | 8 |
+| Cigar Import Front | Other Criminals | $75 | Contraband | 6 |
+| Exotic Animals Front | Other Criminals | $100 | – | 6 |
+| Gas Station Meth Front | Other Criminals | $90 | Pills | 6 |
+| Industrial Weed Grow | Other Criminals | $110 | Weed | 12 |
+| Leonida Carrier Warehouse | Other Criminals | $85 | Contraband | 8 |
+| Mill Station Radar Base | Other Criminals | $115 | – | 10 |
+| Ocean Beach Lab | Other Criminals | $110 | Pills | 6 |
+| Slator Towing Inc | Other Criminals | $115 | – | 6 |
+| Vespucci Mansion | Other Criminals | $90 | – | 8 |
+| Walker Farm | Other Criminals | $105 | – | 8 |
+
+The first local visit to a new raid allows at least 60 seconds for two waves or 90 seconds for three. Large garrisons can draw extra attackers up to the 12-person limit. An attack already underway keeps the force it committed. The numbers in the table are the planned minimums. Arrivals still depend on clear ground and successful spawns.
+
+## Your crew
+
+### Hire people
+
+Your crew can have up to 12 people, managers included. **Crew → Recruit** lists who is willing to join. There are three ways to get someone on that list:
+
+- **Greet locals** in the street. Named locals who like you can join.
+- **Make peace with gang members.** Leave a reunion peacefully, or agree on a truce.
+- **Help defectors.** Protect one in a street encounter, then check the list.
+
+Hiring costs $50, then $8 per person every 10 minutes. Both come out of what your sites earn, never your own money. With no sites, the fees wait for your first earnings. **Options → Jobs and alerts → Crew wages** turns them off.
+
+### Choose the right person
+
+Everyone has a temperament, and it decides what they are good at.
+
+| Temperament | As a bodyguard | As a manager |
+|---|---|---|
+| Resourceful | Unlimited ammo, no reloads | +$15 income |
+| Loyal | Three times the usual health, up to four with full Trust | +$10 income, +4 defense |
+| Cautious | Takes half damage | +$10 income, +4 defense |
+| Bold | Best accuracy | +$5 income, +8 defense |
+| Hotheaded | Deals double damage | +$5 income, +8 defense |
+
+**Trust** runs from 1 to 5. Each level adds health and aim to a bodyguard, and $1 and one defense point to a manager. Managers earn it over time, and bodyguards earn it by finishing contracts with you. If someone dies, they are gone for good.
+
+### Bring a bodyguard
 
 Under **Crew → Roster**, select a reserve and choose **Manage → Bring as bodyguard**. A mint shield marks your companion. A gold shield with a cross means they are down. Stand within 3.5 m on foot, select their name in **Roster** and choose **First aid**. You get one attempt per call.
 
@@ -348,39 +453,207 @@ Your crew can respond to a nearby attacker while your weapon is holstered. Your 
 
 **Wages.** Hired crew cost a signing fee and wages, paid from what your sites earn and never from your own money. Turn off **Options → Jobs and alerts → Crew wages** and everyone works for free.
 
-## Fight for a site
+## Drug runs
 
-**Rivals learn.** Each site you take from a family lets it post one more guard, up to three, when you order a raid on it. This wears off after a few game days. The extra guards are no tougher than the others.
+### Run weed, pills and contraband
 
-**Scouts.** Before a family raids you, it may send people to watch the site. Take out their leader to delay the raid.
+Some sites make something you can sell while you play. Open the **Runs** tab, pick a product, pick one of three buyers and choose **Drive it myself** or **Send my crew**.
 
-With **Options → Jobs and alerts → Brief alerts** on, a panel shows the owner, leader status and confirmed defenders of a hostile site as soon as there is a fight or its people are alerted. It stays hidden while you only look around. The count can grow as people arrive. After the leader falls, the panel uses the same defender count as your takeover attempt. During a turf war, the panel shows who is standing, down and dead on both sides, and lists pending arrivals separately as **incoming**.
+| Product | Made at |
+|---|---|
+| Weed | Weed grows |
+| Pills | Trap houses and labs |
+| Contraband | Shipping yards, warehouses, boatworks, fishing and cigar sites |
 
-**Someone who is down is out of the fight.** You don’t have to finish people you shot in the legs or knocked out. They count for takeovers and turf wars. Walk up and hold the talk button to question them. One more hit or a kick kills them.
+Each site makes about 4 units every 10 minutes. One site holds 20. Extra sites of the same kind and stash houses hold 10 more each. A car takes 20 at a time. If you lose your last site of a kind, its product goes with it.
 
-**A site without a leader can be taken too.** Put every guard down, at least one of them yourself. The chance starts at 25%, and each guard you put down adds 3 points. Guards you already know by name add more.
+**Driving it yourself**
 
-Guards and raiders arrive at separate places around a site, away from each other and from you. An ally who gets promoted to lead a rival site ends your alliance.
+1. Drive any car to the site and stop for two seconds.
+2. Follow the route to the buyer. The load stays in the car you put it in. To switch cars, stop the new one right beside it.
+3. Lose any police and deal with anyone waiting for you.
+4. Stop at the buyer. The money reaches BuckMe at 9 AM.
 
-New attacks on your crew give you five minutes plus 15 seconds per kilometer of travel, up to seven minutes. If you never show up and the attackers win, they now have a 65% chance of taking the site, up from 50%. Home stays protected. Rivals don’t attack a site while you are still standing in the fight you just finished.
+Far buyers and rival ground pay more and are riskier. If the car is destroyed or you go down, that load is gone, but the site stays yours. Calling a run off before the pickup costs nothing.
 
-If the clock runs out while you’re at a contested site, a **last minute** starts. It ends as soon as one side has nobody standing. After that minute, the site is held if a defender still stands or no raiders are left. Otherwise the campaign settles the fight. Defeating the defending leader preserves your chance to claim the site while the fight continues.
+**Sending crew.** A free recruit takes the load for about half the pay. The page shows the time and the chance of losing it. You never lose the recruit to a run.
 
-When you leave, the campaign can settle the fight as usual. Surviving defenders keep their identities through a takeover. Results already recorded in your campaign stand.
+**Heat.** Every run raises it and time brings it down. High heat makes ambushes likelier, makes crew lose more loads and can put one or two wanted stars on you during a run. Police are never stronger than GTA makes them.
 
-## Raid sizes
+**Shipments.** Now and then a rival crew hands over a load at a place on your map. Get there within 15 minutes, clear them, walk up and take it. You are then given a buyer. Only their leader is tougher than usual.
 
-The first local visit to a new raid allows at least 60 seconds for two waves or 90 seconds for three. Large garrisons can draw extra attackers up to the 12-person limit. An attack already underway keeps the force it committed. These are the planned minimums. Arrivals still depend on clear ground and successful spawns.
+**No site yet?** John's supplier lends you 10 crates. He takes $300 from the sale. If you lose the load you still owe him, and it comes out of your next sale.
 
-| Attackers | Waves | Sites |
+Turn all of it off with **Drug runs** in Options > Gameplay. Your product and heat are kept.
+
+## Rivals and the street
+
+### Who is tougher
+
+Only three kinds of people are stronger than GTA made them:
+
+| Who | Health | Aim and combat skill |
 |---|---|---|
-| 12 | 4 + 4 + 4 | La Cascara Motel, Nova Auto Junkyard, Industrial Weed Grow, Kingpin Bowling, Palmer Fishing Warehouse, Saber Shipping Facility, Sunrise RV Park |
-| 10 | 4 + 3 + 3 | Brooks Boatworks, Casa Guardia, Farm Fix Meth Lab, Mill Station Radar Base, Saber Shipping Yard, Watson Bay Safehouse, Weed Grow |
-| 8 | 4 + 4 | Chatfield Storage & Logistics, Fishing Shacks, Irons Building Supply, JanJak's Garage, Kamar Devon Community Center, La Perle Trap House, Leonida Carrier Warehouse, Manatee Motel, Parlor Apartments, Sound4Sound Studio, Stash House, Vespucci Mansion, Walker Farm |
-| 6 | 3 + 3 | Biker Hideout, Carter Mining Boathouse, Cigar Import Front, Exotic Animals Front, Gas Station Meth Front, Hog Stars Garage, Illegal Sneaker Trade, June Warehouse, Ocean Beach Lab, Slator Towing Inc, Southside Trap House |
+| Contract targets | 2 to 4 times, by rank | Better, by rank |
+| A target's own bodyguards | 2 times | Better |
+| Gang bosses | 4 times | Best |
 
-## Journal
+Your crew keep their own bonuses, listed under **Crew**. Police, bystanders, ordinary gang members, raiders and rivals who remember you fight as GTA made them. Rivals still hold grudges, set ambushes and come looking for you.
+
+### How rivalries start
+
+Someone who defeats you or escapes two separate fights can become a rival. A first escape can also count if you questioned them, both of you drew blood, you wounded them repeatedly, you broke a truce or they lost a friend. An officer with a grudge can lead a reprisal. Discover the encounter to meet your new rival. Driving past an unopened question mark won’t create one.
+
+Routine member and raider deaths stay in **People**. Higher ranks and your assigned crew still get a brief alert with a short click.
+
+### Approach a white question mark
+
+Spontaneous encounters are rare, about a quarter as often as in RC20. After a fight, a job or another encounter, nothing new starts for about **two and a half minutes**. A group can appear close by or up to about 100 m away, always out of view. If only one gang is around, that is the gang you meet. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
+
+Travel away from busy sites and contract parties. Slow below about 18 mph and get a clear view within **24 m** to reveal the scene. You can pull over and come back if you pass it at speed. For a **Help** action, get out of your vehicle, close the menu, keep a clear view and hold **L2 / LT** or the **right mouse button**.
+
+| Scene | What to try |
+|---|---|
+| Extortion | Use **Help** within 9 m of the collector before the exchange ends. |
+| Execution | Use **Help** within 10 m of the captive and keep them alive until they escape. |
+| Defection | Use **Help** within 5 m, then stay within 7 m for six seconds. Check **Crew → Recruit** after the encounter. |
+| Wounded survivor | Use **Help** within 3 m. Stay beside them for two seconds. |
+| Deal | Watch the dealer from 3–10 m away for three uninterrupted seconds. Get too close and the buyer may leave. |
+| Informant | Approach on foot within 5 m for a tip about a leader or raid. |
+| Reunion | Get within 8 m in clear view. Wait for recognition, then leave peacefully until you are more than 32 m apart. |
+| Funeral | Stand quietly on foot with the lead mourner in view within 7 m for 20 continuous seconds. |
+| Ambush | Look to either side for a rival’s backup. |
+| Drive-by | Watch the passenger and the rival on the roadside. |
+
+If you kill a family member, the family can hold a wake at its own gathering place. Ask another member **“What is your crew planning?”** to learn where. An imminent raid takes priority. You can also pass within 110 m of the location during the hour after a loss. The family needs at least a minute to gather, a living host and clear ground. The white question mark appears once the group is there, or earlier if someone tips you off.
+
+New street groups wait while you search for a contract target. People in an undiscovered encounter keep their identities hidden until you approach or deliberately interact with them.
+
+Someone you wounded might confront you, set an ambush or come after you in a passing car. A driver needs money and a clear stretch of road. A quiet reunion is rare, and an existing truce or alliance still protects you from that person's revenge.
+
+An encounter can continue after a truce, a rescue or a word of thanks. Moving well away, entering another operation or starting a battle can still end it.
+
+Look under **News** for follow-up stories and **People** for individual histories. **Brief alerts** and **Menu and event sounds** can be switched off separately under **Options → Jobs and alerts**.
+
+### Follow a rival’s money
+
+Rival families can hold up to **$25,000**. Operations bring in money and cost money to maintain. Families also pay to send people into the streets and launch raids. Well-funded rivals can bring their next wave in up to nine seconds sooner. Deals and extortion can turn a profit if they go through.
+
+Check a family’s balance and most recent transaction after a deployment. Interrupt an exchange and see what the gang misses out on. Your own contract rates and crew pay are unchanged.
+
+### Who you’ll meet
+
+Women make up about one in three new gang members selected by Perpetuity over time. Each fresh post gets its own roll. A trio can have anywhere from zero to three women, and the next group has no quota to make up. Your crew and the unaffiliated gangs draw from their own pools. The eight named rival gangs use their own female models.
+
+The starting leaders, named contract parties and people already in your campaign keep their identities. The game also provides its own residents, so individual locations can look quite different. Women can become rivals, take charge of a site, join your crew or serve as your bodyguard.
+
+### Look someone up
 
 Select a person under **People** to inspect a recorded hit. **Simulated path** lists up to three structures along an estimated bullet path, in order. A chest hit might show upper ribs, left lung and heart. A recorded central impact below the pelvis can register as a groin hit. If the record lacks enough detail, the journal keeps the broader region. The estimate has no effect on health or combat.
 
 Open **People** and select a wildlife encounter. Color variants such as Leonida Wild White Tom now use their species' wireframe, including older English entries. If the game saved only a partial pose, the viewer uses a complete anatomical reference and overlays any recorded hit direction.
+
+## Settings and help
+
+### Make it yours
+
+The tabs run down the left side. Under each name is what is going on there now, such as “A job is waiting” or “0 of 12 hired”. A gold number means something new, and a red timer means a turf war. The top of each page says what the page is for. The solid colored button or row is always what Enter, Cross or A will press.
+
+**Options** opens on seven cards: Gameplay, Look and screen, Jobs and alerts, Controls, Walkthroughs, Compatibility, and About and restart. Each card shows its current setting, and every setting has a short description under its name. **Backspace** or the back button returns to the cards.
+
+**Messages** from the mod appear on the right side of the screen, above the middle, so they stay clear of GTA’s button prompts, texts and calls. Under **Options → Jobs and alerts → Where messages appear**, you can move them to the top center or have them arrive as texts on GTA’s phone.
+
+If your frame rate drops, try **Look and screen → Lighter updates**. The mod then checks people and places five times a second instead of ten.
+
+Pages fade and slide, and the highlight glides from row to row. To have everything change at once, turn off **Look and screen → Menu motion**.
+
+**Theme** offers Sunset, Original, Dark and High contrast, and **Accent color** changes the highlight. Both preview as you choose.
+
+**Arrange your screen** moves everything the mod keeps on screen: messages, your next step, site status, the takeover timer, target health, runs, heat and more.
+
+| Action | Keyboard | Controller |
+|---|---|---|
+| Next item | Tab | LB / RB |
+| Move, or change the size or opacity | Arrow keys, hold to go faster | D-pad or left stick |
+| Switch between moving, size and opacity | Space | X or Square |
+| Hide or show the item | H | Y or Triangle |
+| Reset the item / reset everything | R / Delete | LT / R3 |
+| Save or cancel | Enter / Backspace | A / B or Cross / Circle |
+
+VISE doesn’t give scripts the mouse, so there is no dragging. The theme and layout are shared by all your campaigns.
+
+**Starting over.** Choosing New Game in the pause menu keeps your old campaign. To begin again, load the story you want, open **Options → About and restart → Start a new campaign** and confirm. Then save the game. The old campaign stays with the saves you made before.
+
+**Compatibility** checks your VISE version, whether your campaign can save, the original mod, Real Florida Overhaul, keys that other mods use and the longest pause Extended has caused. A yellow dot marks something to change, and the text beside it says how.
+
+### Choose what runs
+
+Open **Options → Gameplay**. Use Up and Down to highlight a feature and Enter or the controller confirm button to switch it on or off. Each campaign keeps its own choices. Existing campaigns start with every feature enabled.
+
+**Contracts only** keeps John Dog’s letters, searches, targets, guards, bonuses and BuckMe payments. Other automatic activity pauses and only targets get name labels. Turn the preset off to restore your previous choices. Your crew, site ownership and history stay saved.
+
+For a custom setup, leave Contracts only off and choose individual features.
+
+| Setting | What changes when you switch it off |
+|---|---|
+| Hitman contracts | John Dog holds an unanswered offer. You can finish an accepted job. New letters wait until you switch it back on. |
+| Operations | GTA handles the sites. Perpetuity pauses operation spawns, site income, leadership changes, handoffs, takeovers and wars. |
+| Site takeovers | Killing a leader leaves the family in control, and sites without a leader can’t be taken. Existing claims and handoffs can finish. Turf wars can still change ownership. |
+| Gang wars | No new automatic wars, raid tips or crew raid orders. An active battle plays out. |
+| Raids on your crew | Rivals can still attack one another. Your crew gets no new attacks. |
+| Operation income | Your sites pause pay and Trust cycles. Pending payments still arrive. Missed cycles earn no back pay. |
+| Leadership challenges | Veterans stop ousting living leaders. Vacancies can still be filled. |
+| Drug runs | Your sites stop making product and nobody buys. Your product and heat are kept. |
+| Street encounters | Random street scenes end. Contract parties stay in place. |
+| Reprisals, Drive-bys, Funerals | Turn off each type of future encounter separately. Funerals also controls tips and markers for gatherings. |
+| Conversations | You can’t talk to targets or question wounded gang members. The hint and the talk button turn off. |
+| Bystander records | People stops recording new bystanders and wildlife. Characters involved in jobs, crew and encounters still keep their records. |
+| News feed | New stories stop. Earlier reports stay in the archive. |
+| Tougher targets | Contract targets, their bodyguards and gang bosses keep the health, aim and protection GTA gave them. This works with Contracts only too. People you have already met keep their extra health until they leave the area. |
+
+Turning off a parent setting keeps the choices beneath it. Switching off wars, disabling operations or enabling Contracts only cancels scheduled attacks. Switching off raids on your crew cancels only scheduled attacks against you. Finish an active battle or resolve a takeover claim before pausing operations or enabling Contracts only.
+
+### Fix a problem
+
+| What you see | What to do |
+|---|---|
+| The menu doesn’t open | Read the message on screen, which says what the mod is waiting for. The same message is in `vise.log`. If nothing appears at all, set `frame_gen_compat = off` under `[vise]` in `vise.ini` and restart the game. |
+| Not sure the mod is installed in the right place | Run the setup file and choose **5**. It shows what is installed, and for Tequila whether the native PC renderer is on. It changes nothing. |
+| A storage alert from VISE | Close the game, run the setup file and choose **3**. |
+| It worked in an old save but not in a new story | Save once, then load that save. |
+| Another mod opens at the same time | Change the key or buttons under **Options → Controls**, or run the setup file and choose **4**. |
+| The original Perpetuity is installed too | Only one can run. Switch the other one off. |
+| Nobody appears in the search area | Stand near the entrance or outside at street level and text John **I can’t find them**. |
+| John doesn’t text | Check **Options → Jobs and alerts → John Dog’s texts and app**. He also stays quiet while you are wanted, fighting or in the menu. Jobs are always in **Contracts**. |
+| No Talk hint beside a target | Put your weapon away and stand within 3.5 m. Five of the 50 can’t be talked to. |
+| A job is stuck | Text John **I can’t do this one**. The next one comes about two game hours later. |
+| Money hasn’t arrived | BuckMe pays at 9 AM. **Contracts** shows how long that is. |
+| A site you took isn’t paying | Your crew needs a game day to move in. Check whether the site still has objectives to finish. |
+| Low frame rate | Turn on **Look and screen → Lighter updates**, and turn off **Menu motion**. |
+| Something still looks wrong | Look at **Options → Compatibility**. A yellow dot marks something to change. |
+
+**Report a bug.** Close the game and copy `vise.log` from your runner folder before you start it again. It can contain folder names from your PC, so look through it first. Then post in #bug-reports on [Discord](https://discord.gg/AeqJnJYCZU) or use the [feedback form](https://github.com/Bessv2/Perpetuity-Extended/issues/new?template=beta-feedback.yml). Please send problems with Extended to us, not to wShimp.
+
+### Known limits
+
+- Attackers appear near a site instead of driving in.
+- You can’t haggle with drug buyers or have long talks with ordinary locals.
+- You can’t pick outfits for your crew.
+- The lines aren’t voiced.
+
+### Words you will see
+
+| Word | Meaning |
+|---|---|
+| BuckMe | GTA’s money app, where the mod pays you |
+| Contract | One of John Dog’s jobs |
+| Foreman | A local who runs your site until you send a manager |
+| Heat | How much attention your drug runs have drawn |
+| Home | The one site that can’t be raided |
+| Lead | Something you learned that can open new lines in a talk |
+| Manager | A recruit you put in charge of a site |
+| Reserves | Money set aside for your crew under **Crew → Funds** |
+| Runner | The program that starts your modded game, such as Tequila or VODKA |
+| Site or operation | A place a gang can hold and earn from |
+| Trust | How loyal a crew member is, from 1 to 5 |
+| VISE | The script host this mod runs on |

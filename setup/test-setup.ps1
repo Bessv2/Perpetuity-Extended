@@ -112,6 +112,78 @@ Test 'install also fills the native folder that Tequila uses' {
     Check ($code -eq 0 -and (Installed $r) -and (Installed "$r\native")) 'one of the two copies is missing'
     Check ((Text "$r\native\vise.ini") -match 'max_storage_bytes = 1048576' -and (Text "$r\native\vise.ini") -match 'text_label_store_kib = 2048') 'the native vise.ini was not changed'
 }
+# Tequila as its launcher leaves it: the native program, and which renderer is chosen.
+function Tequila($w,$r,$engine,[switch]$Prepared,[switch]$NoProgram) {
+    if (-not $NoProgram) { Put "$r\native\tequila-native.exe" 'not a program' }
+    if ($Prepared) { Put "$r\native\render.pack" 'shaders' }
+    $launch=@{console='series-x'}; if ($engine) { $launch.engine=$engine }
+    Put (Join-Path $w.home 'app.tequila.launcher\launcher-config.json') (@{paths=@{larpExe="$r\tequila.exe"};launch=$launch} | ConvertTo-Json)
+}
+Test 'native mode is recognized and uses the main folder without a VISE of its own' {
+    $w=World; $r=Runner $w; Tequila $w $r 'native' -Prepared
+    Setup $w 'install'
+    Check ($code -eq 0 -and (Installed $r)) "exit code $code"
+    Check ($out -match 'native PC renderer is on' -and $out -match 'loads mods from the main folder') 'did not say so'
+    Check (@(Leftovers "$r\native").Count -eq 0 -and -not (Has "$r\native\vise.ini")) 'made a second copy the game never reads'
+}
+Test 'native mode uses its own folder when VISE is there' {
+    $w=World; $r=Runner $w -Native; Tequila $w $r 'native' -Prepared
+    Setup $w 'install'
+    Check ($code -eq 0 -and (Installed $r) -and (Installed "$r\native")) "exit code $code"
+    Check ($out -match 'loads mods from the native folder') 'named the wrong folder'
+}
+Test 'VISE only in the native folder is enough' {
+    $w=World; $r=Runner $w -Native; Tequila $w $r 'native' -Prepared
+    [IO.File]::Delete("$r\vise_core.dll")
+    Setup $w 'install'
+    Check ($code -eq 0 -and (Installed "$r\native") -and (Text "$r\native\vise.ini") -match '1048576') "exit code $code"
+    Check (@(Leftovers "$r\scripts").Count -eq 0) 'installed where there is no VISE'
+    Setup $w 'key F8'
+    Setup $w 'install'
+    Check ($out -match 'press F8') 'did not read the key from the native folder'
+    Tequila $w $r 'classic'
+    Setup $w 'install'
+    Check ($out -match "won't run in Classic") 'did not warn about Classic'
+}
+Test 'an old VISE in the native folder is refused' {
+    $w=World; $r=Runner $w -Native; $before=Tree $r
+    Put "$r\native\vise-bundle.json" '{"version":"0.9.6"}'; $before=Tree $r
+    Setup $w "install `"$r`""
+    Check ($code -eq 1 -and $out -match '0\.9\.6' -and (Tree $r) -eq $before) "exit code $code"
+}
+Test 'Classic, unknown and unfinished native setups are described as they are' {
+    foreach ($case in @('classic','native PC renderer is off'),@($null,'native PC renderer is off')) {
+        $w=World; $r=Runner $w; Tequila $w $r $case[0]
+        Setup $w 'check'
+        Check ($code -eq 0 -and $out -match $case[1]) "$($case[0]) was not described"
+    }
+    $w=World; $r=Runner $w; Tequila $w $r 'native'
+    Setup $w 'check'
+    Check ($out -match 'renderer is on' -and $out -match 'prepares') 'did not mention the first start'
+    $w=World; $r=Runner $w; Tequila $w $r 'native' -NoProgram
+    Setup $w 'check'
+    Check ($out -match 'tequila-native\.exe is missing') 'did not notice the missing program'
+    # The launcher's choice is about its own runner, not about another copy.
+    $w=World; $r=Runner $w; $other=Runner $w 'other'; Tequila $w $r 'native'
+    Setup $w "check `"$other`""
+    Check ($code -eq 0 -and $out -notmatch 'renderer is on') 'used the choice of another runner'
+}
+Test 'the native folder or program leads to its runner' {
+    foreach ($place in 'native','native\tequila-native.exe') {
+        $w=World; $r=Runner $w; Tequila $w $r 'native' -Prepared
+        Setup $w "install `"$r\$place`""
+        Check ($code -eq 0 -and (Installed $r) -and @(Leftovers "$r\native").Count -eq 0) "$place exit code $code"
+    }
+}
+Test 'check reports the state and changes nothing' {
+    $w=World; $r=Runner $w; Tequila $w $r 'native' -Prepared; $before=Tree $r
+    Setup $w '' @('5','')
+    Check ($code -eq 0 -and $out -match 'VISE 1\.2\.1' -and $out -match 'mod: not installed' -and $out -match 'limits: too low') 'wrong before installing'
+    Check ((Tree $r) -eq $before) 'changed something'
+    Setup $w 'install'; $before=Tree $r
+    Setup $w 'check'
+    Check ($out -match 'mod: 1\.0\.0 RC24' -and $out -match 'limits: at the maximum' -and (Tree $r) -eq $before) 'wrong after installing'
+}
 # Programs close all the time. One that does while setup looks at it has no path any more.
 Test 'a program that closes during the check does not stop setup' {
     $source=[regex]::Match((Text $setup),'(?ms)^function Assert-Free.*?^\}').Value

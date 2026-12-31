@@ -24,6 +24,14 @@ INSTALL WITH THE SETUP FILE
 It copies the mod and sets VISE's three storage limits in vise.ini to their
 maximum. To update, do the same with the newer ZIP.
 
+TEQUILA'S NATIVE PC RENDERER
+
+The setup file tells you whether it is on and which folder the game loads mods
+from. Usually that is the main folder, the same as for Classic. If VISE is also
+in the native folder, setup keeps both copies of the mod the same.
+
+Choose 5 to check all this without changing anything.
+
 INSTALL WITH A MOD MANAGER
 
 1. Add the ZIP in your mod manager.
@@ -116,6 +124,7 @@ SETUP FROM A COMMAND LINE
   Perpetuity-Extended-Setup.cmd install    "C:\Path\To\Runner"
   Perpetuity-Extended-Setup.cmd uninstall  "C:\Path\To\Runner"
   Perpetuity-Extended-Setup.cmd setting    "C:\Path\To\Runner"
+  Perpetuity-Extended-Setup.cmd check      "C:\Path\To\Runner"
   Perpetuity-Extended-Setup.cmd key "F8"   "C:\Path\To\Runner"
 
 Leave the folder out if only one runner on your PC has VISE.
