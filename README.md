@@ -12,7 +12,7 @@ Extended needs only VISE. You don't need the original mod, and Extended never ch
 
 [How to install](INSTALL.txt) | [Player guide](GUIDE.md) | [Features](beta/features-poster.png) | [Roadmap](beta/roadmap-poster.png) | [The original mod](https://github.com/wShimp/Perpetuity)
 
-> **Beta test build.** The changes below pass the simulated tests, but most have not been tested in the game yet. Back up your Story Mode saves and campaigns, and use a separate save slot.
+> **Beta test build.** RC24 has been played in the game on VODKA and Tequila and passes our simulated tests, but we haven't confirmed every feature in the game yet. Back up your Story Mode saves and campaigns, and use a separate save slot.
 
 ## What Extended adds
 

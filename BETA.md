@@ -8,7 +8,7 @@ Perpetuity Extended is a huge improvement package for [Perpetuity](https://githu
 
 See the [features](beta/features-poster.png) and [roadmap](beta/roadmap-poster.png) posters for what comes from Perpetuity and what Extended adds. Both mods are under the MIT license. **Please send problems with this version to us, not to wShimp.**
 
-> **This is a real beta.** It passes our simulated tests, but most of what's new in this version has not been played in the game yet. Expect bugs, and back up your saves first.
+> **This is a real beta.** RC24 has been played in the game on VODKA and Tequila and passes our simulated tests, but we haven't confirmed every feature in the game yet. Expect bugs, and back up your saves first.
 
 ## Download
 
