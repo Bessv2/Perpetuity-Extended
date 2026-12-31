@@ -3080,3 +3080,33 @@ for i,site in ipairs(World.sites) do
 end
 assert(handoffs==38)
 print("PASS 38 pending crew handoffs, original guards friendly, no early staffing and both groups restored")
+
+do -- Hold on somebody ordinary in the street and ask them to join.
+    player.x,player.y,player.z=15000,15000,0
+    advance(8)
+    w.options.recruit=nil w.rep=25 w.pending=1000 w.event=nil w.eventAt=nil w.crew=nil
+    local asked,joined,refused=0,0,0
+    for n=1,12 do
+        local h=string.format("street-stranger%d",n%10)
+        h=(h..string.rep("x",16)):sub(1,16)
+        entities[h]={x=15001.5,y=15000,z=0,model="0x0A1B2C3D4E5F6071",team=5,base=5}
+        target=h held=nil
+        advance(4)
+        held="RMB"
+        local before=#(w.crew or {})
+        local open=false
+        for _=1,30 do advance(1) if table.concat(drawn," "):find("I run a crew",1,true) then open=true break end end
+        if open then
+            asked+=1
+            advance(2,"ENTER") advance(3)
+            if #(w.crew or {})>before then joined+=1 else refused+=1 end
+        end
+        held=nil target=nil
+        advance(12)
+        entities[h]=nil
+        advance(4)
+    end
+    print("asked "..asked.." / joined "..joined.." / refused "..refused)
+    assert(asked>=10 and joined>=6 and joined<=12)
+    print("PASS a stranger can be asked to join with the whole mod running")
+end

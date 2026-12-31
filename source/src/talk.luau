@@ -9,10 +9,10 @@
 --   topic  a question about their gang, answered by the campaign
 --   once   can only be asked once in this talk
 local T={most=6}
-local acts={leave=true,spare=true,bribe=true,finish=true,mercy=true,tell=true,warn=true,rob=true,favor=true,enemy=true,pay=true,lure=true,truce=true,trust=true,credit=true,pact=true}
+local acts={leave=true,spare=true,bribe=true,finish=true,mercy=true,tell=true,warn=true,rob=true,favor=true,enemy=true,pay=true,lure=true,truce=true,trust=true,credit=true,pact=true,join=true}
 local needs={lead=true,rep=true,guard=true,trait=true,known=true,owed=true,topic=true,money=true,mercy=true,pocket=true,tail=true}
 local reasons={tail="You know the routine",lead="From a lead",guard="Your bodyguard is here",rep="They know your name",owed="They owe you",known="You two have met"}
-local words={name=true,deal=true,fee=true,officer=true,tip=true,gang=true,price=true,pocket=true,place=true}
+local words={name=true,deal=true,fee=true,officer=true,tip=true,gang=true,price=true,pocket=true,place=true,odds=true,better=true}
 local function conditions(need)
     local list,no={},false
     for word in (need or ""):gmatch("%S+") do

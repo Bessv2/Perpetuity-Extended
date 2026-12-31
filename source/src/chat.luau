@@ -2,6 +2,7 @@
 -- words and the moment. phone.luau sends them. Nothing here touches the game.
 local T=SmallTalk or require("./smalltalk")
 local gaps={remind=120,pay=20,tip=240,chat=480} -- seconds since the last text
+local calm={remind=300,pay=60,tip=900,chat=1800} -- unless quick mode is on
 local waitFor,stallFor=360,900 -- before he asks about a letter, or about a job
 local function fill(s,v) return (s:gsub("{(%a+)}",v)) end
 local function turn(list,n) return list[n%#list+1] end
@@ -211,8 +212,8 @@ return function(o)
             if #j.bonuses>0 then add("What pays extra?",function() return node(o.steps.extras(j),"paid") end) end
             if o.luring and o.luring() then
                 add("Get them alone",function()
-                    if o.lure() then return node("I'll say I have news. Somewhere quiet, two minutes. One guard at most.","hush") end
-                    return node("Not now. Too many eyes on them. Try again shortly.","later")
+                    if o.lure() then return node("I'll tell them I've got something they'll want to see. Somewhere quiet, two minutes. One guard at most.","hush") end
+                    return node("Not now. There are too many people around. Give it a few minutes and ask me again.","later")
                 end)
             end
             if o.retry and not j.hunt.found and o.near and o.near() then add("I can't find them",function() return lost(j) end) end
@@ -223,6 +224,10 @@ return function(o)
             if (w.pending or 0)>0 then add("When do I get paid?",pay) end
             add("Heard anything?",news)
             add("How are you, John?",hello)
+            if o.prospect and o.prospect(w) then add("Anyone for my crew?",function(w2)
+                local q,_,odds=o.prospect(w2)
+                return if q then C.prospect(w2,q,odds) else node(say(w2,T.prospectNone))
+            end) end
         end
         return list
     end
@@ -276,6 +281,18 @@ return function(o)
         return node(fill(say(w,if mine then T.attack else T.tips.war),{family=o.groups[a.attacker].label,place=site(a.site).label,
             time=clock((a.ends or w.t)-w.t)}),"hush",mark(w,a.site)),mine
     end
+    -- Somebody who could join. The button asks them, and the odds are yours.
+    function C.prospect(w,q,odds)
+        told["prospect/"..q.uid]=true
+        local name={name=q.name}
+        return node({fill(say(w,T.prospect),name),(T.good[q.trait] or T.good.Cautious).." With your name the way it is, I'd say "..odds.."%."},"peek",{
+            {label="Ask them",run=function(w2)
+                local ok,why=o.recruit(w2,q.uid,true)
+                if ok==nil then return node(why) end
+                return node(fill(say(w2,if ok then T.prospectYes else T.prospectNo),name),if ok then "paid" else "later")
+            end},
+            {label="Not this one",run=function(w2) o.recruit(w2,q.uid,false) return node("Fair enough. I had my doubts about the haircut.") end}})
+    end
     function C.radio(w,news) return node(fill(say(w,T.radio),{news=news}),"hush",thanks(w)) end
 
     -- Does he write first? -----------------------------------------------------
@@ -285,6 +302,7 @@ return function(o)
         looked=w.t
         if not at or at>w.t then at=w.t end
         local mode,gone=w.options.chat or "all",w.t-at
+        local gaps=if w.options.quick==false then calm else gaps
         local cash=if mode~="jobs" and gone>=gaps.pay and not quiet() then money(w) else nil
         if cash then return cash end
         if j and j.hunt and j.hunt.found or gone<gaps.remind then return end
@@ -293,6 +311,10 @@ return function(o)
             if quiet() then return end
             nudged[stage]=j.uid
             return node(fill(say(w,if stage=="offer" then T.waiting else T.stalled),{name=j.name}),"later",if stage=="active" then branch(T.stalledAnswers,1) else nil)
+        end
+        if mode~="jobs" and stage~="offer" and o.prospect then
+            local q,_,odds=o.prospect(w)
+            if q and not told["prospect/"..q.uid] and not quiet() then return C.prospect(w,q,odds) end
         end
         if mode=="jobs" or gone<gaps.tip then return end
         if quiet() then return end

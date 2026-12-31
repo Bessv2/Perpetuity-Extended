@@ -176,7 +176,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         w=value or S.new(seed+tonumber(slot:sub(5))*1009)
         if type(w.features)~="table" then w.features=nil end
         if value then S.retireSites(w) end
-        rt.takes=nil rt.arrivals=nil
+        rt.shut=nil
         crewLabel()
         journal.protect=function()
             local keep=S.mentioned(w)
@@ -222,9 +222,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         highWater=w.requestNo
         rt.alertSeq=w.seq
         if w.event then w.event=nil end
-        w.encounterAt=math.min(w.encounterAt,w.t+S.streetDelay(cfg.eventJitter))
+        S.retime(w)
         w.fire=math.min(w.fire,cfg.fireMax)
-        if type(w.nextClash)=="number" then w.nextClash=math.min(w.nextClash,w.t+cfg.clashGap) end
         if recovering==slot then
             notify("Perpetuity Extended restarted","Resumed your saved campaign.",4)
             log("Restart complete / "..slot)
@@ -372,6 +371,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     phone.know({sites=C.sites,groups=C.groups,player=CREW,
         wars=function(d) return enabled(d,"wars") end,raidTime=S.raidTime,raidWait=S.raidWait,land=function(d) return #S.land(d,CREW) end,
         runs=function(d) return if own.runs and enabled(d,"runs") then own.runs else nil end,
+        prospect=function(d) if S.recruit.full(d) then return end return S.recruit.prospect(d) end,
+        recruit=function(d,uid,yes) return S.recruit.answer(d,uid,yes) end,
         gps=function(i)
             if not map.siteGPS(w,i) then return false end
             if not w.options.sites then rt.pin=i rt.leadPin=nil end
@@ -383,6 +384,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end})
     Display.arrange=own.arrange
     own.lines=Lines
+    own.doors=guide.doors({call=call,log=log,notify=notify,player=CREW,shut=function(i) return outside.shut~=nil and outside.shut(i) end})
     own.addons=Own.addons({vise=vise,S=S,sites=C.sites,version="__EXTENDED_VERSION__",log=log,state=function() return if rt.blocked then nil else w end})
     own.tours=Tours({product=function(d) return own.runs and enabled(d,"runs") and own.runs.product(d) end,store=vise.storage,call=call,log=log,notify=notify,sites=C.sites,player=CREW,staged=function() return own.field~=nil and own.field.party()~=nil end,hash=vise.joaat and vise.joaat("DEFAULT_SCRIPTED_CAMERA"),
         keys=function() return "H or hold D-pad Left" end,tab=function() own.tab() end})
@@ -1052,7 +1054,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     local function inCombat(h)
         return call("PED::IS_PED_IN_COMBAT","h,h->b",h,rt.me)==true
     end
-    local function spots(h,limit)
+    -- strict: he has to be looking at you, even up close.
+    local function spots(h,limit,strict)
         if inCombat(h) then return true,true end
         local x,y,z=pos(h)
         if not x or not z or math.abs(z-rt.z)>6 then return false end
@@ -1060,7 +1063,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         local d=math.sqrt(dx*dx+dy*dy)
         if d>limit then return false end
         local fx,fy=call("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",h)
-        if d>2.25 and (not fx or fx*dx+fy*dy<0.62*d) then return false end
+        if (strict or d>2.25) and (not fx or fx*dx+fy*dy<0.62*d) then return false end
         return call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",h,rt.me,true,false)==true
     end
     local function responsible(h)
@@ -1281,11 +1284,13 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end
         return p
     end
+    own.watch=content.watch({call=call,exists=exists,dead=dead,pos=pos,screen=GameKit.world_to_screen})
     local function openSearch()
         return content.search(S,rt,content.huntParty(C,NPC,rt,call,exists,dead,pos,walkable,log,function() return components.features.on(w,"tough") end),
             call,exists,dead,pos,hit,responsible,engage,spots,inCombat,sample,
             content.departure({call=call,exists=exists,dead=dead,pos=pos,street=own.street,wander=function(h,where) NPC.set_ambient_wander(h,where) end}),
-            content.natural({call=call,exists=exists,dead=dead,pos=pos,street=own.street,spots=spots,say=function(...) S.say(...) end,
+            content.natural({call=call,exists=exists,dead=dead,pos=pos,street=own.street,spots=spots,say=function(...) S.say(...) end,see=own.watch.see,
+                speak=function(d,who,role,words) if d.options.alerts then notify(Lines.said(who,role),Lines.quote(words),6) end end,
                 wander=function(h,where) NPC.set_ambient_wander(h,where) end,log=log,
                 pose=function(h,name,ms) return NPC.set_scenario(h,name,{duration_ms=ms,keep_blocking=true})==true end}))
     end
@@ -2047,6 +2052,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if g.dead then return end
         if p.lastState=="Wounded" then g.personal=true end
         if p.killed then g.dead=true g.down=nil g.credit=p.credit==true
+        elseif p.left then g.down=true g.credit=p.credit==true -- ran off, or GTA took them away beside you
         elseif not p.down and cfg.countIncapacitated then
             local down=people.out(p.h,p)
             if down==true and not g.look then g.look=norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",p.h)) end
@@ -2054,19 +2060,26 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end
     end
     -- vacant: nobody is in charge, so everyone has to be out, one of them by you.
-    local function claimSite(s,vacant)
+    -- Someone GTA unloaded while you were elsewhere is neither cleared nor in the way.
+    -- spared: the leader is on the floor, not dead.
+    local function claimSite(s,vacant,spared)
         local guards,seen={},{}
         for _,p in ipairs(rt.actors) do
             local uid=p.identity and p.identity.uid
             if uid and not seen[uid] and uid~=s.uid and p.role~="raider" and p.owner==s.owner then
                 local g={uid=uid,unnamed=p.unnamed}
                 checkGuard(p,g)
-                if vacant and not g.dead and not g.down then return end
+                if vacant and not g.dead and not g.down then
+                    if p.down then continue end
+                    return
+                end
                 table.insert(guards,g)
                 seen[uid]=true
             end
         end
         if S.takedown(w,s.i,s.uid,guards,outside.progress(s.i) or nil) then
+            w.claim.spared=spared or nil
+            log("Takeover open / "..s.center.label.." / "..(if vacant then "no leader" elseif spared then "leader down" else "leader dead").." / "..S.progress(w.claim))
             if s.battle then standDown(s) end
         end
     end
@@ -2084,7 +2097,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         local lostHead,playerKill=false,false
         local front,raider=nil,nil
         local defenders,attackers,resting,foesDown,gone=0,0,0,0,0
-        local headReady=false
+        local headReady,headDown=false,nil
+        local near=distance(rt.x,rt.y,rt.z,s.center)<=cfg.radius
         if not hostile and rt.focus then s.staffed=true end
         local staffing=not hostile and not s.handoff and w.t-s.since>=4
         local detail=not a and (staffing or (watching and contracted(s))) and distance(rt.x,rt.y,rt.z,s.center)<=cfg.spawnRange
@@ -2107,6 +2121,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             end
             if not exists(p.h) then
                 p.down=true
+                p.left=hostile and near and p.role~="raider" and p.role~="head" or nil
                 if p.role=="raider" then gone+=1 end
                 if p.role=="head" and not w.claim then
                     if hostile then notify("Contact lost","No kill confirmed. Leave and return to retry.") end
@@ -2136,12 +2151,15 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             if intruder and killed==false then engage(p,intruder) end
             if killed then mine=mine or responsible(p.h) end
             people.site(s,p,killed,mine)
-            local out=not killed and (a or mine or p.out) and people.out(p.h,p)
+            -- Whoever hurt them: another gang's work counts as much as yours.
+            local out=not killed and (a or hostile or mine or p.out) and people.out(p.h,p)
+            p.left=not killed and not out and p.role~="head" and (hostile or p.role=="raider") and near
+                and people.away(p.h,p,s.center,cfg.radius,a~=nil and a~=false) or nil
             if out and p.owner~=CREW and not own.downTip and enabled(w,"questions") and w.options.alerts then
                 own.downTip=true
                 notify("Down, but not dead","They're out of the fight. Walk up and hold "..padInput.labels().focus.." or right mouse to question them. One more hit finishes them.",9)
             end
-            if out and p.hitAt==w.t and w.t-(p.outAt or w.t)>=.7 and not (ui.talk and ui.talk.h==p.h)
+            if out and not p.upright and p.hitAt==w.t and w.t-(p.outAt or w.t)>=.7 and not (ui.talk and ui.talk.h==p.h)
                 and (call("PED::IS_PED_IN_MELEE_COMBAT","h->b",rt.me)==true or call("PED::IS_PED_SHOOTING","h->b",rt.me)==true) then
                 -- A kick, a stomp or one more shot is the end of it. Bleeding is not.
                 call("ENTITY::SET_ENTITY_HEALTH","h,i32,u64,u64,b,b->",p.h,0,"0x0000000000000000","0x0000000000000000",false,false)
@@ -2165,6 +2183,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 if p.role=="head" then
                     lostHead=true
                     playerKill=mine
+                    if w.claim and w.claim.site==i then w.claim.spared=nil end
                 end
                 if a then
                     if p.role=="raider" then a.defeated+=1 else a.lost+=1 end
@@ -2172,6 +2191,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 end
             elseif out then
                 if p.role=="raider" then foesDown+=1 else resting+=1 end
+                if p.role=="head" then headDown=p end
+            elseif p.left then
+                if p.role=="raider" then gone+=1 elseif a then resting+=1 end
             elseif p.role=="raider" then
                 raider=p attackers+=1
             else
@@ -2180,7 +2202,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 if hostile and not a then
                     local visible,combat=spots(p.h,rangeOfSight)
                     if combat then s.seen=true s.combatUntil=w.t+4 end
-                    if visible then seen=true end
+                    if visible then
+                        seen=true
+                        if not s.alert then own.watch.see(p.h,s.aware/.65,w.t) end
+                    end
                 end
             end
         end
@@ -2262,18 +2287,36 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if lostHead then
             if hostile and playerKill and enabled(w,"claims") then claimSite(s)
             else S.successor(w,i,b.head.uid) end
-        elseif hostile and not cl and enabled(w,"claims") and S.vacantPost(w,i) and s.uid==b.head.uid and not s.battle and not s.handoff
-            and defenders==0 and (resting==0 or cfg.countIncapacitated) and gone==0 and distance(rt.x,rt.y,rt.z,s.center)<=cfg.radius then
-            -- Nobody loaded, or somebody without a record yet, is not a cleared site.
-            local seen=0
-            for _,p in ipairs(rt.actors) do
-                if p.owner==s.owner and p.role~="raider" then
-                    if not p.identity then return end
-                    seen+=1
+            return
+        end
+        -- A place nobody runs, or one whose leader is on the floor, is yours to
+        -- take once nobody is left standing.
+        local vacant=S.vacantPost(w,i) and s.uid==b.head.uid
+        if hostile and not cl and near and not s.battle and not s.handoff and enabled(w,"claims")
+            and (vacant or (headDown and headDown.credit and not contracted(s))) then
+            if defenders>0 or (resting>0 and not cfg.countIncapacitated) then
+                s.clearAt=nil
+                -- Say who is in the way, so a takeover that never opens can be explained.
+                if w.t>=(s.waitingAt or 0) then
+                    s.waitingAt=w.t+15
+                    log("Takeover waiting / "..s.center.label.." / "..defenders.." standing / "..resting.." down / "..table.concat(people.standing.waiting(s.owner),", "))
                 end
+            else
+                s.clearAt=s.clearAt or w.t
+                -- Nobody loaded is not a cleared site. Someone just killed gets a
+                -- moment for their record, but a body without one can't hold it up.
+                local seen,unknown=0,false
+                for _,p in ipairs(rt.actors) do
+                    if p.owner~=s.owner or p.role=="raider" then continue end
+                    if p.identity then seen+=1 elseif not p.down or p.killed then unknown=true end
+                end
+                if not vacant then
+                    if w.t-s.clearAt>=2 then claimSite(s,nil,true) end
+                elseif seen>0 and (not unknown or w.t-s.clearAt>=3) then claimSite(s,true) end
             end
-            if seen>0 then claimSite(s,true) end
-        elseif not leaving and not ui.open and not ui.talk then
+            if w.claim then return end
+        else s.clearAt=nil end
+        if not leaving and not ui.open and not ui.talk then
             content.activity(w,s,rt,NPC,call,exists,dead)
         end
     end
@@ -2482,6 +2525,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                 end
             elseif own.tours.offered() and (pressed("H") or padInput.help(dt)) then
                 if own.tours.accept(w,rt,ui) then ui.changed=true return end
+            elseif own.doors.offered(w) and (pressed("H") or padInput.help(dt)) then
+                if own.doors.pass(w,rt) then return end
             end
             if not enabled(w,"questions") then return end
             local hold=own.focus.tick(w,rt,dt)
@@ -2964,7 +3009,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             v.tags=rt.tags v.contact=rt.contact v.messages=w.options.messages
             v.ask=not own.talks.prompting() and rt.ask
             own.view(v)
-            if not ui.talk then search.view(v) end
+            if not ui.talk and scene then
+                v.takeover=components.siteView.takeover(w,rt,C,S,cfg,distance(rt.x,rt.y,rt.z,scene.center)) or v.takeover
+            end
+            if not ui.talk then own.watch.view(v,w,rt) end
             if not ui.talk then own.field.view(v,w) end
             return v
         end
@@ -3092,7 +3140,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     v.tell={if not j.active then (if w.options.route~=false then "Sets your GPS to the search area." else "Adds it to your jobs.")
                         elseif not kind then "Go back to the game." else "Sets the route and closes the menu.",
                         "Look for a better spot nearby.",
-                        if not j.active then "John checks back in two hours." elseif v.secondary=="Confirm abandon" then "Press again to drop the job." else "Drop the job. You earn nothing."}
+                        if not j.active then "John checks back later." elseif v.secondary=="Confirm abandon" then "Press again to drop the job." else "Drop the job. You earn nothing."}
                 end
             end
             if paused then
@@ -3819,6 +3867,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         S.update(w,delta,x,y,cal or false,fighting,hour and (hour>=21 or hour<5),liveRaid)
         -- Leave the game compound dormant while the population index is still probing.
         if sites and not (outside.independent or (vise.story and not rt.asyncCandidates)) and not rt.noClock then outside.reopen(w,S,rt,cal,cfg.leaveRange) end
+        S.recruit.tick(w)
+        own.doors.tick(w,rt,cfg.radius)
         if not rt.localNews then rt.localNews=content.localNews(S,w,rt,call) end
         if enabled(w,"news") then rt.localNews.sample(cal) end
         enableFilter()
@@ -3857,7 +3907,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if who==nil then who,rt.talkerDown=people.hint() end
         own.talks.prompt(w,who or nil)
         rt.talkable=own.talks.open(w)
-        rt.ask=who and FocusTalk.words({pad=padInput.labels().focus,key=w.options.talkFocus==false and cfg.intelKey or nil,down=rt.talkerDown,
+        rt.ask=who and FocusTalk.words({ask=rt.askWho==who,pad=padInput.labels().focus,key=w.options.talkFocus==false and cfg.intelKey or nil,down=rt.talkerDown,
             armed=call("WEAPON::IS_PED_ARMED","h,i32->b",rt.me,6)==true})
         -- Let go of the button by accident, and the same talk is still there for a moment.
         local held=not who and not ui.open and not ui.talk and not ui.app and not own.tours.running() and own.focus.waiting(w)
@@ -3927,6 +3977,12 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             for i=added,1,-1 do
                 local e=w.feed[i]
                 if not w.options.alerts and e.who~="Ledger" then continue end
+                -- At the calm pace, minor gang news comes one card in ten minutes.
+                -- News keeps it all. What happens where you are is never minor.
+                if S.calm(w) and Notices.isMinor(w,e,C.sites,CREW,C.groups[CREW].label) and not (w.war and rt.scene and rt.scene.i==w.war.site) then
+                    if rt.minorAt and w.t<rt.minorAt and rt.minorAt-w.t<=600 or rt.scene and (rt.scene.battle or rt.scene.alert) or w.claim then continue end
+                    rt.minorAt=w.t+600
+                end
                 if e.letter=="offer" then
                     local j=w.job
                     if not j or j.active then continue end
@@ -3951,7 +4007,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                     notify("Raid tip  /  "..e.who,C.groups[w.plan.attacker].label.." are moving on "..C.sites[w.plan.site].label,8,nil,nil,nil,"Planned")
                 else
                     local words=e.voice and own.lines.crew(e.voice[1],w.seq)
-                    notify(if words then e.voice[2] elseif e.who=="Vacant" then "Handoff" else e.who,e.text,if words then 8 else 6,nil,words and '"'..words..'"')
+                    if words then notify(own.lines.said(e.voice[2],"Crew"),own.lines.quote(words),8,nil,e.text)
+                    else notify(if e.who=="Vacant" then "Handoff" else e.who,e.text,6) end
                 end
             end
         end

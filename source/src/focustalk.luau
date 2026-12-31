@@ -2,12 +2,14 @@
 -- long as you hold it. The one way to talk to anyone. The key never depends on
 -- this, and if GTA won't say who you are focused on, nothing happens.
 local settle=.3 -- a tap stays GTA's own
+local patient=1.2 -- on a stranger, so GTA's own greeting still comes first
 local gunpoint=.8 -- with a weapon out, long enough to shoot first
 local lend=.4 -- to step in or help somebody on the street
 local slack=.1 -- a trigger that flickers has not been let go
 local memory=8 -- seconds to focus again and carry on
--- What the hint says. s: pad (its button), key (if holding is off), down, armed
+-- What the hint says. s: pad (its button), key (if holding is off), down, armed, ask
 local function words(s)
+    if s.ask then return (if s.key then "Press "..s.key else "Keep holding "..s.pad.." or right mouse").." to ask them to join" end
     local verb=if s.down then "question" else "talk"
     local first=if s.down then "They're down. " else ""
     if s.key then return first.."Press "..s.key.." to "..verb end
@@ -21,7 +23,7 @@ local function make(o)
     local call=o.call
     local target=buffer.create(16)
     local wait,open,spent,told=0,0,false,false
-    local paused
+    local paused,last
     -- GTA can report the mouse as a trigger, so the mouse counts first.
     local function button() return if o.key() then "RMB" elseif o.pad() then "LT" else nil end
     local function focused()
@@ -45,6 +47,7 @@ local function make(o)
     -- Every frame without a talk. Returns the held button once per hold, when a talk should open.
     function F.tick(w,rt,dt)
         local b=button()
+        rt.focusHeld=b~=nil
         if not b then wait=0 spent=false return end
         local who=rt.talker
         if spent or not who or w.options.talkFocus==false then return end
@@ -59,8 +62,9 @@ local function make(o)
         end
         local h=if armed==false then focused() else nil
         if h==who then
-            wait+=dt
-            if wait<settle then return end
+            wait=if who==last then wait+dt else dt
+            last=who
+            if wait<(if rt.askWho==who then patient else settle) then return end
             spent=true
             return b
         end

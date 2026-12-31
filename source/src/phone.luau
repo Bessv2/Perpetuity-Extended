@@ -227,7 +227,7 @@ return function(vise,log,o)
     -- The whole job in one text: who, why, where and how much.
     local function offer(j)
         local p,pay=o.about and o.about(j),o.steps.dollars(j.fee)
-        return john((if j.added then "Passing this on for "..j.added.client..". " else "").."Kill "..j.name
+        return john((if j.added then "Passing this on for "..j.added.client..". " else "").."Neutralize "..j.name
             ..(if p then ". "..p.lie.." Look for him at "..j.hunt.label else " at "..j.hunt.label)..". It pays "..pay..".","letter")
     end
     -- His letter comes first, once for each job.
@@ -262,7 +262,7 @@ return function(vise,log,o)
                 if w.retired.said and w.retired.status=="Let go" then asks=chat.letGo((w.retired.deal or 0)>0) end
             elseif was=="offer" and w.retired==old and old.status=="Passed" then
                 table.insert(out,mine(no))
-                table.insert(out,john(if o.lines then o.lines.passed(old.uid) else "I'll check back in two hours.","later"))
+                table.insert(out,john(if o.lines then o.lines.passed(old.uid) else "I'll check back later.","later"))
             else
                 table.insert(out,john(if was=="active" and w.retired and w.retired.status=="Abandoned" then SmallTalk.dropped else "Contract closed.","closed"))
             end
@@ -400,11 +400,12 @@ return function(vise,log,o)
         return stage=="offer" and flush(w) and P.alert(last)
     end
     -- Gang news he would know about. True when his text has told the player, or
-    -- when it can wait: routine news comes a minute apart, and News has it all.
+    -- when it can wait: routine news comes a minute apart (ten without
+    -- quick mode), and News has it all.
     function P.news(w,ui,kind,text)
         if ui.open or ui.talk or w.options.chat=="jobs" or not wanted(w) or not contact or resting then return false end
         local urgent=kind=="war" and w.war~=nil and w.bases[w.war.site].owner==o.player
-        if not urgent and (#outbox>0 or spoke and w.t>=spoke and w.t-spoke<60) then return true end
+        if not urgent and (#outbox>0 or spoke and w.t>=spoke and w.t-spoke<(if w.options.quick==false then 600 else 60)) then return true end
         if open(w) and count>=most-4 then return false end
         local node
         if kind=="war" then node=chat.war(w) else node=chat.radio(w,text) end

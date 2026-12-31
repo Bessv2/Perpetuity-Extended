@@ -58,7 +58,7 @@ return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
     elseif a.n==0 then
         label(if a.operation then "Nobody is free" elseif a.tab==1 then "Nobody to hire yet" elseif a.tab==2 then "No crew yet" elseif a.tab==3 then "No sites yet" else "Nothing here yet",43,226,590,white,face(31,2))
         paragraph(if a.operation then "Hire someone, or recall a manager from another site."
-            elseif a.tab==1 then "Greet locals on the street. The ones who like you show up here, ready to join."
+            elseif a.tab==1 then "Without a weapon, hold aim on anyone in the street to ask them to join. John's prospects show up here."
             elseif a.tab==2 then "People you hire in Recruit are listed here with what they do and what they earn you."
             elseif a.tab==3 then "Take out a site's leader and hold the ground. Then choose who runs it here."
             else "There is nothing to choose right now.",43,274,560,lilac,sm,28,4)

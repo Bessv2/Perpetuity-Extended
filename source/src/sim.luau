@@ -1,5 +1,6 @@
 -- The campaign only knows site indices and persistent people. No game handles go to disk.
 local Known=Known or require("./known")
+local Recruit=Recruit or require("./recruit")
 local Lines=Lines or require("./lines")
 local function campaign(C, cfg)
     local S = {}
@@ -7,8 +8,25 @@ local function campaign(C, cfg)
     local enabled=(if components then components.features else require("./features")).on
     S.enabled=enabled
     -- Only new waits are scaled, never a saved deadline or time already spent.
-    function S.streetDelay(jitter)
-        return (if jitter then cfg.eventGap+jitter else cfg.firstEvent)*(cfg.streetIntervalScale or 1)
+    -- Quick mode is the old pace. Without it the same things come less often.
+    function S.calm(w) return w~=nil and w.options~=nil and w.options.quick==false end
+    local function pace(w,k) return S.calm(w) and cfg.calm and cfg.calm[k] or cfg[k] end
+    function S.streetDelay(w,jitter)
+        return (if jitter then pace(w,"eventGap")+jitter else pace(w,"firstEvent"))*(cfg.streetIntervalScale or 1)
+    end
+    -- After the switch, or a load: a wait already running never gets longer than
+    -- a fresh one, and John's next letter moves with his new rhythm.
+    function S.retime(w)
+        if w.t==0 and w.encounterAt==S.streetDelay() then w.encounterAt=S.streetDelay(w) end
+        w.encounterAt=math.min(w.encounterAt,math.max(w.t+S.streetDelay(w,cfg.eventJitter),if w.t==0 then w.encounterAt else 0))
+        w.warAt=math.min(w.warAt,w.t+math.max(pace(w,"warGap")*1.1,cfg.firstWar))
+        if S.calm(w)==false then w.warAt=math.min(w.warAt,w.t+pace(w,"warGap")) end
+        if type(w.nextClash)=="number" then w.nextClash=math.min(w.nextClash,w.t+pace(w,"clashGap")) end
+        local gap=pace(w,"betweenJobs")
+        if w.offerWorld and w.offerInterval and w.offerInterval~=gap then
+            if w.offerWorld>w.world then w.offerWorld+=gap-w.offerInterval end
+            w.offerInterval=gap
+        end
     end
     function S.loss(w,...)
         if enabled(w,"funerals") then return E.loss(w,...) end
@@ -25,6 +43,7 @@ local function campaign(C, cfg)
     S.city=city
     local crew=(if personnel then personnel.crew else require("./crew"))(C,S)
     S.crew=crew
+    S.recruit=Recruit(S)
     S.gear=if personnel then personnel.gear else require("./gear")
     local tactics=if personnel then personnel.tactics else require("./tactics")
     S.tactics=tactics
@@ -438,7 +457,7 @@ local function campaign(C, cfg)
         local w = {tale=2, version=1, rosterVersion=2, rng=math.floor(math.abs(seed)) % 2147483646 + 1,
             t=0, serial=0, bases={}, families={}, feed={}, seq=0, pending=0, banked=0,
             jobs=0, takes=0, rep=0, offerAt=cfg.firstText, warAt=cfg.firstWar, raidClock=1,
-            encounterAt=S.streetDelay(), lastOffer=0, world=0, relations={}, tension=25,fire=cfg.fireMin}
+            encounterAt=S.streetDelay(nil), lastOffer=0, world=0, relations={}, tension=25,fire=cfg.fireMin}
         for _, id in ipairs(teams) do
             w.families[id]={funds=700, heat=0, loss=0, wins=0, revenge=0,men=18,supply=65}
         end
@@ -583,8 +602,8 @@ local function campaign(C, cfg)
 
     local function nextOffer(w)
         w.offerAt=w.t
-        w.offerInterval=cfg.betweenJobs
-        w.offerWorld=w.world+cfg.betweenJobs
+        w.offerInterval=pace(w,"betweenJobs")
+        w.offerWorld=w.world+w.offerInterval
         w.askedWork=nil
     end
     -- Other mods hear about jobs through this. Without them it does nothing.
@@ -604,7 +623,7 @@ local function campaign(C, cfg)
         if not w.job or (not w.job.active and not enabled(w,"contracts")) then return end
         local j=w.job
         if not j.hunt and not j.active and S.contractChoice and S.live(w,j) then S.contractChoice(w.bases[j.site].head,j.site,"pass") end
-        retire(w, if j.active then "Contract closed." else "I'll check back in two hours.",if j.active then "Abandoned" else "Passed")
+        retire(w, if j.active then "Contract closed." else "I'll check back later.",if j.active then "Abandoned" else "Passed")
     end
     function S.canSpare(w,uid)
         local j=w.job
@@ -943,14 +962,14 @@ local function campaign(C, cfg)
     end
     -- John can be asked for work once between two letters. It brings the next one closer.
     function S.askWork(w)
-        if w.job then return "You still have a name from me." end
-        if not enabled(w,"contracts") then return "Nothing right now." end
+        if w.job then return "You've still got the last name I sent you. One at a time." end
+        if not enabled(w,"contracts") then return "Nothing right now. Enjoy it while it lasts." end
         local left=(w.offerWorld or 0)-w.world
-        if left<=900 then return "Patience. I nearly have a name for you." end
-        if w.askedWork==w.dogSent then return "I heard you the first time. I will write." end
+        if left<=900 then return "Nearly. I'm checking one last thing and then it's yours." end
+        if w.askedWork==w.dogSent then return "I know, I know. I'm still checking. I'd rather be slow than wrong." end
         w.askedWork=w.dogSent
         w.offerWorld=w.world+900
-        return "Give me fifteen minutes. I will find someone who deserves you."
+        return "Give me fifteen minutes. There's a name here, and I think people are getting hurt."
     end
     function S.completeHunt(w,j)
         if not j or not j.active or w.job~=j or not j.hunt then return false end
@@ -978,7 +997,7 @@ local function campaign(C, cfg)
         local chapter=Mail.finish(w,j,0,0,true)
         if not chapter then return false end
         w.retired={name=j.name,site=j.site,hunt=j.hunt,status="Died",
-            said=j.name.." is dead. I gave you his name, so that is mine to carry. There is no fee for this one."}
+            said=j.name.." is dead. I gave you his name, and I was too slow to see what was wrong with it. There's no fee for this one."}
         S.jobEvent("job_closed",j,{reason="lost"})
         w.job=nil w.reply=nil
         nextOffer(w)
@@ -997,7 +1016,7 @@ local function campaign(C, cfg)
         if not war and not plan then return end
         if war then w.war=nil end
         if plan then w.plan=nil end
-        w.warAt=math.max(w.warAt,w.t+cfg.warGap)
+        w.warAt=math.max(w.warAt,w.t+pace(w,"warGap"))
     end
     -- Older saves can contain a confirmed target whose payout used to wait for the takeover.
     function S.resumeTarget(w)
@@ -1011,10 +1030,10 @@ local function campaign(C, cfg)
             w.offerInterval=nil w.offerWorld=nil w.offerAt=w.t
         end
         -- Preserve elapsed game time on upgrades from either previous interval.
-        if w.offerWorld and w.offerInterval~=cfg.betweenJobs then
+        if w.offerWorld and w.offerInterval~=pace(w,"betweenJobs") then
             local prior=tonumber(w.offerInterval) or 4*3600
-            if w.offerWorld>w.world then w.offerWorld=w.offerWorld-prior+cfg.betweenJobs end
-            w.offerInterval=cfg.betweenJobs
+            if w.offerWorld>w.world then w.offerWorld=w.offerWorld-prior+pace(w,"betweenJobs") end
+            w.offerInterval=pace(w,"betweenJobs")
         end
         local cl=w.claim
         if cl and not cl.vacant then targetDown(w,cl.site,cl.uid,false) end
@@ -1039,7 +1058,7 @@ local function campaign(C, cfg)
         if w.seek==b.head.uid then w.seek=nil end
         if S.onDisplaced then S.onDisplaced(i) end
         if old==CREW then crew.lost(w,i) end
-        if w.war and w.war.site==i then w.war=nil w.warAt=w.t+cfg.warGap end
+        if w.war and w.war.site==i then w.war=nil w.warAt=w.t+pace(w,"warGap") end
         local before={}
         if old~=CREW then
             for _,k in ipairs(S.land(w,old)) do before[k]=naturalRank(w,k) end
@@ -1119,7 +1138,7 @@ local function campaign(C, cfg)
         local b=w.bases[i]
         if b.vacantUntil or b.head.due or b.head.uid~=uid then return end
         if w.claim and w.claim.site==i then return end
-        if w.war and w.war.site==i then w.war=nil w.warAt=w.t+cfg.warGap end
+        if w.war and w.war.site==i then w.war=nil w.warAt=w.t+pace(w,"warGap") end
         if S.retireRival then S.retireRival(b.head) end
         city.track(w,i)
         b.head=emptyPost(w,i)
@@ -1200,9 +1219,10 @@ local function campaign(C, cfg)
         end
         if w.claim and w.claim.site==i then
             local uid=w.claim.uid
+            local spared=w.claim.spared
             cleanExit(w,i,false)
             w.claim=nil
-            S.successor(w,i,uid)
+            if not spared then S.successor(w,i,uid) end
         end
         if w.job and w.job.active and w.job.site==i then
             local j=w.job
@@ -1262,7 +1282,7 @@ local function campaign(C, cfg)
             end
             if not credited then return false end
         end
-        if w.war and w.war.site==i then w.war=nil w.warAt=w.t+cfg.warGap end
+        if w.war and w.war.site==i then w.war=nil w.warAt=w.t+pace(w,"warGap") end
         w.claim={site=i,uid=uid,tasks=tasks,vacant=vacant or nil}
         if guards and #guards>0 then
             w.claim.guards=guards
@@ -1378,10 +1398,14 @@ local function campaign(C, cfg)
             S.say(w,"Claim pending",C.sites[i].label.."   /   Finish site objectives ("..b.tasks..") to start the handoff.")
             return true,true
         elseif won then
+            local head=cl.spared and b.head
+            local owner=b.owner
             if not transfer(w,i,CREW,cl.uid,"Takeover",cl.vacant) then return end
+            if head then displaced(w,i,head,owner) end
         else
-            if not cl.vacant then S.successor(w,i,cl.uid) end
-            S.say(w,"Takeover failed",C.groups[b.owner].label.." kept "..C.sites[i].label..". Leadership is vacant.",i)
+            -- A leader who was only on the floor is still the leader.
+            if not cl.vacant and not cl.spared then S.successor(w,i,cl.uid) end
+            S.say(w,"Takeover failed",C.groups[b.owner].label.." kept "..C.sites[i].label..(if cl.spared then ". "..spoken(b.head).." survived." else ". Leadership is vacant."),i)
         end
         S.news(w,"Takeover",C.sites[i].label.."   /   "..S.progress(cl)..(if won then "   /   Secured" else "   /   Repelled"))
         return true,won
@@ -1391,7 +1415,7 @@ local function campaign(C, cfg)
     -- One thing at a time. The runtime calls rest while you are busy, so the
     -- quiet starts when you are done. Never saved: loading a game is a rest.
     local quiet=setmetatable({},{__mode="k"})
-    function S.rest(w,seconds) quiet[w]=math.max(quiet[w] or 0,w.t+(seconds or cfg.breather or 0)) end
+    function S.rest(w,seconds) quiet[w]=math.max(quiet[w] or 0,w.t+(seconds or pace(w,"breather") or 0)) end
     function S.resting(w) return w.t<(quiet[w] or 0) end
     -- A lead names a whole hour on GTA's calendar. The battle itself uses
     -- playable time so a hospital stay cannot simulate a backlog of fights.
@@ -1449,7 +1473,7 @@ local function campaign(C, cfg)
     function S.contest(w,source,x,y)
         if not enabled(w,"wars") then return end
         if w.war or w.plan then clearHomeRaid(w) return end
-        if not source then w.warAt=w.t+cfg.warGap end
+        if not source then w.warAt=w.t+pace(w,"warGap") end
         local options={}
         for _,id in ipairs(teams) do
             local f=w.families[id]
@@ -1646,7 +1670,7 @@ local function campaign(C, cfg)
             (w.job and w.job.active and w.job.site==i) or (w.claim and w.claim.site==i) then
             w.plan=nil
             S.say(w,"Orders","The raid was called off. The situation changed.")
-            w.warAt=w.t+cfg.warGap
+            w.warAt=w.t+pace(w,"warGap")
         elseif (w.lastCalendar or w.world)>=plan.at and not w.war
             and (not S.resting(w) or (w.lastCalendar or w.world)>=plan.at+3*3600) then
             S.rest(w,60)
@@ -1669,8 +1693,8 @@ local function campaign(C, cfg)
         local a=w.war
         if not a then return end
         w.war=nil
-        local spread=math.floor(cfg.warGap/10)
-        w.warAt=w.t+cfg.warGap+pick(w,2*spread+1)-spread-1
+        local spread=math.floor(pace(w,"warGap")/10)
+        w.warAt=w.t+pace(w,"warGap")+pick(w,2*spread+1)-spread-1
         local b=w.bases[a.site]
         if b.head.uid~=a.uid then return end
         local f=w.families[a.attacker]
@@ -1856,8 +1880,8 @@ local function campaign(C, cfg)
     -- tension or consumes a memorial. Site streaming can still cancel a cast.
     local function discovered(w,e)
         local kind=e.kind
-        if kind=="Skirmish" or kind=="DriveBy" then w.nextClash=w.t+cfg.clashGap end
-        w.encounterAt=w.t+S.streetDelay(e.delay)
+        if kind=="Skirmish" or kind=="DriveBy" then w.nextClash=w.t+pace(w,"clashGap") end
+        w.encounterAt=w.t+S.streetDelay(w,e.delay)
         w.tension=cfg.afterEvent
         w.fire=e.threshold
         E.commit(w,e)
@@ -2049,7 +2073,7 @@ local function campaign(C, cfg)
                 w.event.ends=w.t+math.max(cfg.eventTime,150)
                 -- Passing up a visible marker still spaces out the next offer.
                 -- No tension, rivalry or memorial is consumed until discovery.
-                w.encounterAt=w.t+S.streetDelay(w.event.delay)
+                w.encounterAt=w.t+S.streetDelay(w,w.event.delay)
             else
                 discovered(w,w.event)
                 S.arrive(w,w.event)
@@ -2071,7 +2095,7 @@ local function campaign(C, cfg)
     function S.intrigue(w,x,y)
         if not w.nextIntrigue then w.nextIntrigue=w.world+43200 return end
         if w.world<w.nextIntrigue or w.claim or w.war or w.event then return end
-        w.nextIntrigue=w.world+43200
+        w.nextIntrigue=w.world+(if S.calm(w) then 86400 else 43200)
         if pick(w,100)>27 then return end
         local start=pick(w,#w.bases)
         for offset=0,#w.bases-1 do
@@ -2128,7 +2152,7 @@ local function campaign(C, cfg)
         end
         if not w.raidClock then
             w.raidClock=1
-            if not w.war then w.warAt=w.t+cfg.warGap end
+            if not w.war then w.warAt=w.t+pace(w,"warGap") end
         end
         if not enabled(w,"wars") and not w.war then w.warAt+=dt end
         if w.plan and not w.plan.at then

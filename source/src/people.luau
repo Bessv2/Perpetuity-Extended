@@ -1,4 +1,5 @@
 local StreetTalk=StreetTalk or require("./talkstreet")
+local Standing=Standing or require("./standing")
 -- Campaign identities for roster posts. Incidental encounters only follow the current entity.
 local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRole,norm,range,NPC)
     local P={poses={}}
@@ -127,6 +128,8 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     local reactions=Reactions(w)
     P.downed=reports.downed
     P.out=reports.out
+    P.standing=Standing(w,rt,call,pos)
+    P.away=P.standing.away
     S.stillHere=function(id)
         if S.guard and S.guard.active()==id then return true end
         if pending[id] then return true end
@@ -1294,9 +1297,36 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         return t
     end
     function P.open(t) talks.open(t) end
+    -- Somebody ordinary: no gang, no badge, no part in a scene or the story.
+    function P.stranger(h)
+        if h==zero or not P.subject(h) or managed(h) or dead(h)~=false or call("PED::_IS_PED_A_COP","h->b",h)==true then return end
+        local model=norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))
+        local known=affiliation(h,model)
+        if model=="" or known and known.owner~="Civilian" then return end
+        for _,a in ipairs(rt.actors) do if a.h==h then return end end
+        local a=transient[h]
+        if not a or a.model~=model then a=encounter(h,"Civilian",model) end
+        local p=a.identity
+        if a.owner~="Civilian" or a.nativeName or a.post or a.down or a.injured or a.lastState=="Dead"
+            or S.hostile(p.uid) or S.crew.find(w,p.uid) or w.job and w.job.uid==p.uid then return end
+        -- GTA doesn't name everyone. They tell you when you ask.
+        if p.name=="Stranger" or p.name=="Club dancer" then
+            p.name=S.identity(w,"Civilian",nil,call("PED::IS_PED_MALE","h->b",h)).name
+            a.nameAt=nil
+        end
+        a.h=h a.t=w.t
+        return a
+    end
     function P.reply(t,gamepad) return talks.choose(t,gamepad) end
     talks=StreetTalk({S=S,w=w,memory=memory,history=function(uid,write) return journal:detail(uid,write) end,
         line=function(owner) return reactions.line("guarded",owner) end,place=function(i) return C.sites[i].label end,
+        join=function(t,paid)
+            local p=t.actor.identity
+            local r={uid=p.uid,name=p.name,female=p.female,owner="Civilian",role="Local",status="Met",site=0}
+            local ok,why=S.recruit.ask(w,r,{met=t.met,paid=paid})
+            if ok==false then record(p,"Civilian","Local",0,"Seen",t.h) end
+            return ok,why
+        end,
         canSpare=function(t) return P.canSpare(t) end,spared=function(t) P.spared(t) end})
     -- GTA VI eAcquaintanceType is directional. Zero means no relationship.
     local relations={[0]="No relation","Respects you","Likes you","Ignores you","Dislikes you","Hates you"}

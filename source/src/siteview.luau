@@ -191,7 +191,7 @@ function M.raidCounts(war,s,actors)
         if p.owner~=(if foe then war.attacker else s.owner) or (p.down and not p.killed) then continue end
         local side=if foe then "foes" else "own"
         if p.killed then c[side.."Dead"]+=1
-        elseif p.prone or p.out then c[side.."Down"]+=1
+        elseif p.prone or p.out or p.left then c[side.."Down"]+=1
         elseif foe then attackers+=1
         else defenders+=1 end
     end
@@ -233,6 +233,7 @@ function M.card(w,rt,C,S,cfg,d)
         local uid=if p.role=="head" then s.uid elseif p.identity then p.identity.uid else nil
         if not uid or guards[uid] then continue end
         if p.role=="head" then leader=if p.killed then "down" elseif p.down then nil elseif p.out or (war and p.prone) then "wounded" else "active" end
+        if p.left then guards[uid]=true continue end
         if (p.prone or p.out) and not (p.down or p.killed) and cfg.countIncapacitated then
             guards[uid]=true fallen+=1
             if p.role~="head" then continue end
@@ -260,6 +261,67 @@ function M.card(w,rt,C,S,cfg,d)
         if fallen>0 then info.down=fallen end
     end
     return info
+end
+
+-- The line at the top of the screen: can this place be taken, what is still in
+-- the way, and what to do next. The same facts the takeover rules use.
+function M.takeover(w,rt,C,S,cfg,d)
+    local s=rt.scene
+    if not s or not s.i or w.options.alerts==false then return end
+    local b=w.bases[s.i]
+    local claim=w.claim
+    local mine=claim and claim.site==s.i
+    local war=w.war and w.war.site==s.i and w.war
+    local place=s.center.label
+    if mine then
+        if claim.tasks and not claim.vacant then
+            return {kind="Takeover",title="Takeover on hold",text="Finish GTA's objectives here first: "..claim.tasks}
+        end
+        local odds,n,total=S.odds(claim)
+        local left=math.max(0,math.ceil(cfg.exitRange-d))
+        return {kind="Takeover",open=true,title="Takeover "..odds.."%",text=(if total>1 then n.." of "..total.." cleared. " else "").."Leave the area: "..left.." m to go"}
+    end
+    if s.owner==C.player or b.owner==C.player or b.owner=="Vacant" or b.vacantUntil or s.handoff or b.owner~=s.owner then return end
+    if d>cfg.radius+(if s.bannerInside then 18 else 0) then s.bannerInside=nil return end
+    s.bannerInside=true
+    local function no(why,never) return {kind="Takeover",title=if never then "No takeover here" else "No takeover yet",text=why} end
+    if not S.enabled(w,"claims") then return no("Site takeovers are off in Gameplay",true) end
+    if war then
+        local n=math.max(0,math.ceil(war.ends-w.t))
+        return {kind="War",open=war.playerClaim,title="Turf war",time=string.format("%d:%02d",math.floor(n/60),n%60),
+            text=if war.playerClaim then "You got the leader. Yours to take after the fight" else "No takeover until the fight ends"}
+    end
+    if claim then return no("Finish the one at "..C.sites[claim.site].label.." first") end
+    if b.tasks then return no("Finish GTA's objectives here first: "..b.tasks) end
+    local standing,seen,nearest,head=0,0,nil,nil
+    for _,p in ipairs(rt.actors) do
+        if p.owner~=s.owner or p.role=="raider" then continue end
+        if p.role=="head" then if not p.down or p.killed then head=p end continue end
+        seen+=1
+        if p.down or p.killed or p.left or (p.out and cfg.countIncapacitated) then continue end
+        standing+=1
+        if p.px and rt.x then
+            local q=math.sqrt((p.px-rt.x)^2+(p.py-rt.y)^2)
+            nearest=math.min(nearest or q,q)
+        end
+    end
+    local function yes(text) return {kind="Takeover",open=true,title="Takeover available",text=text} end
+    local remaining=standing.." left to clear"..(if nearest then ", nearest "..math.floor(nearest).." m" else "")
+    if S.vacantPost(w,s.i) then
+        if standing>0 then return yes("No leader. "..remaining) end
+        return yes(if seen>0 then "No leader. Put one down yourself to claim it" else "No leader. Clear everyone who works here")
+    end
+    if b.head.due then return no("A new leader is on the way") end
+    if not head then return no(if rt.failed then "The leader got away. Leave and come back" else "The leader isn't here right now") end
+    if head.out and cfg.countIncapacitated and not head.killed then
+        -- The rules want the leader dead when they are your job, or when somebody else put them down.
+        local j=w.job
+        if j and j.active and j.site==s.i and j.uid==s.uid then return yes("Leader down. They're your job, so finish it to claim the site") end
+        if not head.credit then return yes("Leader down, but not by you. Finish it to claim the site") end
+        return yes(if standing>0 then "Leader down. "..remaining else "Leader down. Stay close to claim it")
+    end
+    local who=if S.located(w,s.i) then S.displayName(b.head) else "their "..S.rank(w,s.i):lower()
+    return yes("Take out "..who..(if standing>0 then "   /   "..standing..(if standing==1 then " guard" else " guards") else ""))
 end
 
 function M.draw(info,face,width,rect,dot,line,label,emblems,colors,night,white,body,mint,red,gold)

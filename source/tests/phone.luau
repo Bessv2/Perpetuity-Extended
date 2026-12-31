@@ -16,7 +16,7 @@ local function same(got,want)
     if type(got)=="table" then got=table.concat(got," | ") end
     if got~=want then error("expected "..tostring(want).."\n     got "..tostring(got),2) end
 end
-local OFFER="Kill Len Massey at Status Auto Imports. It pays $1,250."
+local OFFER="Neutralize Len Massey at Status Auto Imports. It pays $1,250."
 local GO="Go to Status Auto Imports and search the area."
 local function setup(change)
     local f={logs={},answers={}}
@@ -117,7 +117,7 @@ local function complete(change)
     f.kill=function() kill() f.w.reply.chapter=1 end
     return f
 end
-local JOB="Kill Len Massey. He signs loans in their names. Look for him at Status Auto Imports. It pays $1,250."
+local JOB="Neutralize Len Massey. He signs loans in their names. Look for him at Status Auto Imports. It pays $1,250."
 test("a whole job can be played from the conversation",function()
     local f=complete() assert(f.offer()) f.run()
     same(f.chat(),"You don't know me. I know you. I watch people. The first name is below. | "..JOB)
@@ -144,7 +144,7 @@ test("his letter comes once, and a full conversation goes without it",function()
     assert(f.john.offer(f.w,f.rt,f.ui)) f.run() local n=0 for _,s in ipairs(f.chat()) do if s:find("You don't know me",1,true) then n+=1 end end same(n,1) same(f.last(),JOB)
     -- Another mod's job brings its own letter.
     f=complete() f.about=nil f.w.job=f.make() f.w.job.added={client="Mara",letter="First line.\nSecond line."} f.run()
-    same(f.chat(),"First line. Second line. | Passing this on for Mara. Kill Len Massey at Status Auto Imports. It pays $1,250.")
+    same(f.chat(),"First line. Second line. | Passing this on for Mara. Neutralize Len Massey at Status Auto Imports. It pays $1,250.")
 end)
 test("gang news comes from John, and only when he can tell you",function()
     local f=complete() f.w.options.chat="all" f.run() f.w.war={site=1,uid=1,attacker="m7",ends=f.w.t+240}
@@ -203,7 +203,7 @@ end)
 test("Not now passes and leaves the everyday answers",function()
     local f=setup() f.offer() f.run() f.pick("Not now")
     same(f.answers,"7 no") assert(not f.w.job)
-    same(f.chat(),OFFER.." | me: Not now | I understand. Two hours, then. I'm not going anywhere.")
+    same(f.chat(),OFFER.." | me: Not now | I understand. It'll keep until later. I'll be here.")
     same(f.replies(),FREE)
 end)
 
@@ -237,7 +237,7 @@ test("answering in the F3 menu updates the phone",function()
     local f=setup() f.offer() f.run() f.accept() f.run(6)
     same(#f.chat(),3) same(f.chat()[2],"me: I'll do it") taken(f) same(f.replies(),WORKING)
     f=setup() f.offer() f.run() f.pass() f.run(6)
-    same(f.chat(),OFFER.." | me: Not now | I understand. Two hours, then. I'm not going anywhere.") same(f.replies(),FREE)
+    same(f.chat(),OFFER.." | me: Not now | I understand. It'll keep until later. I'll be here.") same(f.replies(),FREE)
     same(#f.answers,0)
 end)
 
@@ -255,7 +255,7 @@ test("you tell him it's done, and he answers",function()
 end)
 test("the second answer fits what happened",function()
     local f=killed({clean=true}) same(f.replies(),"It's done | It's done. Somebody saw me.")
-    f.pick("It's done. Somebody saw me.") same(f.last(1),"I have the camera on that street. The witness is another matter. Stay away for a while.") same(f.last(),PAID)
+    f.pick("It's done. Somebody saw me.") same(f.last(1),"I can do something about the camera on that street. I can't do anything about a person. Stay away for a while.") same(f.last(),PAID)
     f=killed({quiet=true}) same(f.replies(),"It's done | It's done. It got messy.")
     -- Nothing is known about how it went: only the plain answer.
     f=killed() same(f.replies(),"It's done")
@@ -477,7 +477,7 @@ end)
 test("texts use the names on the player's map",function()
     local f=setup() f.words=function(s) return (s:gsub("Status Auto Imports","Miami Imports"):gsub("BuckMe","Cash App")) end
     f.offer() f.run() f.pick("I'll do it") f.kill() f.run() f.pick("It's done")
-    same(f.chat()[1],"Kill Len Massey at Miami Imports. It pays $1,250.")
+    same(f.chat()[1],"Neutralize Len Massey at Miami Imports. It pays $1,250.")
     assert(f.chat()[3]:find("Go to Miami Imports and search the area.",1,true))
     same(f.chat()[5],"Job done. Get clear. $1,250 arrives in Cash App at 9 AM.")
     same(f.phone.notices[1].text,f.chat()[1])

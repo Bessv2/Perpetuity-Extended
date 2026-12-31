@@ -117,6 +117,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         R.depart(w)
     end
     function R.tick(w,people,dt,open,talk)
+        rt.follow=nil
         if current and current.untilTime and w.t>=current.untilTime then R.clear() return end
         local j=current and current.ended and current.job or w.job
         local g=party.tick(w,j,dt)
@@ -146,6 +147,7 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
         g.scan=g.scan or 0
         local twist=secret(j)
         if twist and not g.skip then g.skip={} end
+        g.plain=twist~=nil -- there is more to this one than where he goes
         if g.saved then
             -- He is walking home. Whoever is on the ground stays out of it.
             for _,a in ipairs(g.actors) do people.search(a,dead(a.h),false,j) end
@@ -253,10 +255,9 @@ return function(S,rt,party,call,exists,dead,pos,hit,responsible,engage,spots,inC
     function R.actor(h)
         for _,a in ipairs(current and current.actors or {}) do if a.h==h then return a end end
     end
-    function R.view(v) if natural and current and not current.ended then natural.view(v,current) end end
     function R.lureable(w)
         local g=current
-        return natural~=nil and g~=nil and g.job==w.job and not g.hunt.twist and w.job.hunt.found==true and natural.can(g,w,rt)
+        return natural~=nil and g~=nil and g.job==w.job and not g.hunt.twist and w.job.hunt.found==true and not secret(w.job) and natural.can(g,w,rt)
     end
     function R.lure(w) return R.lureable(w) and natural.lure(current,w,rt) end
     -- True while the routine decides what he does next.

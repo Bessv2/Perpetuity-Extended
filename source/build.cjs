@@ -1,7 +1,7 @@
 // Edit correspondence directly in src/dispatches.luau.
 const fs=require("node:fs"),path=require("node:path");
 // The original release this fork is based on, then our own version.
-const buildVersion="0.5.16",extendedVersion="1.0.0 RC24";
+const buildVersion="0.5.16",extendedVersion="1.0.0 RC26";
 const base=path.resolve(__dirname,'release/Extended');
 const read=file=>fs.readFileSync(path.join(__dirname,'src',file+'.luau'),'utf8').replace(/^\uFEFF/,'').trim();
 // Reuse the display strings of the local VISE menu (MIT, see NOTICES.txt).
@@ -50,8 +50,8 @@ const files=[
   // Walkthroughs of the jobs, the menu, territory, runs and the crew.
   {name:'tours',loads:{Look:'look'},names:{Theme:'Look.theme'},sections:{Shots:'tourshots',Tours:'tours',TourView:'tourview'},gives:{tours:'Tours',tourView:'TourView'}},
   // Conversations: how a scene runs, what it teaches you and every written scene.
-  {name:'talks',loads:{Look:'look'},names:{Theme:'Look.theme'},sections:{Known:'known',Talk:'talk',Book:'leadbook',Scenes:'scenestreet',Scenes2:'scenecircle',Circle:'talkcircle',Second:'scenetargets2',Third:'scenetargets3',Fourth:'scenetargets4',Fifth:'scenetargets5',Targets:'scenetargets',Street:'talkstreet',Field:'talkfield',View:'talkview',Leads:'leadview',Focus:'focustalk'},
-    gives:{known:'Known',talk:'Talk',book:'Book',street:'Street',targets:'Targets',field:'Field',view:'View',leads:'Leads',focus:'Focus'}},
+  {name:'talks',loads:{Look:'look'},names:{Theme:'Look.theme'},sections:{Known:'known',Recruit:'recruit',Talk:'talk',Book:'leadbook',Scenes:'scenestreet',Scenes2:'scenecircle',Asks:'scenerecruit',Circle:'talkcircle',Second:'scenetargets2',Third:'scenetargets3',Fourth:'scenetargets4',Fifth:'scenetargets5',Targets:'scenetargets',Street:'talkstreet',Field:'talkfield',View:'talkview',Leads:'leadview',Focus:'focustalk'},
+    gives:{known:'Known',recruit:'Recruit',talk:'Talk',book:'Book',street:'Street',targets:'Targets',field:'Field',view:'View',leads:'Leads',focus:'Focus'}},
   {name:'figure',sections:{Figure:'figure'},gives:{figure:'Figure'}},
   {name:'crew',loads:{Drawn:'figure',Look:'look',Said:'dialog'},names:{Lines:'Said.lines',Figure:'Drawn.figure',Theme:'Look.theme'},
     sections:{Economy:'economy',World:'catalog',Districts:'districts',Tips:'tips',Venues:'venues',ScenePlay:'sceneplay',DriveBy:'driveby',Memorials:'memorials',
@@ -61,7 +61,7 @@ const files=[
   {name:'places',sections:{Species:'species',Ambient:'ambient',Anchors:'anchors',Residents:'residents',Deployment:'deployment',Workers:'workers',Kennels:'kennels',LocalSpawns:'localspawns',Neighborhoods:'neighborhoods'},
     gives:{species:'Species',ambient:'Ambient',deployment:'Deployment',localSpawns:'LocalSpawns',neighborhoods:'Neighborhoods'}},
   {name:'people',loads:{Drawn:'figure',Places:'places',Look:'look',Talks:'talks'},names:{StreetTalk:'Talks.street',Figure:'Drawn.figure',Theme:'Look.theme',Species:'Places.species',Ambient:'Places.ambient'},
-    sections:{Features:'features',Options:'options',SiteView:'siteview',Funds:'funds',Orders:'orders',Reports:'reports',Anatomy:'anatomy',Injuries:'injuries',Connections:'connections',
+    sections:{Features:'features',Options:'options',SiteView:'siteview',Funds:'funds',Orders:'orders',Reports:'reports',Standing:'standing',Anatomy:'anatomy',Injuries:'injuries',Connections:'connections',
       Replies:'replies',Voices:'voices',Reactions:'reactions',validLabel:'labeltext',Names:'names',Rivals:'rivals',People:'people'},
     gives:{features:'Features',options:'Options',neighborhoods:'Places.neighborhoods',siteView:'SiteView',funds:'Funds',orders:'Orders',injuries:'Injuries',figure:'Figure',
       people:'People',ambient:'Ambient',localSpawns:'Places.localSpawns',deployment:'Places.deployment'}},
@@ -72,18 +72,18 @@ const files=[
   {name:'runs',sections:{Footing:'footing',Runs:'runs',RunField:'runfield',RunsMenu:'runsmenu'},gives:{footing:'Footing',runs:'Runs',field:'RunField',menu:'RunsMenu'}},
   {name:'emblems',sections:{Emblems:'emblems'},gives:{emblems:'Emblems'}},
   {name:'content',loads:{Letters:'letters',Marks:'emblems',Look:'look'},names:{Emblems:'Marks.emblems',Incognito:'Look.incognito'},
-    sections:{HuntParty:'huntparty',Departure:'departure',Routine:'routine',Tail:'tail',Natural:'natural',Search:'search',Assault:'assault',Optics:'optics',Sight:'sight',Raid:'raid',Team:'team',Controller:'controller',ControlPass:'controlpass',MapMarkers:'markers',Services:'services'},
+    sections:{HuntParty:'huntparty',Departure:'departure',Routine:'routine',Tail:'tail',Natural:'natural',Watch:'watch',Search:'search',Assault:'assault',Optics:'optics',Sight:'sight',Raid:'raid',Team:'team',Controller:'controller',ControlPass:'controlpass',MapMarkers:'markers',Services:'services'},
     gives:{localNews:'Letters.localNews',chronicle:'Letters.chronicle',activity:'Letters.activity',contracts:'Letters.contracts',mail:'Letters.mail',hunts:'Letters.hunts',
-      controller:'Controller',control:'ControlPass',huntParty:'HuntParty',departure:'Departure',natural:'Natural',search:'Search',assault:'Assault',optics:'Optics',sight:'Sight',raid:'Raid',team:'Team',mapMarkers:'MapMarkers',services:'Services'}},
+      controller:'Controller',control:'ControlPass',huntParty:'HuntParty',departure:'Departure',natural:'Natural',watch:'Watch',search:'Search',assault:'Assault',optics:'Optics',sight:'Sight',raid:'Raid',team:'Team',mapMarkers:'MapMarkers',services:'Services'}},
   {name:'screen',loads:{personnel:'crew',components:'people',Marks:'emblems',Play:'content',Look:'look',Walk:'tours',Talks:'talks'},
     names:{Incognito:'Look.incognito',TourView:'Walk.tourView',TalkView:'Talks.view',LeadView:'Talks.leads',Theme:'Look.theme',Notices:'personnel.notices',Figure:'personnel.figure',Team:'Play.team',Emblems:'Marks.emblems'},
-    sections:{FamilyView:'familyview',MapKey:'mapkey',Atlas:'atlas',Navigation:'navigation',Header:'header',Controls:'controls',Brand:'brand',Inbox:'inbox',CrewPanel:'crewpanel',Hud:'hud',SettingsPage:'settingspage',RunsPage:'runspage',Motion:'motion',JohnView:'johnview',Interface:'display'},
+    sections:{FamilyView:'familyview',MapKey:'mapkey',Detect:'detect',Atlas:'atlas',Navigation:'navigation',Header:'header',Controls:'controls',Brand:'brand',Inbox:'inbox',CrewPanel:'crewpanel',Hud:'hud',SettingsPage:'settingspage',RunsPage:'runspage',Motion:'motion',JohnView:'johnview',Interface:'display'},
     gives:{display:'Interface'}},
-  {name:'rules',loads:{personnel:'crew',components:'people',content:'content',Talks:'talks',Said:'dialog'},names:{Known:'Talks.known',Lines:'Said.lines',Mail:'content.mail',Neighborhoods:'components.neighborhoods'},
+  {name:'rules',loads:{personnel:'crew',components:'people',content:'content',Talks:'talks',Said:'dialog'},names:{Known:'Talks.known',Recruit:'Talks.recruit',Lines:'Said.lines',Mail:'content.mail',Neighborhoods:'components.neighborhoods'},
     sections:{Systems:'sim'},gives:{systems:'Systems'}},
   // Player guidance and the other hooks into the game.
-  {name:'guide',loads:{Look:'look'},names:{Incognito:'Look.incognito'},sections:{Moods:'johnmoods',Steps:'steps',Original:'original',Campaigns:'campaigns',PlaceNames:'placenames',SmallTalk:'smalltalk',JohnApp:'johnapp',Chat:'chat',Phone:'phone',MenuKey:'menukey',Compat:'compat',MenuInfo:'menuinfo'},
-    gives:{steps:'Steps',original:'Original',campaigns:'Campaigns',names:'PlaceNames',phone:'Phone',menuKey:'MenuKey',compat:'Compat',menuInfo:'MenuInfo'}},
+  {name:'guide',loads:{Look:'look'},names:{Incognito:'Look.incognito'},sections:{Moods:'johnmoods',Steps:'steps',Original:'original',Campaigns:'campaigns',PlaceNames:'placenames',SmallTalk:'smalltalk',JohnApp:'johnapp',Chat:'chat',Phone:'phone',MenuKey:'menukey',Compat:'compat',MenuInfo:'menuinfo',Doors:'doors'},
+    gives:{steps:'Steps',original:'Original',campaigns:'Campaigns',names:'PlaceNames',phone:'Phone',menuKey:'MenuKey',compat:'Compat',menuInfo:'MenuInfo',doors:'Doors'}},
   {name:null,loads:{personnel:'crew',components:'people',content:'content',screen:'screen',rules:'rules',guide:'guide',Look:'look',Own:'extras',Walk:'tours',Said:'dialog',Deals:'runs',Talks:'talks'},
     names:{TalkField:'Talks.field',FocusTalk:'Talks.focus',Known:'Talks.known',LeadView:'Talks.leads',Runs:'Deals.runs',RunField:'Deals.field',Footing:'Deals.footing',RunsMenu:'Deals.menu',Lines:'Said.lines',Tours:'Walk.tours',Theme:'Look.theme',Arranging:'Own.arranging',World:'personnel.world',Notices:'personnel.notices',Controller:'content.controller',Mail:'content.mail',ControlPass:'content.control',Interface:'screen.display',Systems:'rules.systems',
       MapMarkers:'content.mapMarkers',Figure:'components.figure',People:'components.people',Team:'content.team',Journal:'personnel.journal',Ambient:'components.ambient'},

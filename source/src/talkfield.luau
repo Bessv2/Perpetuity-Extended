@@ -15,6 +15,7 @@ return function(o)
     local call,S=o.call,o.S
     local run,leaving,prompt
     local unsupported=false
+    local target=buffer.create(16)
 
     -- Prompt ----------------------------------------------------------------
     local function drop()
@@ -95,6 +96,12 @@ return function(o)
     -- Everyone else worth talking to: your bodyguard and calm gang members.
     local circle=o.groups and Circle({S=S,groups=o.groups,open=function(t) o.people.open(t) end,status=function(uid) return S.peaceful and S.peaceful(uid) end,
         wounded=function() return o.people.hint and o.people.hint() end,
+        stranger=function(rt)
+            if call("WEAPON::IS_PED_ARMED","h,i32->b",rt.me,6)~=false or (call("PLAYER::GET_PLAYER_WANTED_LEVEL","h->i32",rt.me) or 0)>0 then return end
+            buffer.fill(target,0,0)
+            if call("PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY","i32,buf,b,b->b",0,target,false,false)~=true then return end
+            return o.people.stranger(buffer.readstring(target,0,16))
+        end,
         talkable=function(h,holding,range)
             local rt=o.state()
             return o.exists(h) and o.dead(h)==false and beside(rt,h,(range or reach)+(if holding then 1.5 else 0)) and not (o.busy and o.busy())
@@ -168,7 +175,8 @@ return function(o)
     end
     -- Which sound goes with an answer.
     function F.cue(e)
-        if e.refused then return "talkno"
+        if e.refused or e.joined==false then return "talkno"
+        elseif e.joined then return "talkdeal"
         elseif e.act=="spare" or e.act=="bribe" or e.act=="mercy" or e.act=="truce" or e.act=="pact" or e.act=="trust" then return "talkdeal"
         elseif #(e.leads or {})>0 then return "talklead"
         elseif e.over then return "talkclose" end
@@ -248,7 +256,9 @@ return function(o)
         local t=r.t
         if t.stands and o.exists(t.h) and o.dead(t.h)==false and call("PED::IS_PED_IN_COMBAT","h,h->b",t.h,none)~=true then
             call("TASK::CLEAR_PED_TASKS","h,b->",t.h,false)
-            local x,y,z=o.pos(t.h)
+            -- Someone off the street goes back to their own day.
+            local x,y,z
+            if not t.recruit then x,y,z=o.pos(t.h) end
             if z then o.wander(t.h,{x=x,y=y,z=z,radius=5,min_length=1.5,time_between_walks=9}) end
         end
         if not t.target then return end

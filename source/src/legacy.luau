@@ -2,8 +2,8 @@
 -- save that still holds one shows this in its place.
 local Mail={}
 function Mail.read()
-    return {"This is an old letter. I have cleared out what I wrote back then.",
-        "I was less careful with words, and I hadn't made up my mind about what I was doing. I have now.",
-        "Anything that matters is in the newer ones.","John Dog"}
+    return {"This is an old one. I've thrown out what I wrote back then.",
+        "I read it again last week and I didn't sound like myself. I'd been awake for a couple of days, I think.",
+        "You're not missing anything. The newer ones make more sense.","John Dog"}
 end
 return Mail

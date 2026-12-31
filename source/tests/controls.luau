@@ -27,7 +27,7 @@ local function kit(key)
     return d
 end
 local pairsOf={{"GPS target","Sets the route and closes the menu."},{"GPS area","Sets the route and closes the menu."},{"Retry spawn","Look for a better spot nearby."},
-    {"Confirm abandon","Press again to drop the job."},{"Abandon","Drop the job. You earn nothing."},{"Take the job","Sets your GPS to the search area."},{"Not now","John checks back in two hours."}}
+    {"Confirm abandon","Press again to drop the job."},{"Abandon","Drop the job. You earn nothing."},{"Take the job","Sets your GPS to the search area."},{"Not now","John checks back later."}}
 test("three buttons fit their words on keyboard and controller",function()
     for _,key in ipairs({"Enter","A","Cross"}) do
         for _,b in ipairs(pairsOf) do

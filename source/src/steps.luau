@@ -70,6 +70,11 @@ return function(vise,log,show)
             if open(j,"study") and not j.scouted then
                 return "study","Watch "..j.name.." unseen for 5 seconds from 18 to 85 m away, or make the kill now."
             end
+            local f=rt.follow
+            if f then
+                if f.lost then return "followlost","Catch up with "..j.name..", or forget following and make the kill." end
+                return "follow"..f.left,"Optional: follow "..j.name.." to "..(if f.left==1 then "one more stop" else f.left.." stops").." without being warned off. Or make the kill now."
+            end
             local left={}
             for _,k in ipairs(j.bonuses) do
                 if phrases[k] and j.flags[k] then table.insert(left,phrases[k]) end
@@ -91,7 +96,7 @@ return function(vise,log,show)
         -- Retry spawn explains itself in the same spot.
         if w.job.active and ((ui.retryJob==w.job and ui.retryUntil>w.t) or (ui.pane=="actions" and ui.choice==1)) then return end
         if id=="go" or id=="find" or id=="back" then text..=" The letter ends with directions." end
-        if id=="kill" and w.job.hunt.found and rt.talkable then text..=" Walk up and talk first if you want to hear them out." end
+        if (id=="kill" or id:sub(1,6)=="follow") and w.job.hunt.found and rt.talkable then text..=" Walk up and talk first if you want to hear them out." end
         local j=w.job
         local many=j.hunt.guards or 0
         local safe=j.hunt.twist~=nil

@@ -3,61 +3,61 @@ local L={}
 L.pools={
     john={
         perfect={
-            "Nobody else was hurt, and nobody saw you. That's all I ever hope for.",
-            "I had the police radio on the whole time. It never said a word.",
-            "Clean. I can close the file and leave it closed.",
-            "Nothing to add. I so rarely get to say that.",
-            "I watched the street afterward. People just went on with their day.",
-            "That went the way I hoped. It doesn't often.",
+            "That's over, and nobody else gets hurt by it. I've just let my shoulders down.",
+            "I had the police radio on the whole time. They spent it on a stolen jet ski.",
+            "I've got nothing to add. That's rare, so I'm mentioning it.",
+            "I watched the street afterward. A man walked his dog straight past.",
+            "That was very neat. I'd have knocked something over.",
+            "The right person was stopped and nobody else was touched. I'd packed a bag, just in case.",
         },
         bystanders={
-            "I sent you for one person. Somebody else got hurt. We can't do that.",
-            "There was one name in my message. I'd like it to stay that way.",
-            "Those people had nothing to do with it. I've written down their names.",
-            "I won't pay the bonus. You know why, I think.",
-            "We're meant to be better than the people we go after.",
+            "I gave you one name. Other people got hurt tonight. Please don't do that to them again.",
+            "Those people weren't on any list of mine. I'm looking up who they were.",
+            "Somebody who was only standing there got hurt. I can't pay extra for that.",
+            "I keep going back over the ones who were in the way. I hope you do, too.",
+            "I know it was quick. There were still people in the way.",
         },
         seen={
             "Somebody saw you. I'd stay off that street for a week.",
-            "You were noticed. I worry about that more than you do.",
-            "There was a quieter way in. I should have told you about it.",
-            "Somebody looked right at you. Change your jacket.",
-            "A witness is describing you. They have your height wrong, at least.",
+            "You were noticed. I've been pacing about it.",
+            "There was a quieter way in. I should have told you, and I didn't.",
+            "Somebody got a good look at you. Change your jacket.",
+            "There's a description of you going around. They have your height wrong, at least.",
         },
         stars={
-            "I heard the sirens on the radio before you did. Get somewhere quiet.",
-            "The police have started a file. I'd rather they never needed one.",
-            "It pays a little more when nobody has to call it in.",
-            "They're still looking. Stay off the main roads.",
+            "I heard the sirens on the radio before you did. Get indoors.",
+            "The police have a file open on tonight. I'll see what I can lose.",
+            "I pay a bit more when nobody has to call it in. Next time.",
+            "They're still out looking. Stay off the main roads.",
         },
         slow={
-            "It's done. I had begun to worry about you.",
-            "You took your time. I counted every minute of it.",
-            "Longer than I like. The longer you stand there, the more people see you.",
-            "I'd rather you were late than hurt. But it was late.",
+            "It's stopped, then. I'd started to worry.",
+            "You were a while in there. I've cleaned the whole kitchen.",
+            "The longer you stand around, the more people see you. Quicker next time, please.",
+            "I'd rather you were late than hurt. But you were late.",
         },
         fair={
-            "Good enough. Read my message once more before the next one.",
-            "The important part went well. One detail didn't.",
-            "Most of what I asked for. I'll pay for most of it.",
-            "It's finished, if not quite the way I'd hoped.",
+            "Good enough. Have another look at what I wrote before the next one.",
+            "The main thing went well. One of the small things didn't.",
+            "That's most of what I asked for, so I'll pay most of it.",
+            "The harm's stopped. It got a little untidy, but it's stopped.",
         },
         free={
-            "You let them go. You were there and I wasn't, so I'll trust you.",
-            "No fee, then. I'll keep watching them, in case we're both wrong.",
-            "You listened to them. I've only ever listened in. It's not the same.",
-            "All right. I'll put the file away, but not very far away.",
+            "You let them go. You were there and I was in a chair, so I'll take your word.",
+            "No fee, then. I'll be watching. If anybody else gets hurt, I'll tell you.",
+            "You heard them out. I've only ever listened in. I'll put the file away.",
+            "All right. I'm leaving the file on the desk for a week, though.",
         },
         paid={
-            "You were paid today, and not by me. I do see these things.",
-            "They bought you off. That money came from the people they cheated.",
-            "I'd rather you had let them go for nothing. I've made a note of it.",
+            "Somebody else paid you today. I do see these things, you know.",
+            "They bought you off, and nobody has stopped them hurting people.",
+            "I'd have minded less if you'd let them go for nothing.",
         },
         passed={
-            "That's all right. I'll ask again in two hours.",
-            "Not today, then. I'll keep an eye on them and write in two hours.",
-            "You can always say no. I'll ask once more in two hours.",
-            "I understand. Two hours, then. I'm not going anywhere.",
+            "That's all right. I'll ask you again later.",
+            "Not today, then. I'll keep an eye on them and write later.",
+            "Fair enough. Somebody has to stop this, so I'll try you again later.",
+            "I understand. It'll keep until later. I'll be here.",
         },
     },
     crew={
@@ -122,5 +122,8 @@ end
 function L.passed(uid) return pick(L.pools.john.passed,uid) end
 -- After you let a target go. He always finds out.
 function L.freed(paid,uid) return pick(if paid then L.pools.john.paid else L.pools.john.free,uid) end
+-- [Ray Cole - Private security] Said: "That's close enough."
+function L.said(name,role) return "["..name.." - "..(role or "Guard").."] Said:" end
+function L.quote(words) return '"'..words..'"' end
 function L.crew(event,n) return pick(L.pools.crew[event],n) end
 return L

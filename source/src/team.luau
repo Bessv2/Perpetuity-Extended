@@ -54,6 +54,9 @@ local function refresh(t,w,S,C,journal,selectId)
                 local p=M.offer(w,r)
                 if p then append(p,0) end
             end
+            local q,r=S.recruit.prospect(w)
+            local offer=q and M.offer(w,r)
+            if offer then append(offer,0) rows[#rows].prospect=true end
             for _,r in ipairs(w.links or {}) do
                 if r.peace or r.ally then consider(journal:lookup(r.uid)) end
             end
@@ -193,10 +196,15 @@ function Team.input(t,w,S,C,journal,dx,dy,enter)
             local cost=M.budget(w)
             if t.confirm~=r.id or t.seq~=w.seq then
                 t.confirm=r.id
+                if r.prospect then
+                    t.msg="Ask "..name(S,r.p).." to join? "..S.recruit.odds(w,{prospect=true}).."% chance. $"..cost.signing.." to sign, then $"..cost.wage.." per cycle."
+                    return
+                end
                 t.msg="Sign "..name(S,r.p).." for $"..cost.signing.."? Wages are $"..cost.wage.." per cycle, even in reserve."
                 return
             end
-            ok,msg=M.hire(w,journal:lookup(r.id))
+            if r.prospect then ok,msg=S.recruit.answer(w,r.id,true)
+            else ok,msg=M.hire(w,journal:lookup(r.id)) end
             if ok then t.tab=2 selectId=r.id end
         elseif t.tab==2 and r.localStaff then
             local b=w.bases[r.site]
@@ -361,7 +369,7 @@ function Team.view(v,t,w,S,C,journal)
                 end
                 row.flow=(if i>0 then extra else 0)-a.budget.wage
             end
-            row.note=if t.tab==1 then (if p.originCrew=="Civilian" then "Local" else C.groups[p.originCrew].label)
+            row.note=if u.prospect then "John's prospect   /   "..S.recruit.odds(w,{prospect=true}).."% chance" elseif t.tab==1 then (if p.originCrew=="Civilian" then "Local" else C.groups[p.originCrew].label)
                 elseif i>0 then C.sites[i].label..(if i==w.hq then "   /   Home" else "")
                 elseif p.uid==active then (if state=="down" then "Down   /   First aid" elseif state=="spent" then "Down   /   Aid used"
                     elseif state=="treating" then "Receiving first aid" elseif state=="calling" then "On the way" else "On duty") else "Reserve"
@@ -380,7 +388,7 @@ function Team.view(v,t,w,S,C,journal)
         a.hint=if t.tab==3 then "Once your crew takes over a site, make it Home to prevent raids and double the manager's Trust growth. You can move Home once per in-game day."
             elseif t.tab==2 then "Move left to Recruit to see who is willing to join."
             elseif t.total==t.limit then "Recall a manager if needed, then release a reserve from Roster to free a place."
-            else "Greet a local so People records the introduction. A former rival can also join after a peaceful reunion, once they are off duty and free of senior posts."
+            else "Without a weapon, hold L2 / LT or the right mouse button on anyone in the street and ask. John also passes on names. A former rival can also join after a peaceful reunion, once they are off duty and free of senior posts."
         return
     end
     local i,p=r.site,r.p

@@ -13,6 +13,8 @@ local Config = {
     streetIntervalScale = 4, firstEvent = 120, eventGap = 200, eventJitter = 70, eventTime = 105, visitRetry = 6,
     arrivalQuiet = 30, -- playable seconds after rapid travel or stepping out of a vehicle
     allowRaids = true, raidCapture = 50,
+    -- The waits above are quick mode. By default these replace them.
+    calm = {warGap = 45*60, breather = 360, firstEvent = 240, eventGap = 420, clashGap = 20*60, betweenJobs = 6*3600},
     streetGroups = true, sightingChance = 35, -- only temporary encounters outside operations
     territoryStep = 2, territoryCap = 15,
     alone = 15, clashChance = 18, clashGap = 360, patrolChance = 12,

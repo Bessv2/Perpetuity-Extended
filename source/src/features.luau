@@ -73,7 +73,7 @@ function F.change(w,i,cfg,save,crew)
     if key=="only" then f.only=not f.only else f[key]=f[key]==false end
     if (hadWars and not F.on(w,"wars")) or (plan and w.bases[plan.site].owner==crew and not F.on(w,"raids")) then
         w.plan=nil
-        w.warAt=w.t+cfg.warGap
+        w.warAt=w.t+(if w.options and w.options.quick==false and cfg.calm then cfg.calm.warGap else cfg.warGap)
     end
     if not save() then
         w.features,w.plan,w.warAt=prev,plan,clock

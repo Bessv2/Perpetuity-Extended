@@ -23,9 +23,10 @@ function M.load(w,padInput,C)
     w.options.diagnostics=o.diagnostics==true
     w.options.sounds=o.sounds~=false
     w.options.light=o.light==true
+    w.options.quick=o.quick==true
     w.options.gamePrompt=o.gamePrompt==true
     -- Anything missing here is forgotten on the next load.
-    for _,k in ipairs({"motion","talkFocus","talkCamera","routines","wages","addedJobs"}) do w.options[k]=o[k]~=false end
+    for _,k in ipairs({"motion","talkFocus","talkCamera","routines","watchers","wages","addedJobs","recruit"}) do w.options[k]=o[k]~=false end
     local key,mark=o.menuKey,nil
     if padInput.choose then key,mark=padInput.choose(o) end
     if padInput.bindPad then w.options.menuPad=padInput.bindPad(o.menuPad) end
@@ -61,7 +62,9 @@ M.brief={
     searchTips="Your next step, on screen and in Contracts.",route="Sets the way as soon as you say yes.",
     summary="What you earned, and which bonus you missed.",easy="Marks the search area, then the target.",
     texts="Get and answer jobs on GTA's phone.",chat="Jobs, tips, or whatever is on his mind.",gamePrompt="Adds GTA's own Talk button beside people.",addedJobs="Jobs that other mods bring along.",
-    routines="Targets move around, and guards warn you first.",
+    quick="More raids, jobs, encounters and messages.",
+    routines="Targets move around, and guards warn you first.",watchers="Shows who can see you.",
+    recruit="Keep holding aim on a stranger to ask.",
     talkFocus="Hold aim on someone, without a weapon, to talk.",talkCamera="Looks over your shoulder while you talk.",
     alerts="Jobs, disputes and takeovers.",receipts="Every BuckMe deposit as it arrives.",sounds="Short sounds for the menu, conversations and big news.",
     diagnostics="Extra numbers for tracking down a problem.",discovered="Which places John can send you to.",
@@ -114,10 +117,12 @@ function pages.jobs(c)
         {id="addedJobs",kind="toggle",name="Jobs from other mods",value=on(o.addedJobs~=false),about="Let other installed mods bring jobs for "..cfg.broker.." to pass on. They take turns with his letters, and never use one up. Compatibility lists who brings them."},
         {id="gamePrompt",kind="toggle",name="GTA's Talk button",value=on(o.gamePrompt==true),about="Add GTA's own button prompt beside people who have something to say. Off shows a small hint that says what to hold."},
         {id="routines",kind="toggle",name="Target routines",value=on(o.routines~=false),about="Targets sit, take calls and move between a few spots. Their guards look, step in and warn you before a fight. Off: they stay near one spot."},
+        {id="watchers",kind="toggle",name="Detection markers",value=on(o.watchers~=false),about="An eye appears over anyone who can see you: white when they see you, yellow when they get suspicious, red just before they act. If they are off screen, an arrow points at them."},
         {id="talkFocus",kind="toggle",name="Hold to talk",value=on(o.talkFocus~=false),about="Hold L2 / LT, or the right mouse button, on someone who has something to say. Let go to walk away. A drawn weapon still aims, unless they are down."},
+        {id="recruit",kind="toggle",name="Ask people to join",value=on(o.recruit~=false),about="Without a weapon, keep holding L2 / LT or the right mouse button on anyone in the street for about a second. You can ask them to join your crew. Your reputation sets the odds. Off leaves that hold to GTA."},
         {id="talkCamera",kind="toggle",name="Conversation camera",value=on(o.talkCamera~=false),about="Look over your shoulder while you talk. Off keeps the camera where you left it."},
         {id="wages",kind="toggle",name="Crew wages",value=on(o.wages~=false),about="Hired crew cost a signing fee and wages, paid from what your operations earn. Off: everyone works for free. Your own money is never used."},
-        {id="alerts",kind="toggle",name="Brief alerts",value=on(o.alerts),about="Show jobs, disputes and takeovers. At hostile sites, see the owner and remaining defenders."},
+        {id="alerts",kind="toggle",name="Brief alerts",value=on(o.alerts),about="Show jobs, disputes and takeovers. At hostile sites, see whether the place can be taken and who is still in the way."},
         {id="receipts",kind="toggle",name="Last credit",value=on(o.receipts),about="Show each BuckMe deposit when it arrives, and the latest one in the corner of Contracts."},
         {id="sounds",kind="toggle",name="Menu and event sounds",value=on(o.sounds~=false),about="Play a short sound when you open the menu, receive a contract or hear major news."},
         {id="diagnostics",kind="toggle",name="Site diagnostics",value=on(o.diagnostics),about="Show nearby ownership, GTA objectives, regrouping and guard counts. Leave it off unless you are looking for a problem."},
@@ -127,6 +132,7 @@ function pages.jobs(c)
         for _,i in ipairs(c.x.operations) do if S.discovered(w,i) then seen+=1 end end
         rows[1]={id="discovered",kind="toggle",name="Contract sites",value=if o.discovered then "Discovered only" else "All "..#c.x.operations,about=seen.." of "..#c.x.operations.." discovered. Visit a site in free roam and let its local gang appear. Existing offers and jobs stay open."}
     end
+    table.insert(rows,1,{id="quick",kind="toggle",name="Quick mode",value=on(o.quick),about="Off is the calm pace: raids, street encounters, jobs and "..cfg.broker.."'s texts leave you more time, and minor gang news stays in News. On brings everything back at the faster pace. You can switch at any time."})
     if not Features.on(w,"sites") then find(rows,"diagnostics").about="Operations are paused. Your choice takes effect when you turn them back on in Gameplay." end
     return rows
 end
@@ -259,8 +265,9 @@ function M.apply(ui,w,S,cfg,map,save,padInput,rt,x)
     elseif id=="discovered" then S.filterOffers(w,not o.discovered)
     elseif r.kind=="toggle" then
         -- Most of these start on, so a missing value means on.
-        o[id]=if id=="easy" or id=="diagnostics" or id=="light" then o[id]~=true else o[id]==false
+        o[id]=if id=="easy" or id=="diagnostics" or id=="light" or id=="quick" then o[id]~=true else o[id]==false
         if id=="alerts" then rt.notices=nil end
+        if id=="quick" then S.retime(w) end
     else return end
     save()
 end

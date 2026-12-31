@@ -146,7 +146,7 @@ return function(vise,log,o)
                     return {dropped=true}
                 elseif a.id=="work" then p.said=o.work()
                 elseif a.id=="lure" then
-                    p.said=if o.lure() then "I'll say I have news. Somewhere quiet, two minutes. One guard at most." else "Not now. Too many eyes on them. Try again shortly."
+                    p.said=if o.lure() then "I'll tell them I've got something they'll want to see. Somewhere quiet, two minutes. One guard at most." else "Not now. There are too many people around. Give it a few minutes and ask me again."
                 elseif a.id=="take" then
                     if not o.answer(j,true) then return nil end
                     p.said=nil

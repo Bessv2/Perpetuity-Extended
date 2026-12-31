@@ -5,6 +5,15 @@ local N={}
 local sounds={menu=.3,contract=.68,promotion=.82,death=.15,betrayal=.65,revenge=.68,event=.5,
     talkopen=.3,talkmove=.045,talkpick=.13,talkclose=.22,talklead=.52,talkdeal=.6,talkno=.2}
 -- What John hears about on his own. His text takes the place of the card.
+N.minor={Turf=true,Dispute=true,Raid=true,["Raid underway"]=true,Succession=true,Wire=true,Survivor=true,Grudge=true}
+-- News about a place of yours, or your crew by name, always counts.
+function N.isMinor(w,e,sites,crew,label)
+    if not N.minor[e.who] or e.text and e.text:find(label,1,true) then return false end
+    for i,b in ipairs(w.bases) do
+        if b.owner==crew and e.text and e.text:find(sites[i].label,1,true) then return false end
+    end
+    return true
+end
 N.gang={Turf=true,Dispute=true,Raid=true,Succession=true,Wire=true}
 local priority={contract=7,betrayal=6,revenge=5,death=4,promotion=3,event=2}
 local function play(vise,w,s,key)
@@ -55,6 +64,8 @@ local multiple={promotion="promotions",death="deaths",betrayal="betrayals",reven
 local deathRanks={Boss=true,Captain=true,Lieutenant=true,Enforcer=true,Manager=true,Foreman=true,Bodyguard=true,Reserve=true}
 local function collect(w,rt,s,notify)
     local function post(key,title,text,important)
+        -- Who got promoted can wait for News, unless you want the quick pace.
+        if key=="promotion" and w.options.quick==false then return end
         local list=rt.notices
         local slot=s.pool[key]
         local active=slot and list and not slot.card.slide and w.t-slot.at<6 and table.find(list,slot.card)
@@ -256,7 +267,7 @@ function N.draw(notices,count,bottom,face,width:(string,any)->number,rect,line,l
         local n=width(summary,font)
         local span=math.clamp(math.max(n,width(t.title,title),if t.pay then width(t.pay,font) else 0,
             if t.shortcut then width(t.shortcut,hint) else 0),239,if t.motif and not badgeName then 372 else 456)
-        local h=68+(if n>span then 22 else 0)+(if t.pay then 22 else 0)+(if t.shortcut then 23 else 0)
+        local h=68+(if n>span then 22 else 0)+(if t.pay then (if width(t.pay,font)>span then 44 else 22) else 0)+(if t.shortcut then 23 else 0)
         local w=x+span+16
         -- The rest wait their turn, below the edge of the screen's free part.
         if limit and shown>0 and bottom+h>limit then return shown end
@@ -279,8 +290,7 @@ function N.draw(notices,count,bottom,face,width:(string,any)->number,rect,line,l
         label(t.title,x,10,span,text,title)
         local y=paragraph(summary,x,35,span,detail,font,22,2)
         if t.pay then
-            label(t.pay,x,y,span,mint,font)
-            y+=22
+            y=paragraph(t.pay,x,y,span,mint,font,22,2)
         end
         if t.shortcut then label(t.shortcut,x,y+1,span,accent.event,hint) end
         bottom+=(h+8)*visible

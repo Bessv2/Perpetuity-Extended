@@ -3356,4 +3356,85 @@ do
     assert(not w.claim and b.owner=="Vacant" and b.vacantUntil,"the crew never got it")
 end
 print("PASS a site without a leader is taken once everyone is down or dead")
+-- Played on 2026-12-30 at a warehouse nobody ran: one dead by you, one shot by
+-- another gang and lying still, one who ran, one GTA took away. It never opened.
+do
+    local plain=fake.native.call
+    fake.native.call=function(name,sig,a,...)
+        local q=type(a)=="string" and entities[a]
+        if q and name=="ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED" then return q.struck==true or q.hurt~=nil end
+        if q and name=="PED::IS_PED_FLEEING" then return q.fleeing==true end
+        return plain(name,sig,a,...)
+    end
+    local function visit(i,letter,count)
+        for h in pairs(entities) do if h~=p then entities[h]=nil end end
+        w.war=nil w.plan=nil w.claim=nil w.warAt=w.t+1e6
+        player.x+=900 advance(20)
+        local c,b=World.sites[i],w.bases[i]
+        player.x,player.y,player.z=c.x,c.y-42,c.z
+        advance(8)
+        local post={}
+        for n=1,count do
+            local model=World.groups[b.owner].models[2+n%2]
+            local q={source="game_hook",x=c.x+(n-1)*5,y=c.y,z=c.z,model=model,original_model=model}
+            assert(hook(q)==nil)
+            post[n]=string.format("%s%015d",letter,n)
+            entities[post[n]]={x=q.x,y=q.y,z=q.z,model=model}
+        end
+        advance(40)
+        return b,post,c
+    end
+    local i
+    for k,c in ipairs(World.sites) do
+        local b=w.bases[k]
+        if k~=29 and not c.retired and b.owner==c.owner and b.owner~="Crew" and not b.vacantUntil and not b.head.due and not c.story then i=k break end
+    end
+    S.successor(w,i,w.bases[i].head.uid)
+    assert(S.vacantPost(w,i))
+    local b,post=visit(i,"e",5)
+    assert(not w.claim)
+    entities[post[1]].hurt=p entities[post[1]].dead=true advance(8)
+    assert(not w.claim,"four are still standing")
+    entities[post[2]].struck=true entities[post[2]].ragdoll=true advance(24)
+    entities[post[3]].fleeing=true advance(40)
+    entities[post[4]]=nil advance(8)
+    assert(not w.claim,"one is still standing, unhurt")
+    assert(table.concat(drawn," "):find("Takeover available",1,true) and table.concat(drawn," "):find("1 left to clear",1,true),table.concat(drawn," / "))
+    assert(tostring(logs):find("Takeover waiting",1,true),"the log never said who was in the way")
+    entities[post[5]].struck=true entities[post[5]].ragdoll=true advance(24)
+    local cl=assert(w.claim,"everyone was out, and nothing happened")
+    assert(cl.vacant and #cl.guards==5)
+    print("PASS hurt, gone and vanished people no longer hold up a site without a leader")
+    -- A leader on the floor, with nobody left standing, is as good as a dead one.
+    local k
+    for n,c in ipairs(World.sites) do
+        local q=w.bases[n]
+        if n~=29 and n~=i and not c.retired and q.owner==c.owner and q.owner~="Crew" and not q.vacantUntil and not q.head.due and c.original then k=n break end
+    end
+    if not k then for n,q in ipairs(w.bases) do if n~=29 and n~=i and not World.sites[n].retired and q.owner~="Crew" and not q.vacantUntil and not q.head.due then k=n break end end end
+    local boss=w.bases[k].head
+    b,post=visit(k,"d",2)
+    local lead
+    for n=1,8 do
+        local model=World.groups[b.owner].models[1]
+        lead="d99999999999999"..n
+        local q={source="game_hook",x=World.sites[k].x+2,y=World.sites[k].y+n,z=World.sites[k].z,model=model,original_model=model}
+        hook(q) entities[lead]={x=q.x,y=q.y,z=q.z,model=q.model}
+        advance(20)
+        if table.concat(drawn," "):find("Take out",1,true) then break end
+    end
+    assert(table.concat(drawn," "):find("Take out",1,true),"no leader on screen: "..table.concat(drawn," / "))
+    entities[lead].hurt=p entities[lead].down=true advance(24)
+    assert(not w.claim,"two guards are still standing")
+    entities[post[1]].hurt=p entities[post[1]].dead=true
+    entities[post[2]].hurt=p entities[post[2]].down=true advance(40)
+    cl=assert(w.claim,"the leader was down and nobody was left")
+    assert(cl.spared and not cl.vacant and S.odds(cl)==100,S.odds(cl))
+    player.x+=450 advance(14)
+    assert(not w.claim and b.owner=="Vacant","the crew never got it")
+    local kept=false
+    for _,q in ipairs(w.displaced or {}) do if q.uid==boss.uid then kept=true end end
+    assert(kept,"a leader you only wounded was forgotten")
+    print("PASS a wounded leader counts once the guards are out, and survives")
+end
 unload("removed")

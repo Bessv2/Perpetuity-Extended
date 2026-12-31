@@ -74,16 +74,17 @@ do
     end
     local outside=L(C,{},call,nil,nil,nil,nil,norm,function() end)
     local function try(t) w.t=t outside.reopen(w,S,q,100000,215) end
+    for i=1,#C.sites do if i~=4 then w.bases[i]=nil end end
     for n=0,270 do try(n) end
-    assert(reads==6 and writes==0 and releases==0,"backoff or disagreement")
-    reset=recovery
-    try(390) assert(writes==0,"missing task result")
+    assert(writes==0 and releases==0,"unfinished objectives")
     done=1 try(510) assert(writes==0,"incomplete tasks")
-    done=3 try(630) assert(writes==0,"first quiet paired observation")
-    recovery+=1 reset+=1 try(633) assert(writes==0,"moving target")
-    w.war={site=4} try(637) assert(writes==0)
-    w.war=nil try(640)
-    assert(writes==2 and releases==1 and base.reopened and base.regroupDone)
+    done=3 try(631) assert(writes==0 and releases==0,"dates disagree")
+    reset=recovery
+    try(752) assert(writes==0,"first quiet paired observation")
+    recovery+=1 reset+=1 try(755) assert(writes==0,"moving target")
+    w.war={site=4} try(758) assert(writes==0)
+    w.war=nil try(761)
+    assert(writes==2 and releases==1 and recovery==99999)
     try(1000) assert(writes==2 and releases==1)
     print("PASS delayed clock recovery, unreadable/incomplete tasks, stable pair, raid guard and one verified release")
 end

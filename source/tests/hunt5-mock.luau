@@ -2764,7 +2764,7 @@ local function native(name,sig,...)
     if name=="VISE::_CLEAR_OBJECTIVE" then assert(sig=="u32->b" and a==#objectives) objectives.cleared=a return true end
     if name=="PLAYER::_GET_PLAYER_SPECIAL_ABILITY_METER" then return meter end
     if name=="PLAYER::IS_SPECIAL_ABILITY_ACTIVE" then return focus end
-    if name=="ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return visible and a==p end
+    if name=="ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return visible and a==p or watching==true and b==p end
     if name=="GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD" then
         if not screenX then return false end
         buffer.writef32(d,0,screenX) buffer.writef32(e,0,.49)
@@ -3137,11 +3137,11 @@ assert(view.contract.tier==1 and view.contract.group=="2 guards")
 -- The letter never says what the job is. The card has to.
 assert(view.answer and view.answer.title=="What to do","offer has no plain instruction")
 assert(view.answer.body:find("Kill "..j.name.." for $",1,true) and view.answer.body:find("Take the job",1,true))
-sees("Get clear") sees("Not now") sees("John checks back in two hours.")
+sees("Get clear") sees("Not now") sees("John checks back later.")
 assert(#objectives==0,"an offer already has its own alert")
 do
     local said,replies=texts()
-    assert(said[#said]:find("Kill "..j.name..". He",1,true)==1 and said[#said]:find(h.label,1,true) and said[#said]:find("It pays $",1,true) and #said>=2 and said[1]:find("You don't know me",1,true)==1 and replies=="I'll do it | Who are they? | What pays extra? | Not now",replies.." / "..table.concat(said," / "))
+    assert(said[#said]:find("Neutralize "..j.name..". He",1,true)==1 and said[#said]:find(h.label,1,true) and said[#said]:find("It pays $",1,true) and #said>=2 and said[1]:find("You don't know me",1,true)==1 and replies=="I'll do it | Who are they? | What pays extra? | Not now",replies.." / "..table.concat(said," / "))
     assert(#gtaPhone.notices==0,"loading a save replayed an old offer")
 end
 enter("ENTER")
@@ -3607,14 +3607,14 @@ do
     local job=offer()
     assert(#gtaPhone.notices==alerts+1 and not table.find(drawn,"New message from John Dog"),"two alerts, or none")
     said,replies=texts()
-    assert(said[#said]:find("Kill "..job.name..". ",1,true)==1 and replies:find("^I'll do it | ") and replies:find(" | Not now$"),replies)
+    assert(said[#said]:find("Neutralize "..job.name..". ",1,true)==1 and replies:find("^I'll do it | ") and replies:find(" | Not now$"),replies)
     -- Asking first costs nothing.
     gtaPhone.pick(john(),"Who are they?") advance(64) said,replies=texts()
     assert(w.job==job and not job.active and said[#said]:find("guard",1,true) and said[#said-1]=="me: Who are they?",table.concat(said," / "))
     gtaPhone.pick(john(),"Not now") advance(40)
     assert(not w.job and w.retired==job and job.status=="Passed")
     said,replies=texts()
-    assert(said[#said]:lower():find("two hours",1,true) and replies:find("^Any work?") and replies:find("How are you, John?",1,true),replies.." / "..table.concat(said," / "))
+    assert(said[#said]:lower():find("later",1,true) and replies:find("^Any work?") and replies:find("How are you, John?",1,true),replies.." / "..table.concat(said," / "))
     -- Between jobs you can write to him first. Everything he says comes from the running game.
     gtaPhone.close() advance(8) w.pending+=1250
     gtaPhone.close() advance(8) gtaPhone.pick(john(),"When do I get paid?") advance(40) said=texts() assert(said[#said]:find("9 AM",1,true) and said[#said]:find("$",1,true),said[#said])
@@ -3891,11 +3891,28 @@ do
     local lead for _=1,80 do advance(2) for id,e in pairs(entities) do if e.model==j.model then lead=id end end if lead then break end end
     assert(lead,"nobody came to the diner")
     j.hunt.found=true S.jobEvent("target_found",j)
-    -- From here the target can be followed, and the card says how it is going.
+    -- This one is worth following. GTA's objective line says so, and no meter does.
+    while (j.hunt.seed*48271)%2147483647%4~=0 do j.hunt.seed+=1 end
     local e=entities[lead] player.x,player.y,player.z=e.x,e.y-35,e.z advance(6)
-    assert(view.tail and view.tail.title=="Following Walt Avery",view.tail and view.tail.title or "no Following card")
-    sees("Following Walt Avery") sees("Stop 1 of 2. Hang back and watch.")
-    PIC("tail")
+    assert(not view.tail) assert(table.find(objectives,"Optional: follow Walt Avery to 2 stops without being warned off. Or make the kill now."),objectives[#objectives])
+    -- Everybody faces north. Behind them, or with a wall between, nobody notices.
+    -- In plain view an eye appears, and the guard who speaks is named.
+    local guard for _,g in pairs(entities) do if g~=e and g.x and (g.x-e.x)^2+(g.y-e.y)^2<14^2 then guard=g end end
+    assert(guard,"no guard came along")
+    local function stand(y,seconds) for _=1,seconds do player.x,player.y,player.z=guard.x,guard.y+y,guard.z advance(1) if view.marks or #(view.notices or {})>9 then break end end end
+    local south=0 for _,g in pairs(entities) do if g.x and (g.x-e.x)^2+(g.y-e.y)^2<40^2 then south=math.min(south,g.y-guard.y) end end
+    watching=true stand(south-3,20) assert(not view.marks,"noticed from behind")
+    watching=false stand(5,20) assert(not view.marks,"noticed through a wall")
+    watching=true stand(5,20) assert(view.marks and view.marks[1],"nobody noticed") assert(view.marks[1].angle and not view.marks[1].x,"off screen needs a direction") PIC("arrow")
+    local before=screenX screenX=.5 for _=1,60 do stand(5,1) if view.marks and view.marks[1].level>.5 then break end end
+    assert(view.marks[1].x==.5 and not view.marks[1].angle,"on screen needs an eye") PIC("eye") screenX=before
+    local spoke
+    for _=1,120 do player.x,player.y,player.z=guard.x,guard.y+5,guard.z advance(1)
+        for _,n in ipairs(view.notices or {}) do if n.body=='"That\'s close enough. Back off."' then spoke=n.title end end
+        if spoke then break end
+    end
+    assert(spoke and spoke:find("^%[.+ %- Private security%] Said:$"),tostring(spoke)) sees(spoke) PIC("said")
+    watching=false
     local due=w.pending assert(S.completeHunt(w,j)) advance(4)
     assert(w.pending>due and not w.job)
     local names={} for i,e in ipairs(neighbors.heard) do names[i]=e.name end
@@ -4044,7 +4061,8 @@ check("an offered walkthrough starts with its key",function()
     assert(text():find("Walkthrough:",1,true),"never offered") advance(1,"H") advance(8) assert(view.tour,"H did nothing") enter("BACKSPACE") advance(4)
 end)
 do
-    -- Gang news: his text, GTA's alert, and no card of ours.
+    -- Gang news: his text, GTA's alert, and no card of ours. Quick mode's pace.
+    w.options.quick=true
     if w.job then S.pass(w) end w.offerWorld=w.world+99999 gtaPhone.close() advance(700)
     local before=#gtaPhone.notices
     S.say(w,"Turf","The test family took the old pier.") advance(4)
@@ -4141,7 +4159,7 @@ check("John warns you by text that the target is in danger, the map and labels f
     screenX=.5 player.x,player.y,player.z=e.x,e.y-20,e.z
     for _=1,120 do if h.twist then break end advance(1) end
     assert(h.found and h.twist=="known" and w.job==job,"John never spoke up") advance(60)
-    local said=table.concat(texts()," ") assert(said:find("only had half the story",1,true) and said:find("aren't guarding Oscar Leal",1,true),said)
+    local said=table.concat(texts()," ") assert(said:find("I had this the wrong way around",1,true) and said:find("aren't with Oscar Leal",1,true),said)
     assert(objectives[#objectives]:find("Protect Oscar Leal",1,true),objectives[#objectives])
     assert(findMarker("Protect - Oscar Leal") and not findMarker("Target - Oscar Leal"),"the map still calls him a target")
     local pending,jobs=w.pending,w.jobs

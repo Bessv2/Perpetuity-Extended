@@ -1230,10 +1230,10 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
             clocks(p.compound),
             "Defenders "..guards.."   /   Reassigned "..posts.."   /   Raiders "..raiders}
     end
-    -- Only a vacant -> crew transfer authorizes a one-time change. Read the
-    -- site history so managers assigned after moving in do not hide the transfer.
-    -- GTA maintains a regroup state independently of the paired dates.
-    -- Its own handler schedules the refresh. Never clear tasks, loot or doors.
+    -- GTA shuts a site for a while after it is cleared, whoever holds it then.
+    -- That is a regroup flag and a pair of dates. Both are ended once you are
+    -- away and it is quiet. Its own handler refreshes the place. Never clear
+    -- tasks or loot.
     local function quiet(rt,p)
         local me=rt.me
         local nearby="PED::COUNT_PEDS_IN_COMBAT_WITH_TARGET_WITHIN_RADIUS"
@@ -1243,109 +1243,83 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
             and call("PED::IS_PED_IN_MELEE_COMBAT","h->b",me)==false
             and call("PED::IS_PED_SHOOTING","h->b",me)==false
     end
+    function L.shut(i)
+        local p=C.sites[i]
+        return p.compound~=nil and call("MISC::_IS_STATE_FLAG_OF_COMPOUND_SET","u32,i32->b",p.compound,10)==true
+    end
     function L.reopen(w,S,rt,t,range)
-        if type(t)~="number" or t<=1 or t>2147483647 or t%1~=0 or rt.noSave or w.takes==0 then return end
-        if rt.takes~=w.takes then
-            rt.takes=w.takes rt.arrivals=rt.arrivals or {}
-            for i,b in ipairs(w.bases) do
-                if b.owner~=C.player or C.sites[i].retired or not C.sites[i].compound or (rt.arrivals[i] and rt.arrivals[i].b==b) then continue end
-                local at
-                for _,r in ipairs(S.city.timeline(w,i)) do
-                    if r.owner==C.player then at=r.at continue end
-                    if at and r.owner=="Vacant" and at-r.at>=86400 and at<=w.world then
-                        rt.arrivals[i]={b=b,at=at}
-                    end
-                    break
-                end
-            end
+        if type(t)~="number" or t<=1 or t>2147483647 or t%1~=0 or rt.noSave then return end
+        local known=rt.shut
+        if not known or known.t>w.t then known={t=w.t,at=0,sites={}} rt.shut=known end
+        known.t=w.t
+        -- One site an update. All of them come around within seconds.
+        local i,b,p,q
+        for _=1,#C.sites do
+            known.at=known.at%#C.sites+1
+            i=known.at b,p=w.bases[i],C.sites[i]
+            q=known.sites[i] or {next=0}
+            known.sites[i]=q
+            if b and p.compound and not p.retired and w.t>=q.next then break end
+            b=nil
         end
-        for i,q in pairs(rt.arrivals or {}) do
-            local b,p=q.b,C.sites[i]
-            if w.bases[i]~=b or b.owner~=C.player then rt.arrivals[i]=nil continue end
-            local d=(rt.x-p.x)^2+(rt.y-p.y)^2
-            -- A completed save marker isn't evidence the building is open.
-            -- Check once per load and again only after an actual visit.
-            if rt.scene and rt.scene.i==i then
-                q.checked=nil q.nextTry=nil q.failed=nil q.confirm=nil
-                continue
-            end
-            if q.checked or d<=math.max(215,range)^2 or (q.nextTry and w.t<q.nextTry)
-                or (w.war and w.war.site==i) or (w.claim and w.claim.site==i) or (w.plan and w.plan.site==i)
-                or (w.job and w.job.site==i) or b.vacantUntil or b.tasks or w.world<q.at then continue end
-            local function flag(n)
-                return call("MISC::_IS_STATE_FLAG_OF_COMPOUND_SET","u32,i32->b",p.compound,n)
-            end
-            local function clocks()
-                return call("MISC::_GET_RECOVERY_TIME_OF_COMPOUND","u32->i32",p.compound),
-                    call("MISC::_GET_RESET_TIME_OF_COMPOUND","u32->i32",p.compound)
-            end
-            local function set(a)
-                call("MISC::_SET_RECOVERY_TIME_OF_COMPOUND","u32,i32->",p.compound,a)
-                call("MISC::_SET_SCHEDULED_RESET_TIME_OF_COMPOUND","u32,i32->",p.compound,a)
-                local x,y=clocks()
-                return x==a and y==a
-            end
-            q.checked=true
-            local function retry()
-                -- GTA can leave only one date populated for several minutes
-                -- after streaming out. Back off to one probe every two minutes,
-                -- retaining the request without polling on every frame.
-                q.failed=math.min(5,(q.failed or 0)+1)
-                q.checked=nil
-                q.nextTry=w.t+math.min(120,10*2^(q.failed-1))
-            end
-            local x,y=clocks()
-            if type(x)~="number" or x~=y or x<=0 or x>2147483647 or x%1~=0 then
-                if not q.failed then log("Crew clocks missing or unmatched / "..p.label) end
-                q.unstable=true q.confirm=nil
-                retry()
-                return
-            end
-            -- A previous build could already have expired these dates. Only
-            -- finish that same handoff, never a fresh cooldown or an old save.
-            if (b.reopened or b.regroupDone) and (x>=t or x<t-(w.world-q.at)-2
-                or (b.reopenClock and b.reopenClock~=0 and x~=b.reopenClock)) then continue end
-            local regroup=flag(10)
-            local unfinished,count=L.progress(i)
-            -- A missing objective counter is ambiguous. A real 0/0 reading
-            -- needs the game's positive completion flag before any change.
-            if unfinished or (unfinished==nil and count~="0/0") or type(regroup)~="boolean"
-                or ((regroup or unfinished==nil) and flag(11)~=true) then retry() return end
-            if (regroup or x>t) and ((d<=1000^2 and call("CLOCK::_IS_NIGHT_TIME","->b")~=false)
-                or flag(6)~=false or not quiet(rt,p)) then
-                q.nextTry=w.t+2 q.checked=nil
-                return
-            end
-            -- A transient match after disagreement must persist for a second
-            -- quiet sample. Do not derive either timestamp from its sibling.
-            if q.unstable and (regroup or x>t) and q.confirm~=x then
-                q.confirm=x q.nextTry=w.t+2 q.checked=nil
-                return
-            end
-            if x>t then
-                if not set(t-1) then
-                    log("Crew clocks failed / "..p.label.." / restored "..tostring(set(x)))
-                    return
-                end
-                x=t-1
-                log("Crew clocks expired / "..p.label)
-            end
-            if not b.reopened then b.reopened=true rt.dirtyAt=w.t end
-            b.reopenClock=x
-            if regroup then
-                if flag(10)~=true then retry() return end
-                call("MISC::_SET_STATE_FLAG_OF_COMPOUND","u32,i32,b,i32->",p.compound,10,false,0)
-                if flag(10)~=false then
-                    if not q.releaseChecks then log("Regroup still active / "..p.label) end
-                    q.releaseChecks=(q.releaseChecks or 0)+1
-                    if q.releaseChecks<3 then retry() end
-                    return
-                end
-                log((if b.regroupDone then "Regroup corrected / " else "Regroup ended / ")..p.label)
-            end
-            b.regroupDone=true rt.dirtyAt=w.t
+        if not b then return end
+        local d=(rt.x-p.x)^2+(rt.y-p.y)^2
+        if (rt.scene and rt.scene.i==i) or d<=math.max(215,range)^2 or b.tasks
+            or (w.war and w.war.site==i) or (w.claim and w.claim.site==i) or (w.job and w.job.active and w.job.site==i) then
+            q.next=w.t+2
             return
         end
+        local function flag(n)
+            return call("MISC::_IS_STATE_FLAG_OF_COMPOUND_SET","u32,i32->b",p.compound,n)
+        end
+        local function clocks()
+            return call("MISC::_GET_RECOVERY_TIME_OF_COMPOUND","u32->i32",p.compound),
+                call("MISC::_GET_RESET_TIME_OF_COMPOUND","u32->i32",p.compound)
+        end
+        local function set(a)
+            call("MISC::_SET_RECOVERY_TIME_OF_COMPOUND","u32,i32->",p.compound,a)
+            call("MISC::_SET_SCHEDULED_RESET_TIME_OF_COMPOUND","u32,i32->",p.compound,a)
+            local x,y=clocks()
+            return x==a and y==a
+        end
+        local function retry(why)
+            q.fails=(q.fails or 0)+1
+            q.next=w.t+math.min(120,10*2^(math.min(5,q.fails)-1))
+            if q.why~=why then q.why=why log("Site still shut / "..p.label.." / "..why) end
+        end
+        local regroup=flag(10)
+        local x,y=clocks()
+        local paired=type(x)=="number" and x==y and x>0 and x<=2147483647 and x%1==0
+        if regroup~=true and not (regroup==false and paired and x>t) then
+            known.sites[i]={next=w.t+15}
+            return
+        end
+        -- GTA's own objectives come first. The place isn't shut while they last.
+        local unfinished,count=L.progress(i)
+        if unfinished or (unfinished==nil and count~="0/0") then return retry("GTA's objectives "..(count or "unknown")) end
+        if (regroup or unfinished==nil) and flag(11)~=true then return retry("not cleared") end
+        if flag(6)~=false or not quiet(rt,p) then q.next=w.t+2 return end
+        if not paired then
+            -- One date can stay empty for minutes after the place streams out.
+            -- It must not keep the door shut for good.
+            q.unstable=true q.confirm=nil
+            q.split=q.split or w.t
+            if w.t-q.split<240 then return retry("dates don't match") end
+        elseif q.unstable and q.confirm~=x then
+            q.confirm=x q.next=w.t+2
+            return
+        elseif x>t then
+            if not set(t-1) then
+                set(x)
+                return retry("dates refused")
+            end
+        end
+        if regroup then
+            call("MISC::_SET_STATE_FLAG_OF_COMPOUND","u32,i32,b,i32->",p.compound,10,false,0)
+            if flag(10)~=false then return retry("GTA kept it shut") end
+        end
+        log("Site open again / "..p.label.." / "..b.owner)
+        known.sites[i]={next=w.t+15}
     end
     function L.clear()
         L.endDress()

@@ -16,13 +16,17 @@ return function(o)
     local S,w=o.S,o.w
     local talks=0
     local function dollars(n) return "$"..n end
-    local function price(t) return if t.role=="Officer" then 300 else 200 end
+    local function price(t) return if t.recruit then S.recruit.price elseif t.role=="Officer" then 300 else 200 end
     local function pocket(t) return 40+t.uid%5*15 end
     local function context(t)
         local c={fill={price=dollars(price(t)),pocket=dollars(pocket(t)),name=t.name,gang=t.group}}
         local p,owner=t.actor.identity,t.actor.owner
         local function answers(topic)
             return (t.told or 0)<most and (S.knows(w,p,owner,topic,o.history(t.uid) or {}))~=nil
+        end
+        if t.recruit then
+            c.fill.odds=S.recruit.odds(w,{met=t.met}).."%"
+            c.fill.better=S.recruit.odds(w,{met=t.met,paid=true}).."%"
         end
         function c.has(kind,value)
             if kind=="topic" then
@@ -33,7 +37,7 @@ return function(o)
                 end
                 return answers(value)
             elseif kind=="lead" then return Known.has(w,value)
-            elseif kind=="money" then return S.spendable(w)>=price(t)
+            elseif kind=="money" then return not t.met and S.spendable(w)>=price(t)
             elseif kind=="mercy" then return o.canSpare(t)==true
             elseif kind=="pocket" then return Known.scene(w,"rob"..t.uid)==nil end
             return false
@@ -75,6 +79,12 @@ return function(o)
             if Known.scene(w,"rob"..t.uid) then return false end
             Known.mark(w,"rob"..t.uid,"done")
             w.pending+=pocket(t)
+        elseif kind=="join" then
+            if c.paid and S.spendable(w)<price(t) then return false end
+            local ok,why=o.join(t,c.paid)
+            if ok==nil then t.revealed=why return false end
+            if c.paid then w.pending-=price(t) end
+            t.joined=ok
         elseif kind=="truce" then o.memory.peace(p)
         elseif kind=="trust" then
             p.trust=math.min(5,(p.trust or 1)+1)
@@ -105,6 +115,10 @@ return function(o)
             end
         end
         local e=Talk.choose(t,t.ctx,function(kind,choice) return act(t,kind,choice,pad) end)
+        if e.act=="join" and not e.refused then
+            e.joined=t.joined
+            if not t.joined then Talk.go(t,t.ctx,"no") end
+        end
         e.site=t.found t.found=nil
         return e
     end

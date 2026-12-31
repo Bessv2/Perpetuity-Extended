@@ -106,7 +106,7 @@ return function(C,S)
         if pool then
             table.remove(pool,n)
             if pool==w.displaced and #pool==0 then w.displaced=nil end
-        else p.name=r.name end
+        else p.name=r.name p.female=r.female or p.female end
         S.forgetLocal(w,p.uid)
         p.originCrew=r.owner
         p.trust=trust

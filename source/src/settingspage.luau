@@ -107,7 +107,7 @@ return function(v,k)
         -- A small screen with the usual places marked.
         local top=nextY+30
         rect(853,top,534,300,c.ink,6) rect(853,top,534,300,tile,6,.6)
-        for _,q in ipairs({{12,80,118,34,"Next step"},{195,10,144,20,"Target health"},{208,40,118,24,"Takeover timer"},{402,34,120,36,"Site status"},{378,78,144,40,"Messages"}}) do
+        for _,q in ipairs({{12,80,118,34,"Next step"},{195,10,144,20,"Target health"},{208,40,118,24,"Takeover status"},{402,34,120,36,"Site status"},{378,78,144,40,"Messages"}}) do
             rect(853+q[1],top+q[2],q[3],q[4],panel,4) rect(853+q[1],top+q[2],3,q[4],pink)
             label(q[5],853+q[1]+8,top+q[2]+q[4]/2-11,q[3]-12,body,face(18))
         end
@@ -191,9 +191,9 @@ return function(v,k)
         end
     else
         local sample=({receipts={"BuckMe","Last credit   +$120"},searchTips={"Search area","Look for the person in the letter."},
-            texts={"John Dog","Kill Len Massey at Status Auto Imports.","I'll do it   /   Who are they?   /   Not now"},
-            chat=({Everything={"John Dog","I bought a plant for the office. It is plastic.","Does it know?   /   Why?"},
-                ["Jobs and tips"]={"John Dog","The police are paying attention to your driving.","Thanks, John"}})[opt[2]] or {"John Dog","It has gone quiet out there. Is that you?","It's done"},
+            texts={"John Dog","Neutralize Len Massey at Status Auto Imports.","I'll do it   /   Who are they?   /   Not now"},
+            chat=({Everything={"John Dog","I have eleven screens on and I can't find my glasses.","On your head?   /   Check the cameras"},
+                ["Jobs and tips"]={"John Dog","The police have taken an interest in your driving.","Thanks, John"}})[opt[2]] or {"John Dog","It's gone quiet out there. Is it done?","It's done"},
             sounds={"Menu open","New message from John Dog","Promotion, loss or revenge"},
             diagnostics={"Nova Auto Junkyard","GTA tasks 3   /   Regroup no","Defenders 8   /   Reassigned 0   /   Raiders 0"}})[id]
         if opt[2]=="Off" then label("Hidden during play",854,556,532,muted,small,.5)

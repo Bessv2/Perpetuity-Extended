@@ -3026,9 +3026,9 @@ local base=w.bases[i]
 assert(base.owner=="Crew" and not base.vacantUntil and writes==0 and reads==0)
 assert(ids==2)
 visit(300)
-advance(5)
-assert(writes==2 and reads==4 and recovery==game-1 and reset==game-1 and base.reopened)
-assert(releases==1 and base.regroupDone and not regroup)
+advance(45)
+assert(writes==2 and recovery==game-1 and reset==game-1)
+assert(releases==1 and not regroup)
 local manager=S.identity(w,"Crew")
 manager.originCrew="S4S" manager.trust=1 manager.name="Noel Charles"
 w.crew={manager}
@@ -3058,84 +3058,27 @@ assert(entities[peer].posted==false and entities[who].posted==true)
 advance(50)
 assert(ids==4 and w.job==offer and not offer.escortCount and tasked==0 and not w.claim)
 entities[peer].dead=true advance(52)
-assert(ids==4 and writes==2 and reads==4)
+assert(ids==4 and writes==2 and releases==1)
 target=nil mission=true advance(3)
 assert(not entities[who] and not entities[peer])
 print("PASS JanJak's cooldown, paired dates and one regroup release, friendly manager and member, cleanup, no refills")
 local library=require("../release/Extended/scripts/lib/perpetuityextended_people")
 local L=library.localSpawns(World,{},fake.native.call,nil,nil,nil,nil,nil,print)
-local function retry(t)
-    base.reopened=nil base.regroupDone=nil
-    L.reopen(w,S,{x=op.x+300,y=op.y,z=op.z,me=p},t,215)
-end
-writes=0 recovery=0 reset=0
-base.reopened=nil base.regroupDone=nil base.reopenClock=nil
-local loading={x=op.x+300,y=op.y,z=op.z,me=p}
-L.reopen(w,S,loading,game,215)
-assert(not base.reopened and not base.regroupDone and not base.reopenClock and writes==0)
-w.t+=11 recovery=game-1 reset=recovery
-L.reopen(w,S,loading,game,215)
-assert(base.reopened and base.regroupDone and base.reopenClock==recovery and writes==0)
-recovery=game+99 reset=game+100
-retry(game) assert(writes==0 and not base.reopened)
-recovery=reset fail=true
-completed=2 retry(game)
-assert(writes==0 and not base.reopened,"unfinished site with matching clocks")
-completed=3
-retry(game) assert(writes==4 and not base.reopened and recovery==reset and reset==game+100)
-fail=false writes=0
-w.war={site=i}
-retry(game) assert(writes==0)
-w.war=nil
-recovery=game-1 reset=recovery
-retry(game) assert(writes==0 and base.reopened)
--- Previously synchronized slots may still have a live regroup flag.
-regroup=true base.regroupDone=nil night=true
+for k in ipairs(World.sites) do if k~=i then w.bases[k]=nil end end
 local scene={x=op.x+400,y=op.y,z=op.z,me=p}
-local function later()
-    w.t+=3 L.reopen(w,S,scene,game,215)
-end
-later() assert(regroup and releases==1)
-scene.x=op.x+1200 battle=true later() assert(regroup and releases==1)
-battle=false threat=215 later() assert(regroup and releases==1)
-threat=300 later() assert(regroup and releases==1)
-threat=nil later() assert(not regroup and releases==2 and base.regroupDone and writes==0)
-regroup=true later() assert(regroup and releases==2)
--- Farm Fix: a save already marked done, with the original expired clock and
--- GTA's own regroup flag back on. Do not intervene inside an active scene.
-scene.scene={i=i}
-later() assert(regroup and releases==2)
-scene.scene=nil
-w.war={site=i}
-later() assert(regroup and releases==2)
-w.war=nil
-later() assert(not regroup and releases==3 and writes==0 and base.regroupDone)
-regroup=true
-later() assert(regroup and releases==3)
-local function reload()
-    L.reopen(w,S,{x=scene.x,y=scene.y,z=scene.z,me=p},game,215)
-    assert(writes==0)
-end
-recovery=game-2 reset=recovery
-reload() assert(regroup and releases==3,"later elapsed clock must not reuse old proof")
-recovery=game-1 reset=recovery
-base.reopenClock=nil -- upgrade from builds that didn't save the paired date
-reload() assert(not regroup and releases==4 and base.reopenClock==recovery)
-regroup=true
-base.reopenClock=0 -- old builds could store the unset clock
-recovery=game+80 reset=recovery
-reload() assert(regroup and releases==4 and base.reopenClock==0)
-recovery=game-1 reset=recovery
-reload() assert(not regroup and releases==5 and base.reopenClock==recovery)
-regroup=true
-base.regroupDone=nil
-recovery=game+50 reset=recovery
-L.reopen(w,S,{x=scene.x,y=scene.y,z=scene.z,me=p},game,215)
-assert(regroup and releases==5 and writes==0)
-recovery=game-1 reset=recovery cleared=false
-L.reopen(w,S,{x=scene.x,y=scene.y,z=scene.z,me=p},game,215)
-assert(regroup and releases==5 and writes==0)
-w.sites1=nil
-recovery=game+100 reset=recovery
-retry(game) assert(writes==0 and not base.reopened)
-print("PASS mismatch, partial native failure with rollback, battle, elapsed and unproven transfers skipped")
+local function later() scene.shut=nil w.t+=3 L.reopen(w,S,scene,game,215) end
+-- A refused write is rolled back, and the site stays as it was.
+writes=0 regroup=true recovery=game+100 reset=game+100 fail=true
+completed=2 later() assert(writes==0 and regroup,"unfinished objectives")
+completed=3 later() assert(writes==4 and regroup and releases==1 and recovery==reset and reset==game+100)
+fail=false writes=0
+w.war={site=i} later() assert(writes==0 and regroup) w.war=nil
+battle=true later() assert(regroup and releases==1) battle=false
+threat=215 later() assert(regroup) threat=300 later() assert(regroup) threat=nil
+scene.scene={i=i} later() assert(regroup) scene.scene=nil
+cleared=false later() assert(regroup and writes==0) cleared=true
+night=true later() assert(not regroup and releases==2 and writes==2,"night kept it shut")
+-- Fought over again. It opens again.
+regroup=true recovery=game-1 reset=recovery later() assert(not regroup and releases==3 and writes==2)
+later() assert(releases==3)
+print("PASS refused dates rolled back, fights and visits wait, and a second fight reopens too")

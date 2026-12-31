@@ -231,9 +231,9 @@ function Mail.preview(key,how)
     return text
 end
 local remarks={
-    [0]={"That wasn't the arrangement. The fee stands.","Not how I would have done it. Payment follows.","I saw the report. The agreed minimum stands."},
-    [1]={"One condition slipped. I've adjusted the amount.","A detail changed. So did the figure.","That took a different turn. The fee was adjusted."},
-    [2]={"As arranged. The full amount is due.","Everything accounted for. Full payment.","The terms were met. That closes it."}
+    [0]={"Neither of the extras, I'm afraid. The fee's still yours.","It's done, and it was messy. I'll pay what I promised.","I won't pretend that was tidy. You'll get the fee."},
+    [1]={"One of the two extras. I've added it on.","You got one of the extras, so that's in there with the fee.","Half the extras. That's better than I'd have managed."},
+    [2]={"Both extras. I've paid the lot.","Everything I asked for, and both extras with it.","You did all of it. I had to go and find more money."}
 }
 function Mail.assessment(chapter,count)
     local options=remarks[count]

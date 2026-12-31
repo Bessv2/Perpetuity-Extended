@@ -2,6 +2,7 @@
 -- the player's layout where it goes. The ones nobody moved stack on the right,
 -- above everything GTA shows there: button prompts, texts, calls and the phone.
 local Theme=Theme or require("./theme")
+local Detect=Detect or require("./detect")
 local H={}
 -- VISE puts the top of a phone in the player's hand at 44.5% of the height.
 local clear,ceiling=.42,.04
@@ -10,10 +11,9 @@ H.sample={
     notices={{title="New message from John Dog",body="Len Massey   /   Rusty Anchor",shortcut="Page Down",pay="$1,250 base   /   Up to $600 in bonuses",offer=true,signal="Contract"}},
     step={title="Rusty Anchor",text="Find Len Massey. Look from within 25 m or use binoculars."},
     siteCard={id="M7",owner="M7",title="Nova Auto Junkyard",action="Alerted",status="Leader active",remaining=8},
-    takeover={title="Turf war",text="Fishing Shacks",time="2:54",kind="War"},
+    takeover={title="Takeover available",text="Take out their captain   /   3 guards",kind="Takeover",open=true},
     boss={name="Len Massey",role="Contract target",health=.62},
     run={title="Crates to Ocean Beach Lab",text="1.4 km   /   Worth $1,400"},
-    tail={title="Following Len Massey",level=.45,text="Stop 1 of 2. Hang back and watch."},
     heat={level=2,of=5,text="Rivals are watching the roads."},
     credit={amount="+$1,250"},
     ask="Hold LT or right mouse to talk",
@@ -21,7 +21,7 @@ H.sample={
     diagnostic={"Nova Auto Junkyard","GTA tasks 3   /   Regroup no","Defenders 8   /   Reassigned 0   /   Raiders 0"},
 }
 function H.any(v)
-    return v.step or v.takeover or v.boss or v.run or v.tail or v.heat or v.credit
+    return v.step or v.takeover or v.boss or v.run or v.marks or v.heat or v.credit
 end
 function H.draw(v,k)
     local c=Theme.colors
@@ -89,12 +89,13 @@ function H.draw(v,k)
     end
     if v.takeover then
         local t=v.takeover
-        if at("takeover",mid(380),104*base,380,68) then
-            card(380,68)
+        if at("takeover",mid(440),104*base,440,68) then
+            card(440,68)
             k.badge(t.kind,30,34,14)
-            label(t.title,56,11,210,c.white,face(20,true))
-            label(t.text,56,37,if t.time then 230 else 310,c.body,face(18))
-            if t.time then label(t.time,280,20,84,c.white,face(26,2),1) end
+            local room=if t.time then 290 else 370
+            label(t.title,56,11,room,if t.open then c.gold else c.white,face(20,true))
+            label(t.text,56,37,room,c.body,if k.width(t.text,face(18))>room then face(16) else face(18))
+            if t.time then label(t.time,340,20,84,c.white,face(26,2),1) end
         end
     end
     -- GTA keeps its help text in the top left. Start below it.
@@ -114,16 +115,7 @@ function H.draw(v,k)
             label(r.text,20,39,336,if r.warn then c.red else c.body,face(18))
         end
     end
-    if v.tail then
-        local q=v.tail
-        if at("tail",29*base,sh*.27+278*base,372,86) then
-            card(372,86)
-            label(q.title,20,10,336,c.white,face(20,true))
-            label(q.text,20,37,336,if q.level>=.6 then c.red else c.body,face(18))
-            rect(20,68,332,6,c.rule,3)
-            if q.level>0 then rect(20,68,math.max(6,332*q.level),6,if q.level>=.6 then c.red else c.accent,3) end
-        end
-    end
+    if v.marks then Detect.draw(v.marks,k) end
     if v.heat then
         local q=v.heat
         if at("heat",29*base,sh*.27+196*base,372,72) then

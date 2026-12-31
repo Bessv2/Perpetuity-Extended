@@ -1,6 +1,6 @@
 # Perpetuity Extended player guide
 
-For version 1.0.0 RC24. Based on Perpetuity 0.5.16 by wShimp.
+For version 1.0.0 RC26. Based on Perpetuity 0.5.16 by wShimp.
 
 GTA VI Story Mode · Windows x64 · VISE 0.9.7 or newer
 
@@ -105,7 +105,7 @@ You need VISE 0.9.7 or newer, already working, and the mod installed. The instal
 |---|---|
 | More story | Reply **Any work?** to John. His next letter comes about two game hours after the last job. |
 | Money now | Open **Runs**. If you have no site, John’s supplier may lend you 10 crates to sell. |
-| People on your side | Greet locals in the street. The ones who like you show up under **Crew → Recruit**. |
+| People on your side | Hold aim on anyone in the street, without a weapon, and ask them to join. John’s prospects show up under **Crew → Recruit**. |
 | Territory | [Take your first site](#take-a-site). Go in with armor, because gang bosses have four times the usual health. |
 | Just the jobs | Turn on **Options → Gameplay → Contracts only**. |
 
@@ -146,6 +146,8 @@ Install the new version over the old one with the setup file. Your campaign carr
 
 | Version | What it brought |
 |---|---|
+| RC26 | John Dog has been rewritten: his letters, texts, small talk, place hints and what he says about each target. He now tells you where his names come from, who is being hurt and why they have to be stopped. Sites you could go into stay open after a fight, whoever holds them. |
+| RC25 | A line at the top of the screen says whether a site can be taken. Defenders who are hurt and motionless, or who ran, no longer count. The mod is calmer by default, and [Quick mode](#calm-pace-and-quick-mode) brings the old pace back. An eye marks whoever can see you. You can ask anyone on the street to join your crew, John texts you prospects, and locked doors at your own sites open for you. |
 | RC24 | [In five of the 50 jobs](#when-john-has-half-the-story), the target is the one in danger, and you protect them. |
 | RC23 | Every job can be played from the phone and map. John texts you when somebody attacks one of your places. The site panel only shows during a fight or alert. |
 | RC22 | A new John Dog and one story across all 50 jobs. Every target has a new reason, and letters you already had show their new text. Owen Finch is now Owen Frost. |
@@ -197,7 +199,7 @@ Short tours show how things work by cutting between the real places, with a capt
 | Drop the job (**Abandon**, during a job) | Right twice, then Enter twice | D-pad Right twice, then A / Cross twice |
 | Read the letter | Up, then Up / Down to scroll | D-pad Up, then Up / Down to scroll |
 
-John Dog is an anonymous man who watches people who hurt others and get away with it. He picks the names himself, tells you what they did and pays you out of his own pocket. You never learn who he is. His letters tell one story across all 50 jobs, and you still decide what happens when you find someone. You can play every job from your phone and the map without opening the menu. If you do open it, **What to do**, beside the letter in **Contracts**, gives your next step in plain words, and the four steps under the letter show how far along you are. The same step appears on GTA’s objective line for ten seconds whenever it changes, and again when you close the menu from Contracts.
+John Dog is an anonymous man with a list. A state program he helped write puts names on it: people who are about to be in trouble. It never says whether they’ll cause it or get hurt by it, so he checks. When he believes someone is hurting others, he tells you what they did and pays you out of his own pocket. You never learn who he is. His letters tell one story across all 50 jobs, and you still decide what happens when you find someone. You can play every job from your phone and the map without opening the menu. If you do open it, **What to do**, beside the letter in **Contracts**, gives your next step in plain words, and the four steps under the letter show how far along you are. The same step appears on GTA’s objective line for ten seconds whenever it changes, and again when you close the menu from Contracts.
 
 1. **Take the job.** John texts you who, why, where and how much. Answer **I’ll do it** in **Messages**, or use his app or his picture on the map. **Not now** puts the offer off for two game hours. The GPS route is set as soon as you accept.
 2. **Go to the search area.** Choose **GPS area** to set the route again. Read below John’s signature for the landmark, direction and guard count.
@@ -273,7 +275,7 @@ Targets don’t just stand there. They sit, lean, smoke or take a call at spots 
 
 **Guards warn you first.** Crowd the target and a guard looks at you, then steps in, then tells you to back off. Leave and they calm down. Stay close after the warning and it turns into a fight. A weapon in your hand makes them nervous much faster, and shooting still starts the fight at once.
 
-**Follow a target.** Once you have found them, stay within 60 m. A small **Following** card shows how suspicious they are. Being seen within 20 m, coming closer than 12 m or running near them raises it. From farther away you are just someone on the street. If you lose them, you have 45 seconds to catch up. Targets stay on foot while they go about their day, and they don’t take your car. Follow them for two stops and you know their routine, which may come up if you talk.
+**Follow a target.** Once you have found them, stay within 60 m. An eye over their head shows how suspicious they are. Being seen within 20 m, coming closer than 12 m or running near them raises it. From farther away you are just someone on the street. If you lose them, you have 45 seconds to catch up. Targets stay on foot while they go about their day, and they don’t take your car. Follow them for two stops and you know their routine, which may come up if you talk.
 
 **Lure a target.** Once you know the routine, reply **Get them alone** to John on GTA’s phone. The target walks to a quiet spot with one guard and waits there for about two minutes.
 
@@ -432,6 +434,8 @@ The **Map** tab opens on the list of owners. From there, choose either route.
 6. **Leave.** Get 185 m away. That decides it.
 7. **Wait a game day.** Your crew moves in and the site starts to pay.
 
+**You can always go back in.** GTA shuts a site for a while after a fight. The mod opens it again once you are about 215 m away and nobody is fighting, whoever holds it. If a door still won’t open, stand at it and press **H** or hold **D-pad Left** to go through.
+
 | Guards you cleared, out of four | Your chance |
 |---|---|
 | None | 50% |
@@ -440,7 +444,17 @@ The **Map** tab opens on the list of owners. From there, choose either route.
 | Three | 88% |
 | All four | 100% |
 
-If it fails, the family keeps the site but has no leader for a while. **A site without a leader can be taken too.** Put every guard down, at least one of them yourself. The chance starts at 25%, and each guard you put down adds 3 points. Guards you already know by name add more.
+If it fails, the family keeps the site but has no leader for a while. **A site without a leader can be taken too.** Clear every guard, at least one of them yourself. The chance starts at 25%, and each guard you put down adds 3 points. Guards you already know by name add more.
+
+**The line at the top tells you where you stand.** Walk into a rival site and it says one of these:
+
+| It says | What it means |
+|---|---|
+| **Takeover available** | The place can be taken. Below it is what to do next: take out the leader, or how many are left to clear and how near the closest one is. |
+| **Takeover 75%** | You can leave and claim it now. It shows how many you cleared and how far you still have to go. |
+| **No takeover yet** | Something has to happen first, such as finishing another takeover. It says what. |
+| **No takeover here** | Site takeovers are turned off in Gameplay. |
+| **Turf war** | Two crews are fighting over it, with the time left. |
 
 **Then look after it.** Make one site your **Home** under **Crew → Assignments**. Home can’t be raided, and its manager builds Trust twice as fast. You can move Home once per game day. If you took a site from a family you had peace with, that peace is over.
 
@@ -460,7 +474,7 @@ If it fails, the family keeps the site but has no leader for a while. **A site w
 
 With **Options → Jobs and alerts → Brief alerts** on, a panel shows the owner, leader status and confirmed defenders of a hostile site as soon as there is a fight or its people are alerted. It stays hidden while you only look around. The count can grow as people arrive. After the leader falls, the panel uses the same defender count as your takeover attempt. During a turf war, the panel shows who is standing, down and dead on both sides, and lists pending arrivals separately as **incoming**.
 
-**Someone who is down is out of the fight.** You don’t have to finish people you shot in the legs or knocked out. They count for takeovers and turf wars. Walk up and hold the talk button to question them. One more hit or a kick kills them.
+**Someone who is down is out of the fight.** You don’t have to finish people you shot in the legs or knocked out. They count for takeovers and turf wars, no matter who shot them. So does anyone who is badly hurt and has stopped moving, and at a rival site anyone who has run away. If they get up or come back, they count as a defender again. A leader who is down but alive opens the site too, once every guard is out, unless they are the target of your current job. Walk up and hold the talk button to question them. One more hit or a kick kills them.
 
 Home can’t be raided, and rivals leave a site alone for about 15 minutes of play after you take it.
 
@@ -571,15 +585,16 @@ The first local visit to a new raid allows at least 60 seconds for two waves or 
 
 | To do this | Keyboard | Controller |
 |---|---|---|
-| Greet someone | GTA’s own greet prompt | GTA’s own greet prompt |
+| Ask someone on the street | Weapon away, hold right mouse on them for about a second | Weapon away, hold L2 / LT on them for about a second |
 | Open the **Crew** tab | Page Down, then E once | R3 + D-pad Up, then R1 / RB once |
 | Go to **Recruit** | Left / Right to **Recruit**, then Down | D-pad Left / Right to **Recruit**, then Down |
 | Choose a person | Up / Down | D-pad Up / Down |
 | Hire them | Enter, then Enter again to confirm | A / Cross, then A / Cross again to confirm |
 
-Your crew can have up to 12 people, managers included. **Crew → Recruit** lists who is willing to join. There are three ways to get someone on that list:
+Your crew can have up to 12 people, managers included. There are four ways to find them:
 
-- **Greet locals** in the street. Named locals who like you can join.
+- **Ask anyone on the street.** Put your weapon away, get within 3.5 m and keep holding aim on them. You see your odds before you ask. They start at 30% and rise 2 points with each point of reputation, up to 80%. Offering $100 from your crew’s earnings adds 20 points, and you pay it whatever they say. If someone says no, ask somebody else. Turn this off under **Options → Jobs and alerts → Ask people to join**.
+- **John’s prospects.** John texts you a name now and then, with what they are good at and your odds: 50% plus 2 points for each point of reputation, up to 95%. Answer him, or find the name in **Crew → Recruit** for 45 minutes. He finds someone about every 25 minutes, or every 10 with Quick mode on.
 - **Make peace with gang members.** Leave a reunion peacefully, or agree on a truce.
 - **Help defectors.** Protect one in a street encounter, then check the list.
 
@@ -717,7 +732,22 @@ Routine member and raider deaths stay in **People**. Higher ranks and your assig
 | Talk to a calm group’s leader | Hold right mouse, or press U | Hold L2 / LT |
 | Leave | Walk away | Walk away |
 
-Spontaneous encounters are rare, about a quarter as often as in RC20. After a fight, a job or another encounter, nothing new starts for about **two and a half minutes**. A group can appear close by or up to about 100 m away, always out of view. If only one gang is around, that is the gang you meet. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
+#### Calm pace and Quick mode
+
+The mod leaves you more room by default. **Options → Jobs and alerts → Quick mode** brings back the pace of RC24.
+
+| | Calm (default) | Quick mode |
+|---|---|---|
+| Quiet time after a fight, a job or an encounter | 6 minutes | 2.5 minutes |
+| Random turf wars | About every 45 minutes | About every 20 minutes |
+| Next street encounter | About 30 minutes | About 15 minutes |
+| John’s next job | 6 game hours | 2 game hours |
+| John’s small talk | After 30 minutes or more without a text | After 8 minutes or more |
+| Minor gang news on screen | One every 10 minutes, the rest in **News** | As it happens |
+
+News about your own sites, your jobs and your takeovers always reaches you at once.
+
+Spontaneous encounters are rare. A group can appear close by or up to about 100 m away, always out of view. If only one gang is around, that is the gang you meet. After fast travel or stepping out of a vehicle, you get at least **30 seconds** before a new random street group can appear. Traveling and fighting at a site leave tension intact.
 
 Travel away from busy sites and contract parties. Slow below about 18 mph and get a clear view within **24 m** to reveal the scene. You can pull over and come back if you pass it at speed. For a **Help** action, get out of your vehicle, close the menu, keep a clear view and hold **L2 / LT** or the **right mouse button**.
 
@@ -808,7 +838,7 @@ Pages fade and slide, and the highlight glides from row to row. To have everythi
 
 **Theme** offers Sunset, Original, Dark and High contrast, and **Accent color** changes the highlight. Both preview as you choose.
 
-**Arrange your screen** moves everything the mod keeps on screen: messages, your next step, site status, the takeover timer, target health, runs, heat and more.
+**Arrange your screen** moves everything the mod keeps on screen: messages, your next step, site status, the takeover line, target health, runs, heat and more.
 
 | Action | Keyboard | Controller |
 |---|---|---|

@@ -105,6 +105,13 @@ test("every state has one plain step",function()
     same(f.text(),"Kill Len Massey. Bonus: get no wanted stars.")
 end)
 
+test("only a target worth following asks you to follow, and it is never the only way",function()
+    local f=setup() f.job.active=true f.job.hunt.found=true f.rt.x=0 same(f.step(),"kill")
+    f.rt.follow={left=2} same(f.step(),"follow2") assert(f.text():find("^Optional: follow Len Massey to 2 stops") and f.text():find("make the kill now",1,true),f.text())
+    f.rt.follow={left=1} same(f.step(),"follow1") assert(f.text():find("one more stop",1,true))
+    f.rt.follow={left=1,lost=true} same(f.step(),"followlost") f.rt.follow=nil same(f.step(),"kill")
+end)
+
 test("a target you found and left behind sends you back",function()
     local f=setup()
     f.job.active=true f.job.hunt.found=true f.rt.x=0 same(f.step(),"kill")

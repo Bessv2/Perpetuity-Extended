@@ -3015,6 +3015,7 @@ S.event=function(...)
 end
 local function raise(name)
     kind=name
+    w.options.quick=true -- one after another, at the old pace
     cfg.encounters=true w.tension=100 w.encounterAt=0
     player.x,player.y=site.x+500,site.y
     local before=w.seq

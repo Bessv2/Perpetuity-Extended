@@ -87,17 +87,50 @@ return function(w,journal,rt,call,pos,hit)
         state.prone=was or w.t-state.proneAt>=(if writhe or state.recheck then .5 else 1.25)
         return state.prone
     end
+    -- GTA does not flag everyone who is finished. Hurt by anyone, and then not
+    -- moving, is out as well: two seconds on the floor (three while a combat flag
+    -- lingers), eight for someone badly hurt who sits or leans. A scratch never is.
+    local function still(h,a)
+        if a.hurtFor~=h then a.hurtFor=h a.hurt=nil a.hurtCheck=nil a.slump=nil end
+        if not a.hurt then
+            if a.hurtCheck and w.t>=a.hurtCheck and w.t-a.hurtCheck<.5 then return false end
+            a.hurtCheck=w.t
+            a.hurt=a.injured or a.lastState=="Wounded" or (a.observation and a.observation.hurt)
+                or call("ENTITY::HAS_ENTITY_BEEN_DAMAGED_BY_ANY_PED","h->b",h)==true or nil
+            if not a.hurt then return false end
+        end
+        local x,y,z=pos(h)
+        if not z or active(h) then a.slump=nil return false end
+        local lying=Figure.lying(call,h,x,y,z,true)
+        local limp=lying or (lying==nil and call("PED::IS_PED_RAGDOLL","h->b",h)==true)
+        local combat=call("PED::IS_PED_IN_COMBAT","h,h->b",h,rt.me)==true
+        if not limp then
+            local hp,max=call("ENTITY::GET_ENTITY_HEALTH","h->i32",h),call("PED::GET_PED_MAX_HEALTH","h->i32",h)
+            if combat or type(hp)~="number" or type(max)~="number" or max<=0 or hp>max*.6 then a.slump=nil return false end
+        end
+        local r=a.slump
+        local drift=if a.out then 1.5 else .5
+        if not r or w.t-r.last>1.5 or r.limp~=limp or (x-r.x)^2+(y-r.y)^2+(z-r.z)^2>drift^2 then
+            r={x=x,y=y,z=z,at=w.t,limp=limp}
+            a.slump=r
+        end
+        r.last=w.t
+        a.upright=not limp or nil
+        return w.t-r.at>=(if not limp then 8 elseif combat then 3 else 2)
+    end
     -- Out of the fight. Someone bleeding out can crawl, and GTA often keeps
     -- calling it combat, so neither puts them back in. Shooting or standing up does.
     function R.out(h,a)
         if a.outFor==h and a.outCheck and w.t>=a.outCheck and w.t-a.outCheck<.25 then return a.out==true end
         if a.outFor~=h or (a.outCheck and w.t<a.outCheck) then a.outAt=nil a.out=nil end
         a.outFor=h a.outCheck=w.t
+        a.upright=nil
         if R.downed(h,a) then a.outAt=a.outAt or w.t a.out=true return true end
         local signal=false
         for _,n in ipairs({"PED::IS_PED_INCAPACITATED","TASK::IS_PED_IN_WRITHE","PED::IS_PED_FATALLY_INJURED","PED::_IS_PED_DYING","PED::_IN_DOWNED_MOTION_STATE"}) do
             if call(n,"h->b",h)==true then signal=true break end
         end
+        if not signal and still(h,a) then a.outAt=a.outAt or w.t a.out=true return true end
         if not signal or call("PED::IS_PED_SHOOTING","h->b",h)==true or call("TASK::IS_PED_GETTING_UP","h->b",h)==true then
             a.outAt=nil a.out=false
             return false
@@ -107,7 +140,6 @@ return function(w,journal,rt,call,pos,hit)
         return a.out
     end
     -- Conversation only. A stale combat flag needs a longer stillness check.
-    -- Never use this evidence to clear a takeover defender.
     local settling="Stay close. Questioning starts when they settle."
     function R.canTalk(h,a,hurt)
         if R.downed(h,a) or (a and R.out(h,a)) then return true,true end

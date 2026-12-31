@@ -2,9 +2,11 @@
 -- and gang members who are standing around calmly near you.
 local Known=Known or require("./known")
 local Scenes=Scenes2 or require("./scenecircle")
+local Asks=Asks or require("./scenerecruit")
 local day=86400
 local idle={Hangout=true,Tip=true,Survivor=true,Reunion=true}
--- o: S, groups, open(t), talkable(h), status(uid)
+-- Anyone else GTA has you focused on can be asked to join your crew.
+-- o: S, groups, open(t), talkable(h), status(uid), stranger(rt)
 return function(o)
     local M={}
     local talked=setmetatable({},{__mode="k"})
@@ -54,6 +56,11 @@ return function(o)
         if a and a.identity.uid and not a.identity.fallen and w.families[a.owner] and o.talkable(a.h) then
             return a,v,calmScene(w,a.identity,a.owner)
         end
+        local x=rt.focusHeld and not (w.event and w.event.approached) and w.options.recruit~=false and o.stranger and o.S.recruit.on(w)
+            and not o.S.recruit.full(w) and o.stranger(rt)
+        if x and (x.lastState=="Met" or not o.S.recruit.refused(w,x.identity.uid)) and o.talkable(x.h) then
+            return x,nil,Asks[x.identity.trait] or Asks.Cautious,nil,nil,true
+        end
         local g=rt.guard
         -- A wounded rival won't wait. Your bodyguard will.
         if o.wounded and o.wounded() then return end
@@ -63,14 +70,21 @@ return function(o)
         end
     end
     function M.near(w,rt)
-        local a=who(w,rt)
+        local a,_,_,_,_,ask=who(w,rt)
+        rt.askWho=if ask then a.h else nil
         return a and a.h
     end
     function M.begin(w,rt)
-        local a,v,scene,id,first=who(w,rt)
+        local a,v,scene,id,first,ask=who(w,rt)
         if not a or not scene then return end
         local guard=a==rt.guard
         local p=a.identity
+        if ask then
+            local t={h=a.h,uid=p.uid,actor=a,owner="Civilian",site=0,trait=p.trait,scene=scene,name=p.name,role="Local",
+                circle=true,stands=true,recruit=true,met=a.lastState=="Met"}
+            o.open(t)
+            return t
+        end
         local e=if guard then nil else w.event
         local t={h=a.h,uid=p.uid,actor=a,owner=a.owner,site=if e then e.site else 0,trait=p.trait,scene=scene,id=id,
             name=if o.S.displayName then o.S.displayName(p) else p.name,circle=true,guard=guard or nil,stands=if guard then nil else true,
@@ -87,6 +101,7 @@ return function(o)
     end
     function M.valid(w,rt,t)
         if rt.car or not o.talkable(t.h,true) then return false end
+        if t.recruit then return true end
         if t.guard then return rt.guard==t.actor end
         return w.event==t.event
     end

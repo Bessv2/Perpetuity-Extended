@@ -8,7 +8,8 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
     local name=S.displayName or function(p) return p.name end
     local said=0
     local kit=S.gear and S.gear.kit(call,exists)
-    local function quote(kind) said+=1 return '"'..Lines.crew(kind,said)..'"' end
+    local function quote(kind) said+=1 return Lines.quote(Lines.crew(kind,said)) end
+    local function speak(p,kind,fact) notify(Lines.said(name(p),"Bodyguard"),quote(kind),nil,nil,fact) end
     local function ped(name,...)
         return call("PED::"..name,...)
     end
@@ -583,11 +584,11 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
                     end
                     people.memory.aid(who)
                     rt.dirtyAt=w.t
-                    notify("Bodyguard",name(who).." is back on their feet.",nil,nil,quote("up"))
+                    speak(who,"up","Back on their feet.")
                 end
             elseif a.needsAid and not was and not a.usedAid and not a.warned then
                 a.warned=true
-                notify("Bodyguard",name(who).." is down. Move close and open Crew / Roster for first aid.",nil,nil,quote("down"))
+                speak(who,"down","Down. Get close, then Crew / Roster for first aid.")
             end
             recall(a)
             return
@@ -662,7 +663,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
             rejoin=nil
         end
         people.guard(rt.guard,false)
-        notify("Bodyguard",name(who).." joined you.",nil,nil,quote("follow"))
+        speak(who,"follow","Joined you.")
     end
     return g
 end
