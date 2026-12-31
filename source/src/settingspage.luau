@@ -13,21 +13,6 @@ return function(v,k)
     local lit=not v.tabs
     local note,sub,name=face(18),face(20),face(26,2)
     local function chevron(x,y,ink) line(x-7,y-8,x,y,ink,2.4) line(x,y,x-7,y+8,ink,2.4) end
-    if v.cards then
-        -- One card for each page: what it is for and how it is set now.
-        for i,r in ipairs(s) do
-            local x,cy=43+687*((i-1)%2),138+148*math.floor((i-1)/2)
-            local hot=i==at and lit
-            local title,text,quiet=kit.card(x,cy,667,132,if hot then "hot" elseif i==at then "on" else nil,18)
-            rect(x+22,cy+34,64,64,if hot then c.onMain elseif i==at then c.ink else c.panel,14)
-            k.symbol(if r.id=="gameplay" then 7 else r.id,x+54,cy+66,if hot then c.main else pink,if hot then c.onMain elseif i==at then c.ink else c.panel)
-            label(r.name,x+108,cy+16,300,title,face(31,2))
-            label(r.now,x+400,cy+22,220,if hot then title elseif r.warn then gold else mint,face(18,true),1)
-            paragraph(r.about,x+108,cy+60,500,text,note,24,2)
-            chevron(x+640,cy+80,quiet)
-        end
-        return
-    end
     if features then
         local list,group={},1
         for n,first in ipairs(v.featureStarts) do

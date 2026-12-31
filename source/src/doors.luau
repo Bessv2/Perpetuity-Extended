@@ -8,6 +8,10 @@ return function(o)
     local D={}
     local call=o.call
     local seen,nextAt,last={},0,0
+    -- VISE looks through every door in the game for one search, which can take
+    -- long enough to see. One search at a time, and none while you stand still.
+    local turn,sx,sy,known,slowest=1,nil,nil,nil,0
+    local now=o.now or function() return 0 end
     local way,wayUntil,toldAt=nil,0,nil
     local around={{0,0},{step,0},{-step,0},{0,step},{0,-step}}
     local function flagsOf(id)
@@ -55,43 +59,59 @@ return function(o)
         -- A rival's own locks are part of the place, unless GTA has shut it.
         if not (b.owner==o.player or b.vacantUntil or s.handoff) and not (o.shut and o.shut(s.i)) then way=nil return end
         if way and (rt.x-way.fx)^2+(rt.y-way.fy)^2>4 then way=nil end
-        local tried={}
-        for _,q in ipairs(around) do
-            local id=call("VISE::_DOOR_FIND_NEAREST","f32,f32,f32,f32->u64",rt.x+q[1],rt.y+q[2],rt.z,reach)
-            if type(id)~="string" or not id:find("[1-9a-fA-F]",3) or tried[id] then continue end
-            tried[id]=true
+        local began=now()
+        local id
+        if known and ((seen[known] and seen[known].asks or 0)<3 or turn>#around) then
+            -- Stay with the door you are at. Asking about one door is cheap.
+            local ok,x,y=call("VISE::_DOOR_GET_POS","u64->b,v3",known)
+            if ok==true and type(y)=="number" and (x-rt.x)^2+(y-rt.y)^2<=reach^2 then id=known else known=nil end
+        end
+        if not id then
+            if not sx or (rt.x-sx)^2+(rt.y-sy)^2>1 then turn=1 sx,sy=rt.x,rt.y end
+            local q=around[turn]
+            if not q then return end
+            turn+=1
+            id=call("VISE::_DOOR_FIND_NEAREST","f32,f32,f32,f32->u64",rt.x+q[1],rt.y+q[2],rt.z,reach)
+        end
+        if type(id)=="string" and id:find("[1-9a-fA-F]",3) then
             local flags=flagsOf(id)
             if not flags or bit32.band(flags,locked)==0 then
                 if way and way.id==id then way=nil end
                 seen[id]=nil
-                continue
-            end
-            local row=seen[id]
-            if not row then
-                row={asks=0,at=0}
-                seen[id]=row
-                o.log((if flags==sealed then "Door sealed by GTA / " else "Door locked / ")..s.center.label.." / "..id)
-            end
-            if w.t>=row.at then
-                -- GTA can lock it again, or take a moment. Then ask less often.
-                row.asks+=1
-                row.at=w.t+(if row.asks<3 then 1 else 10)
-                call("OBJECT::_REQUEST_SET_DOOR_FLAGS","u64,b,i32,i32,i32->",id,true,if flags==sealed then sealed else 1,0,0)
-            end
-            if row.asks>=3 and not way then
-                way=beyond(id,rt)
-                if way then
-                    wayUntil=w.t+8
-                    if not toldAt or w.t-toldAt>20 then
-                        toldAt=w.t
-                        o.notify("This door is jammed","Press H or hold D-pad Left to go through it.",6)
-                    end
-                elseif not row.told then
-                    row.told=true
-                    o.log("No way through / "..s.center.label.." / "..id)
+                if known==id then known=nil end
+            else
+                known=id
+                local row=seen[id]
+                if not row then
+                    row={asks=0,at=0}
+                    seen[id]=row
+                    o.log((if flags==sealed then "Door sealed by GTA / " else "Door locked / ")..s.center.label.." / "..id)
                 end
-            elseif way and way.id==id then wayUntil=w.t+8 end
+                if w.t>=row.at then
+                    -- GTA can lock it again, or take a moment. Then ask less often.
+                    row.asks+=1
+                    row.at=w.t+(if row.asks<3 then 1 else 10)
+                    call("OBJECT::_REQUEST_SET_DOOR_FLAGS","u64,b,i32,i32,i32->",id,true,if flags==sealed then sealed else 1,0,0)
+                end
+                if row.asks>=3 and not way then
+                    way=beyond(id,rt)
+                    if way then
+                        wayUntil=w.t+8
+                        if not toldAt or w.t-toldAt>20 then
+                            toldAt=w.t
+                            o.notify("This door is jammed","Press H or hold D-pad Left to go through it.",6)
+                        end
+                    elseif not row.told then
+                        row.told=true
+                        o.log("No way through / "..s.center.label.." / "..id)
+                    end
+                elseif way and way.id==id then wayUntil=w.t+8 end
+            end
         end
+        -- Never more than about one part in a hundred of your time.
+        local cost=now()-began
+        nextAt=w.t+math.clamp(cost*.1,.5,3)
+        if cost>=5 and cost>slowest*1.5 then slowest=cost o.log(string.format("Door search took %.0f ms",cost)) end
     end
     return D
 end

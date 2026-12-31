@@ -9,6 +9,7 @@ local slack=.1 -- a trigger that flickers has not been let go
 local memory=8 -- seconds to focus again and carry on
 -- What the hint says. s: pad (its button), key (if holding is off), down, armed, ask
 local function words(s)
+    if s.ask and s.quick and not s.key then return "Press "..s.quick.." to ask them to join" end
     if s.ask then return (if s.key then "Press "..s.key else "Keep holding "..s.pad.." or right mouse").." to ask them to join" end
     local verb=if s.down then "question" else "talk"
     local first=if s.down then "They're down. " else ""
@@ -43,6 +44,11 @@ local function make(o)
         if given or lent<lend then return false end
         given=true
         return true
+    end
+    -- LT + Y, or right mouse + the question key: talk to whoever you look at.
+    function F.combo(y,key)
+        local b=button()
+        return if (b=="LT" and y) or (b=="RMB" and key) then b else nil
     end
     -- Every frame without a talk. Returns the held button once per hold, when a talk should open.
     function F.tick(w,rt,dt)

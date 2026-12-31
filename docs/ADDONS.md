@@ -98,7 +98,7 @@ next `on_tick`, as the example does.
 - Only the target and the target's own guards are tougher than usual. An add-on
   can't change that.
 - An error in your script doesn't stop Perpetuity Extended.
-- Players can turn this off in **Options > Jobs and alerts > Jobs from other
+- Players can turn this off in **Options > Jobs > Jobs from other
   mods**. **Options > Compatibility** lists who brought jobs, and why one was
   refused.
 - An added job is always "find the target, kill the target". Added targets have

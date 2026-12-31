@@ -5,10 +5,15 @@ local shift={
     [8]={2,-4},[9]={-7,2},[10]={-1,4},[12]={6,-4},[13]={-1,6},
     [15]={-5,-3},[16]={0,-5},[17]={-8,2},[18]={-3,0},[19]={6,1},[29]={4,-2},[30]={-4,2}
 }
-local actions={"GPS site","Site history","Territory history","Assign Crew"}
+local actions={"GPS site","Site history","Territory history","Assign Crew","Make this Home"}
 local water=Theme.colors.water
 return function(v,rect,dot,line,label,face,heading,colors,landBands,coastline,shore,landColor,night,rule,white,muted,pink,badge,
     paragraph,width,rail,listRow,signalColor,mint,gold,text,locator)
+    if v.ops and #v.ops==0 then
+        label(if v.side==1 then "You don't hold a site yet" else "No sites here",54,137,900,white,face(39,true))
+        paragraph(if v.side==1 then "Go to Rivals, the next section, and pick one to take. Take out its leader, clear the guards, then get 185 m away." else "Every site in Leonida is yours.",54,196,760,text,face(23),32,3)
+        return
+    end
     if v.ops then
         local function icon(p,x,y,r)
             if p.kind=="Operation" or p.kind=="Intel" then
@@ -97,22 +102,26 @@ return function(v,rect,dot,line,label,face,heading,colors,landBands,coastline,sh
                 end
             end
             for index,name in ipairs(actions) do
+                if index==5 and (not row.owned or row.owner=="Vacant") then break end
+                if index==5 and row.status=="Home" then name="This is your Home" end
                 if index==4 and not row.owned then
                     if row.owner=="Vacant" then break end
                     name="Order raid"
                 end
-                local y=475+(index-1)*54
+                local pitch=if row.owned then 44 else 54
+                local y=475+(index-1)*pitch
+                local drop=if row.owned then 7 else 12
                 local active=v.siteAction==index
-                if active then rect(706,y,348,51,Theme.colors.main,12)
+                if active then rect(706,y,348,pitch-3,Theme.colors.main,12)
                 elseif index>1 and v.siteAction~=index-1 then line(718,y-2,1043,y-2,rule) end
                 local ink=if active then Theme.colors.onMain elseif index==1 then pink else text
-                label(name,718,y+12,210,ink,if active or index==1 then face(24,true) else sub)
+                label(name,718,y+drop,210,ink,if active or index==1 then face(24,true) else sub)
                 if index==1 then
-                    label(row.distance,934,y+15,103,if active then ink else muted,small,1)
+                    label(row.distance,934,y+drop+3,103,if active then ink else muted,small,1)
                 else
                     local arrow=if active then ink else muted
-                    line(1029,y+21,1035,y+27,arrow,2)
-                    line(1035,y+27,1029,y+33,arrow,2)
+                    line(1029,y+drop+9,1035,y+drop+15,arrow,2)
+                    line(1035,y+drop+15,1029,y+drop+21,arrow,2)
                 end
             end
             -- North up. Use the same coordinates and symbol as the overview.
@@ -147,7 +156,7 @@ return function(v,rect,dot,line,label,face,heading,colors,landBands,coastline,sh
         end
         -- Draw rows last. listRow sets the selected text treatment until the
         -- next row, which must not affect the map or timeline.
-        label("Operations",54,137,360,white,strong)
+        label(if v.side==1 then "Your sites" elseif v.side==2 then "Rival sites" else "All sites",54,137,360,white,strong)
         label(v.first.." - "..(v.first+#v.ops-1).." of "..v.total,418,144,226,muted,small,1)
         local offset=if v.progress then 71 else 0
         if v.progress then

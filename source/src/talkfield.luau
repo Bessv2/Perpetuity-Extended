@@ -9,11 +9,13 @@ local Targets=Targets or require("./scenetargets")
 local none=string.rep("\0",16)
 local definition=0x86466347-0x100000000 -- GTA's plain press prompt, as a signed number
 local reach=3.5
+local far=10 -- how far away you can pick someone with LT + Y
+local blink=1.5 -- seconds somebody can step out of sight without ending a talk
 -- o: call, native, S, search, people, exists, dead, pos, wander, notify, log, hash, dollars
 return function(o)
     local F={}
     local call,S=o.call,o.S
-    local run,leaving,prompt
+    local run,leaving,prompt,hidden
     local unsupported=false
     local target=buffer.create(16)
 
@@ -102,12 +104,20 @@ return function(o)
             if call("PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY","i32,buf,b,b->b",0,target,false,false)~=true then return end
             return o.people.stranger(buffer.readstring(target,0,16))
         end,
-        talkable=function(h,holding,range)
+        person=function(h) return o.people.stranger(h) end,rival=function(h) return o.people.rival and o.people.rival(h) end,
+        talkable=function(h,holding,range,now)
             local rt=o.state()
-            return o.exists(h) and o.dead(h)==false and beside(rt,h,(range or reach)+(if holding then 1.5 else 0)) and not (o.busy and o.busy())
+            local ok= o.exists(h) and o.dead(h)==false and beside(rt,h,(range or reach)+(if holding then 1.5 else 0)) and not (o.busy and o.busy())
                 and call("PED::IS_PED_IN_ANY_VEHICLE","h,b->b",h,false)~=true and call("PED::IS_PED_INCAPACITATED","h->b",h)~=true
                 and call("PED::IS_PED_IN_COMBAT","h,h->b",h,none)~=true
-                and call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,h,true,false)==true
+            if not ok then return false end
+            if call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,h,true,false)==true then
+                if holding then hidden=nil end
+                return true
+            end
+            if not holding or not now then return false end
+            if not hidden or hidden.h~=h or now<hidden.t then hidden={h=h,t=now} end
+            return now-hidden.t<blink
         end})
     -- Can John's target be spoken to right now?
     local function targetNear(w,rt)
@@ -121,9 +131,7 @@ return function(o)
         if h then return h end
         return circle and circle.near(w,rt) or nil
     end
-    function F.begin(w,rt)
-        local h=targetNear(w,rt)
-        if not h then return circle and circle.begin(w,rt) or nil end
+    local function meet(w,rt,h)
         local s,id=sceneFor(w)
         local j=w.job
         -- Standing in front of someone is being seen. That costs its bonus now,
@@ -143,6 +151,57 @@ return function(o)
         t.ctx,t.h,t.uid,t.name,t.role,t.id,t.job,t.target,t.owner=ctx,h,j.uid,j.name,o.broker.."'s target",id,j,true,"Civilian"
         t.actor,t.deal=o.search.actor(h),deal
         return t
+    end
+    function F.begin(w,rt)
+        local h=targetNear(w,rt)
+        if h then return meet(w,rt,h) end
+        return circle and circle.begin(w,rt) or nil
+    end
+    -- Who you mean: GTA's own choice first, then whoever is nearest the middle
+    -- of the screen. A talk within 10 m, or nil and why not.
+    function F.pick(w,rt)
+        if rt.car or not rt.z then return nil,"Not from a vehicle." end
+        if call("WEAPON::IS_PED_ARMED","h,i32->b",rt.me,6)~=false then return nil,"Put your weapon away first." end
+        local list,known={},{}
+        local function add(h,score)
+            if not h or h==none or h==rt.me or known[h] or not o.exists(h) or not beside(rt,h,far) then return end
+            known[h]=true
+            table.insert(list,{h=h,score=score})
+        end
+        for i,name in ipairs({"PLAYER::GET_PLAYER_INTERACTION_TARGET_ENTITY","PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT"}) do
+            buffer.fill(target,0,0)
+            local on
+            if i==1 then on=call(name,"i32,buf,b,b->b",0,target,false,false) else on=call(name,"i32,buf->b",0,target) end
+            if on==true then add(buffer.readstring(target,0,16),i-9) end
+        end
+        local fx,fy
+        if not o.screen then fx,fy=call("ENTITY::GET_ENTITY_FORWARD_VECTOR","h->v3",rt.me) end
+        for _,h in ipairs(o.around and o.around(rt.x,rt.y,rt.z,far) or {}) do
+            local x,y,z=o.pos(h)
+            if not z then continue end
+            local dx,dy=x-rt.x,y-rt.y
+            local d=math.sqrt(dx*dx+dy*dy)
+            if o.screen then
+                local sx,sy=o.screen(x,y,z+.5)
+                if sx and sy and sx>.1 and sx<.9 and sy>0 and sy<1 then add(h,math.abs(sx-.5)*1.8+math.abs(sy-.5)*.5+.03*d) end
+            elseif type(fx)=="number" and type(fy)=="number" and dx*fx+dy*fy>.8*d then add(h,d) end
+        end
+        table.sort(list,function(a,b) return a.score<b.score end)
+        local why
+        for i=1,math.min(#list,5) do
+            local h=list[i].h
+            local t,no
+            if sceneFor(w) and o.search.talker(w)==h then
+                if call("PED::IS_PED_IN_ANY_VEHICLE","h,b->b",h,false)~=true
+                    and call("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY","h,h,b,b->b",rt.me,h,true,false)==true then
+                    t=meet(w,rt,h)
+                    t.far=true
+                end
+            elseif circle then t,no=circle.at(w,rt,h) end
+            if t then return t end
+            why=why or no
+        end
+        return nil,why or "Look at someone within 10 m."
     end
     local function deed(w,rt,t,kind)
         if kind=="spare" or kind=="bribe" then
@@ -185,7 +244,7 @@ return function(o)
     function F.valid(w,rt,t)
         if t.circle then return circle.valid(w,rt,t) end
         if not t.target then return o.people.validTalk(t) end
-        return o.exists(t.h) and o.dead(t.h)==false and not o.search.alarmed() and beside(rt,t.h,reach+1)
+        return o.exists(t.h) and o.dead(t.h)==false and not o.search.alarmed() and beside(rt,t.h,if t.far then far+2 else reach+1)
             and (t.free or w.job==t.job)
     end
     function F.refresh(w,t)
@@ -276,8 +335,13 @@ return function(o)
             leaving.left-=dt
             if leaving.left<=0 then destroy(leaving.cam) leaving=nil end
         end
-        if run and ui.talk~=run.t then release() rt.dirtyAt=w.t end
-        if ui.talk and not run then start(w,rt,ui.talk) end
+        if run and ui.talk~=run.t then
+            o.log(string.format("Talk ended / %s / %.1f s / %s",tostring(run.t.name),run.age,run.t.why or "closed"))
+            release() rt.dirtyAt=w.t end
+        if ui.talk and not run then
+            start(w,rt,ui.talk)
+            o.log("Talk started / "..tostring(ui.talk.name).." / "..(ui.talk.how or ui.talk.hold or "key"))
+        end
         local r=run
         if not r then return end
         r.age+=math.clamp(dt,0,.1)

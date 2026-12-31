@@ -308,7 +308,7 @@ do
         return v.team.cash
     end
     w.pending=2250
-    key(-1) assert(t.cursor==5) t.cursor=nil
+    key(-1) assert(t.at==1)
     key() assert(inspect().delta==100)
     key() assert(inspect().confirm)
     assert(funds.back(t) and not inspect().confirm)
@@ -322,10 +322,10 @@ do
     assert(commits==2 and w.pending==2950 and f.funds==0 and w.banked==0)
     key() assert(not t.funds)
     key(-1)
-    f.funds=24993
+    f.funds=499993
     key() assert(inspect().delta==7)
     key() key()
-    assert(f.funds==25000 and w.pending==2943 and f.change==7)
+    assert(f.funds==500000 and w.pending==2943 and f.change==7)
     key() assert(not t.funds)
     key(1) key() key()
     w.transfer={id=11,amount=100}
@@ -337,7 +337,7 @@ do
     local last=f.reason
     writeOK=false
     key() key() key()
-    assert(commits==4 and f.funds==25000 and w.pending==2944 and f.change==7 and f.reason==last)
+    assert(commits==4 and f.funds==500000 and w.pending==2944 and f.change==7 and f.reason==last)
     assert(w.banked==0 and S.valid(w))
 end
 print("PASS crew reserves / BuckMe transfers / max / cancellation / settlement lock / save rollback")

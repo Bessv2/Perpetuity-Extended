@@ -2,6 +2,8 @@
 return function(o)
     local M={}
     local runs=o.runs
+    -- Which section is open. Before one was chosen, a run underway comes first.
+    local function onRoad(ui,w) if ui.road==nil then return w.runs.active~=nil end return ui.road end
     local function state(ui)
         local s=ui.runs
         if not s then s={pane="product",buyer=1,act=1} ui.runs=s end
@@ -35,10 +37,15 @@ return function(o)
             return "You don't hold a site that makes this. "..({weed="Look for a gang's weed grow on the Map tab.",pills="Look for a gang's trap house or lab on the Map tab.",
                 goods="Look for a gang's shipping yard, boatworks or fishing site on the Map tab."})[row.kind]
         end
-        return "Nothing to sell yet. "..row.place.." makes about 4 "..row.unit.." every 10 minutes you play."
+        return "Nothing to sell yet. "..row.place.." makes about "..math.floor((row.rate or 4)/math.max(1,row.sites or 1)+.5).." "..row.unit.." every 10 minutes you play."
     end
     local function close(ui) ui.open=false ui.runs=nil end
 
+    -- A rival shipment has a place to drive to before you choose anything.
+    function M.tip(ui,w,rt)
+        local _,_,row=current(ui,w,rt)
+        return row and row.tip~=nil
+    end
     function M.back(ui)
         local s=state(ui)
         if s.confirm then s.confirm=nil return true end
@@ -47,25 +54,24 @@ return function(o)
         return false
     end
     function M.input(ui,w,rt,dx,dy,enter)
-        if not o.on() then if dy<0 then ui.tabs=true end return end
+        if not o.on() then return end
         local s,list,row,buyers=current(ui,w,rt)
         s.error=nil
-        if w.runs.active then
-            if dy<0 or dx<0 and s.act==1 then ui.tabs=true s.confirm=nil
-            elseif dx~=0 then s.act=if dx>0 then 2 else 1 s.confirm=nil
+        if onRoad(ui,w) and not w.runs.active then return end
+        if onRoad(ui,w) then
+            if dx~=0 then s.act=if dx>0 then 2 else 1 s.confirm=nil
             elseif enter and s.act==1 then o.field.route() close(ui)
             elseif enter then
                 if w.runs.active.stage=="deliver" and not s.confirm then s.confirm=true return end
                 runs.cancel(w)
-                ui.runs=nil
+                ui.runs=nil if ui.road then ui.road=false end
                 o.save()
             end
             return
         end
         s.confirm=nil
         if s.pane=="product" then
-            if dy<0 and s.sel==1 or dx<0 then ui.tabs=true
-            elseif dy~=0 then s.sel=math.clamp(s.sel+dy,1,#list) s.buyer=1
+            if dy~=0 then s.sel=math.clamp(s.sel+dy,1,#list) s.buyer=1
             elseif enter or dx>0 then
                 if row.tip then s.pane="act" s.act=1 s.short=true
                 elseif #buyers>0 then s.pane="buyer" s.short=nil end
@@ -120,7 +126,12 @@ return function(o)
         for _,c in ipairs(runs.working(w)) do
             table.insert(r.working,{name=c.name,text=runs.names[c.kind].." to "..c.to,time="Back in "..minutes(c.back-w.t)})
         end
-        if a then
+        if onRoad(ui,w) and not a then
+            r.road=true r.pane="road"
+            r.note=if #r.working>0 then nil else "Nobody is out selling for you. Choose a product and a buyer in Products, then drive it yourself or send someone."
+            return
+        end
+        if onRoad(ui,w) then
             local unit=runs.units[a.kind]
             r.active,r.pane=true,"act"
             r.title=runs.names[a.kind].." to "..a.to

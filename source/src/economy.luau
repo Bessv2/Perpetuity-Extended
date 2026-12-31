@@ -2,18 +2,22 @@
 return function(C,cfg)
     local T={cap=25000}
     local function money(n)
-        return "$"..(if n>=1000 then string.format("%d,%03d",math.floor(n/1000),n%1000) else tostring(n))
+        return "$"..tostring(n):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
     end
-    function T.post(f,delta,why)
+    -- Your crew can put more aside than a rival. Strength still counts from T.cap.
+    function T.limit(w) return w.options and w.options.reserve or C.reserves[1] end
+    -- cap: your own limit. A lower limit never takes away what is already there.
+    function T.post(f,delta,why,cap)
         local before=f.funds
-        f.funds=math.clamp(before+delta,0,T.cap)
+        f.funds=math.clamp(before+delta,0,math.max(cap or T.cap,before))
         if why and before~=f.funds then f.change=f.funds-before f.reason=why end
     end
     local function overhead(site)
         return 5*math.floor(site.rate/20+.5)
     end
     local function bonus(b)
-        return if b.head.trait=="Resourceful" then 25 else 0
+        local p=b.head
+        return if p.trait=="Resourceful" and ((p.grade or 3)>=3 or (p.trust or 1)>=5) then 25 else 0
     end
     local function replacements(f,n)
         return 20*math.min(n,math.max(0,36-f.men))+3*math.min(n*4,math.max(0,100-f.supply))

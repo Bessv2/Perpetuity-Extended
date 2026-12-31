@@ -8,6 +8,7 @@
 local Catalog = {
     player = "Crew",
     nameRanges = {15,25,40,60},
+    reserves = {500000,1000000}, -- what the player's crew can put aside
     nameSizes = {70,80,90,100,110,120,130},
     nameHeights = {-20,-10,0,10,20,30,40,50,60},
     members = {

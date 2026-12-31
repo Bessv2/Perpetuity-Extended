@@ -19,7 +19,7 @@ local function own(w,i)
 end
 local function person(w)
     local p=S.identity(w,"Civilian")
-    return {uid=p.uid,name=p.name,owner="Civilian",status="Met",role="Local"}
+    return {uid=p.uid,name=p.name,owner="Civilian",status="Met",grade=3,role="Local"}
 end
 local function hire(w)
     local r=person(w)

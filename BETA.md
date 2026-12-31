@@ -2,20 +2,20 @@
 
 # Perpetuity Extended beta: testers wanted
 
-**Version 1.0.0 RC26, for GTA VI Story Mode on Windows. Unofficial, free and open source.**
+**Version 1.0.0 RC28, for GTA VI Story Mode on Windows. Unofficial, free and open source.**
 
 Perpetuity Extended is a huge improvement package for [Perpetuity](https://github.com/wShimp/Perpetuity) by wShimp, not a new mod. It turns John Dog's contracts into a longer game. Take a job, find the target, follow them, talk to them or lure them somewhere quiet, then decide how it ends. Around that you run a crew, take territory from eight gangs and move product.
 
 See the [features](beta/features-poster.png) and [roadmap](beta/roadmap-poster.png) posters for what comes from Perpetuity and what Extended adds. Both mods are under the MIT license. **Please send problems with this version to us, not to wShimp.**
 
-> **This is a real beta.** RC26 passes our simulated tests but hasn't been played in the game yet. RC24 has, on VODKA and Tequila. Expect bugs, and back up your saves first.
+> **This is a real beta.** RC28 passes our simulated tests but hasn't been played in the game yet. RC24 has, on VODKA and Tequila. Expect bugs, and back up your saves first.
 
 ## Download
 
-**[Get the RC26 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc26)**, or download the two files directly:
+**[Get the RC28 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc28)**, or download the two files directly:
 
-- [Perpetuity-Extended-1.0.0-RC26.zip](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc26/Perpetuity-Extended-1.0.0-RC26.zip)
-- [Perpetuity-Extended-Setup.cmd](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc26/Perpetuity-Extended-Setup.cmd)
+- [Perpetuity-Extended-1.0.0-RC28.zip](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc28/Perpetuity-Extended-1.0.0-RC28.zip)
+- [Perpetuity-Extended-Setup.cmd](https://github.com/Bessv2/Perpetuity-Extended/releases/download/v1.0.0-rc28/Perpetuity-Extended-Setup.cmd)
 
 You need both.
 
@@ -28,7 +28,7 @@ You need both.
 ## Install
 
 1. Close the game and its launcher. Back up your Story Mode saves and your runner's `scripts\.data` folder.
-2. Put both files from the [RC26 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc26) in the same folder. Don't unpack the ZIP.
+2. Put both files from the [RC28 release](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc28) in the same folder. Don't unpack the ZIP.
 3. Double-click the setup file and choose **1**. Windows may warn you first, because the file came from the internet and isn't signed. It's plain text, so you can open it in Notepad and read it before you run it.
 4. Start Story Mode, load a save and press **Page Down**. On a controller, hold R3 and tap D-pad Up.
 

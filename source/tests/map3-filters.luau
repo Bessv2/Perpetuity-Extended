@@ -417,7 +417,7 @@ local function run(mode)
     for _=1,32 do assert(updateGuard(title)==shield) end
     assert(before==draws)
     guard.needsAid=true
-    local medical,down=updateGuard("Bodyguard down - Casey Evans / Crew > Roster > First aid")
+    local medical,down=updateGuard("Bodyguard down - Casey Evans / Crew > People > First aid")
     assert(not blips[shield] and down.entity==guard.h and down.style==names.operation_Aid)
     if mode=="modern" then
         local onDuty,injured=styles[person.style],styles[down.style]

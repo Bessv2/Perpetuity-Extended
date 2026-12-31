@@ -46,10 +46,8 @@ local function mentions(s)
     if hits and #hits>1 then table.sort(hits,function(a,b) return a[1]<b[1] end) end
     return hits
 end
-local tabs={[1]="Contracts",[2]="Runs",[3]="Crew",[4]="Map",[5]="People",[6]="News",[7]="Options"}
-local categories={"All","Gangs","Civilians","Animals","Dead","Rivals","Leads"}
-local categoryWidths={60,92,113,106,82,92,94}
-Display.order={1,3,4,2,5,6,7}
+local tabs={[8]="Home",[1]="Jobs",[2]="Runs",[3]="Crew",[4]="Map",[5]="People",[6]="News",[7]="Options"}
+Display.order={8,1,4,3,2,5,7}
 Display.tabCount=#Display.order
 Display.noticeCount=4
 local sites=components.siteView
@@ -86,12 +84,10 @@ local function paint(ui,v,angle)
     if sw<320 or sh<200 then return end
     local scale=math.min(sw*.90/1440,sh*.845/900)
     local left,top=(sw-1440*scale)/2,(sh-900*scale)/2
-    -- The menu adds a rail beside the page. Squarer screens get the narrow one.
     local menu=v.open and not v.arranging
-    local railSpan=if sw/sh<1.5 then Navigation.narrow else Navigation.wide
     if menu then
-        scale=math.min(sw*(if railSpan==Navigation.narrow then .97 else .9354)/(1440+railSpan),sh*.889/947)
-        left=(sw-(1440+railSpan)*scale)/2+railSpan*scale
+        scale=math.min(sw*.97/1440,sh*.889/947)
+        left=(sw-1440*scale)/2
         top=(sh-947*scale)/2-Header.top*scale
     end
     local alpha=if v.open or v.talk then 1 else v.opacity or 1
@@ -412,34 +408,28 @@ local function paint(ui,v,angle)
         if width(text,f)>span then f=heading(math.max(17,math.floor(size*span/width(text,f)))) end
         plain(text,x,y,span,fg,f,align)
     end
-    -- The window: the rail on the left, then the page in the space the pages have always used.
-    rect(-railSpan-1,Header.top-1,1442+railSpan,Header.foot-Header.top+2,rule,25,.78)
-    rect(-railSpan,Header.top,1440+railSpan,Header.foot-Header.top,night,24)
+    -- The window: tabs, sections, then the page in the space the pages have always used.
+    rect(-1,Header.top-1,1442,Header.foot-Header.top+2,rule,25,.78)
+    rect(0,Header.top,1440,Header.foot-Header.top,night,24)
     rect(0,Header.top+Header.height,1440,Header.foot-Header.top-Header.height,panel,24)
-    rect(0,Header.top+Header.height,1440,48,panel) rect(0,Header.foot-48,48,48,panel)
+    rect(0,Header.top+Header.height,1440,48,panel)
     do
-        local a,b,q=left,top,if railSpan==Navigation.narrow then .58 else 1
-        left-=(railSpan-(if q<1 then 4 else 8))*scale top+=(Header.top+(if q<1 then 8 else 0))*scale
+        local a,b,q=left,top,.58
+        left+=14*scale top+=(Header.top+8)*scale
         scale*=q
-        Brand({rect=rect,dot=dot,line=line,night=night,white=white,label=label,face=face,image=image},q<1)
+        Brand({rect=rect,dot=dot,line=line,night=night,white=white,label=label,face=face,image=image},true)
         scale/=q left,top=a,b
     end
     local pad=v.buttons
     local find=v.people and v.find
     local confirm=if pad then pad.accept else "Enter"
     local back=if pad then pad.back elseif v.naming then "Esc" else "Backspace"
-    local parts={rail=railSpan,rect=rect,dot=dot,line=line,label=label,paragraph=paragraph,face=face,width=width,gradient=gradient,glide=glide,
+    local function two(s) local a,b=s:match("^(%w+)%s*/%s*(%w+)$") return {a,b} end
+    local parts={keys=two(if pad then pad.tabs else "Q / E"),sections=two(if pad then pad.sections else "Z / C"),rect=rect,dot=dot,line=line,label=label,paragraph=paragraph,face=face,width=width,gradient=gradient,glide=glide,
         keyWidth=keyWidth,keyText=keyText,pad=pad~=nil,confirm=confirm}
     local kit=Controls(parts)
+    parts.kit=kit
     Navigation.draw(v,tabs,Display.order,parts)
-    do
-        local prev,nextTab=(if pad then pad.tabs else "Q / E"):match("(%w+)%s*/%s*(%w+)")
-        local x=-railSpan+(if railSpan==Navigation.narrow then 24 else 22)
-        for _,s in ipairs({prev or "Q",nextTab or "E"}) do
-            rect(x,859,36,36,tile,9) label(s,x,866,36,white,face(18,true),.5) x+=46
-        end
-        if railSpan~=Navigation.narrow then label("Change tab",x,867,180,muted,face(18)) end
-    end
     Header.draw(v,parts)
     -- Say which keys work. Whatever Enter presses is the one in the accent color.
     local hints,primary,note={},{},nil
@@ -447,46 +437,38 @@ local function paint(ui,v,angle)
         if not verb then return end
         table.insert(if hot==nil then hints else primary,{key,verb,hot})
     end
-    if v.tabs then
-        keycap("Up / Down","Change tab") keycap(confirm,"Open "..tabs[v.tab],true)
+    if v.help then keycap(confirm,v.primary,true)
     elseif v.inbox then
         if v.pane=="text" then
-            keycap("Up / Down",if v.scroll.last>0 then "Scroll" else "Move") keycap("Left","Jobs")
+            keycap("Up / Down","Scroll") if v.total>1 or v.done then keycap("Left","Jobs") end
             if v.primary then keycap(confirm,"Answer",true) end
         elseif v.pane=="actions" then
-            keycap("Left / Right","Choose") keycap("Up",if v.scroll.last>0 then "Read the letter" else "Tabs")
-        elseif v.pane=="list" then keycap("Up / Down","Job") keycap("Right",if v.primary then "Answer" else "Read the letter")
-        elseif v.total>0 then keycap("Up","Jobs") end
+            keycap("Left / Right","Choose") if v.scroll.last>0 then keycap("Up","Read the letter") end
+        elseif v.pane=="list" and v.total>0 then keycap("Up / Down","Job") keycap(confirm,if v.primary then "Answer" else "Read the letter",true) end
     else
         if v.atlas then
-            if v.atlas.selectedSite then keycap("Up / Down","Site") keycap("Right","Owners")
-            else keycap("Up / Down","Owner") keycap("Left","Sites") end
+            keycap("Up / Down","Gang")
         elseif v.tree then
             if v.tree.focus then keycap("Up / Down",v.nav) keycap("Left","Sites")
             elseif v.tree.operation then
                 keycap("Up / Down",v.nav)
-                if not v.tree.crew then keycap("Left","Raid") end
                 keycap("Right","Officers")
             end
         elseif v.runs then
             if v.nav then keycap(if v.across then "Left / Right" else "Up / Down",v.nav) end
-            if not pad and not v.runs.off then keycap("H","How runs work") end
         elseif v.naming then
             if pad then keycap("D-pad","Move") else keycap("Backspace","Erase") end
         elseif v.team then
             if v.team.cash and v.team.cash.picking then
                 if not v.team.cash.confirm then keycap("Up / Down","Amount") end
-            elseif v.team.cursor then keycap("Down","Open") else keycap("Up / Down","Move") end
-            if not v.team.posting and not v.team.manage and not (v.team.cash and v.team.cash.picking) then keycap("Left / Right","Section") end
+            elseif v.team.n>0 or v.team.cash then keycap("Up / Down","Move") end
         elseif v.inspect then
             if v.selectHit then keycap("Up / Down","Choose hit") else keycap("Left / Right","Rotate") keycap("Up / Down","Zoom") end
         elseif v.nav then
-            local across=v.editing or v.filterCursor or (find and find.col and find.enabled and not find.choices)
+            local across=v.editing or (find and find.col and find.enabled and not find.choices)
             keycap(if across then "Left / Right" elseif v.cards then (if pad then "D-pad" else "Arrows") else "Up / Down",v.nav)
             if v.featureGroups then keycap("Left / Right","Group") end
-            if v.people and v.filterCursor then keycap("Down","Results")
-            elseif v.people and not (find and find.col) then keycap("Left / Right","Category") end
-            if find and not v.filterCursor and not find.col and v.first==1 and v.selected==1 then keycap("Up","Sort and filter") end
+            if find and not find.col and v.first==1 and v.selected==1 then keycap("Up","Sort and filter") end
         elseif v.secondary then keycap("Left / Right","Choose") end
         if v.runs and #(v.runs.buttons or {})>0 and v.runs.pane=="act" then -- the button on the page shows the key
         elseif v.primary and v.secondary then
@@ -495,6 +477,8 @@ local function paint(ui,v,angle)
         elseif v.primary then keycap(confirm,v.primary,true)
         elseif not v.primary then note=v.foot end
     end
+    if v.gps then keycap(if pad then pad.mode else "X","Set GPS") end
+    if not v.help and not v.naming and not v.order then keycap(if pad then pad.hide else "H","Help") end
     keycap(back,v.back)
     Header.keys(hints,primary,note,parts)
 
@@ -532,6 +516,22 @@ local function paint(ui,v,angle)
     end
     local function locator(x,y,w,h,z)
         return sites.locator(rect,line,label,face,muted,x,y,w,h,z)
+    end
+    if v.help then
+        label(v.help.title,60,150,900,white,face(59,2))
+        paragraph(v.help.text,60,232,980,body,face(24),36,6)
+        label("Buttons on every page",60,452,900,white,face(29,2))
+        local names=if pad then {pad.tabs,pad.sections,"D-pad",pad.accept,pad.back,pad.mode,pad.hide} else {"Q / E","Z / C","Arrows","Enter","Backspace","X","H"}
+        for i,s in ipairs({"Change tab","Change section","Move on the page","Open the actions, or choose one","Go back one step, then close","Set the GPS to what you've selected","Open and close this help"}) do
+            local x,y=60+660*((i-1)%2),504+68*math.floor((i-1)/2)
+            rect(x,y,138,44,tile,11) label(names[i],x,y+11,138,white,face(20,true),.5)
+            label(s,x+158,y+10,470,body,face(23))
+        end
+        if v.help.tour then label("There is also a short walkthrough of how runs work.",60,786,1200,mint,face(22,true)) end
+        return
+    end
+    if v.home then
+        return HomePage(v,{kit=kit,mark=mark,glide=glide,symbol=function(i,x,y,c,bg) Navigation.symbol(i,x,y,c,bg,rect,dot,line) end,rect=rect,label=label,paragraph=paragraph,face=face,width=width})
     end
     if v.order then return components.orders.draw(v.order,rect,line,dot,label,paragraph,face,headingFit,colors,locator,ink,white,muted,body,rule,mint,gold,red) end
     if v.legend then return MapKey(v.legend,rect,dot,line,label,face,colors,night,white,body,muted,rule,badge) end
@@ -704,23 +704,8 @@ local function paint(ui,v,angle)
     end
     if v.people then
         local items,sel=v.people,v.selected
-        do
-            local x=707
-            local cursor=v.filterCursor or v.filter
-            rect(707,130,681,51,ink,25.5)
-            for i=1,cursor-1 do x+=categoryWidths[i]+7 end
-            rect(glide("category",x,.14),131,categoryWidths[cursor],49,if v.filterCursor then palette.main else white,24.5)
-            x=707
-            for i,name in ipairs(categories) do
-                local w=categoryWidths[i]
-                local selected=i==v.filter
-                local focused=i==v.filterCursor
-                label(name,x,144,w,if focused then onMain elseif selected and not v.filterCursor then ink else body,face(20,true),.5)
-                x+=w+7
-            end
-        end
         if v.leads then
-            return LeadView.draw(v.leads,{colors=palette,label=label,paragraph=paragraph,face=face,rail=rail,listRow=listRow,away=v.filterCursor,plainInk=function() onBlue=false end})
+            return LeadView.draw(v.leads,{colors=palette,label=label,paragraph=paragraph,face=face,rail=rail,listRow=listRow,plainInk=function() onBlue=false end})
         end
         local choices=find and find.choices
         if find then
@@ -777,7 +762,7 @@ local function paint(ui,v,angle)
         for i,r in ipairs(items) do
             if choices then break end
             local y=if find then 244+(i-1)*96 else 198+(i-1)*104
-            local active=listRow(i,sel,y,604,if find then 86 else 94,v.filterCursor or (find and find.col))
+            local active=listRow(i,sel,y,604,if find then 86 else 94,find and find.col)
             if not find then y+=4 end
             label(r.name,66,y+10,if find then 383 else 448,if active then white else body,if width(r.name,strong)>383 then face(20,true) else strong)
             label(r.age,if find then 455 else 518,y+14,if find then 154 else 91,muted,face(20),1)

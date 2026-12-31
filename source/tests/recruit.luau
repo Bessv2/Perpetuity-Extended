@@ -20,21 +20,67 @@ local function world(rep)
 end
 local serial=9000
 local function local_(name) serial+=1 return {uid=serial,name=name or "Ana Ruiz",owner="Civilian",role="Local",status="Met",site=0,female=true} end
-test("the odds follow your reputation, and money helps",function()
+test("the odds are low on the street, lower for better people, and John's are as before",function()
     local S,w=world(0)
-    same(S.recruit.odds(w,{}),30) same(S.recruit.odds(w,{paid=true}),50) same(S.recruit.odds(w,{prospect=true}),50) same(S.recruit.odds(w,{met=true}),100)
+    for g,n in ipairs({18,12,8,4}) do same(S.recruit.odds(w,{grade=g}),n) same(S.recruit.odds(w,{grade=g,paid=true}),n+10) end
+    same(S.recruit.odds(w,{prospect=true}),50) same(S.recruit.odds(w,{met=true,grade=4}),100)
     w.rep=25
-    same(S.recruit.odds(w,{}),80) same(S.recruit.odds(w,{paid=true}),95) same(S.recruit.odds(w,{prospect=true}),95)
+    for g,n in ipairs({38,29,23,16}) do same(S.recruit.odds(w,{grade=g}),n) end
+    same(S.recruit.odds(w,{prospect=true}),95)
+end)
+test("most people are Common, few are Elite, whatever their temperament",function()
+    local S,w=world(0)
+    for t=0,4 do
+        local n={0,0,0,0}
+        for uid=t+5,100000,5 do local g=S.recruit.grade(uid) n[g]+=1 end
+        for g,want in ipairs({60,26,11,3}) do assert(math.abs(n[g]/200-want)<1.5,t.." / "..g.." / "..n[g]/200) end
+    end
+    same(S.recruit.grade(4294967296+123456),S.recruit.grade(4294967296+123456))
 end)
 test("asking hires about as often as it says, and only once each",function()
-    local yes=0
+    local yes,want=0,0
     local S,w=world(5)
-    for _=1,2000 do
+    for _=1,4000 do
         local r=local_()
+        local g=S.recruit.grade(r.uid)
+        want+=S.recruit.odds(w,{grade=g})/100
         local ok=S.recruit.ask(w,r,{})
-        if ok then yes+=1 same(#w.crew,1) assert(w.crew[1].female) w.crew=nil else same(ok,false) assert(S.recruit.refused(w,r.uid)) end
+        if ok then yes+=1 same(#w.crew,1) same(w.crew[1].grade,g) assert(w.crew[1].female) w.crew=nil else same(ok,false) assert(S.recruit.refused(w,r.uid)) end
     end
-    assert(yes>700 and yes<900,yes) -- 40%
+    assert(math.abs(yes-want)<90,yes.." / "..want)
+end)
+test("stats run from terrible to good, and Rare is what everyone had before",function()
+    local S=world(0) local M=S.crew
+    for _,trait in ipairs({"Bold","Cautious","Loyal","Hotheaded","Resourceful"}) do
+        local last
+        for g=1,4 do
+            local p={trait=trait,trust=1,grade=g}
+            local _,money,defense=M.role(p)
+            local now={M.guardHealth(p),M.guardAim(p),money,defense}
+            if last then for k=1,4 do assert(now[k]>=last[k],trait.." / "..g.." / "..k) end assert(now[1]>last[1]) end
+            last=now
+            same(M.perk(p),g>=3) p.trust=5 same(M.perk(p),true)
+        end
+        local a,b={trait=trait,trust=2},{trait=trait,trust=2,grade=3}
+        same(M.guardHealth(a),M.guardHealth(b)) same(M.guardAim(a),M.guardAim(b))
+        local _,x,y=M.role(a) local _,u,v=M.role(b) same(x,u) same(y,v)
+    end
+    local _,money=M.role({trait="Cautious",trust=1,grade=1}) assert(money<8,"a Common manager should not earn their wage")
+end)
+test("somebody keeps their rarity, and the talk shows it",function()
+    local S,w=world(25)
+    local r=local_() S.recruit.ask(w,r,{met=true})
+    local g=w.crew[1].grade same(g,S.recruit.grade(r.uid))
+    assert(S.crew.release(w,r.uid)) assert(S.recruit.ask(w,r,{met=true})) same(w.crew[1].grade,g)
+    same(S.recruit.label({grade=1}),"Common") same(S.recruit.label({}),nil)
+end)
+test("John only sends Rare people",function()
+    local S,w=world(3) w.options.quick=true
+    for _=1,20 do
+        w.prospect,w.prospectAt=nil,w.t
+        local q=assert(S.recruit.tick(w)) same(S.recruit.grade(q.uid),3)
+        assert(S.crew.offer(w,select(2,S.recruit.prospect(w))).grade==3)
+    end
 end)
 test("a full crew can't be asked into",function()
     local S,w=world(25)
@@ -72,7 +118,8 @@ test("someone on the street can be asked, says yes or no, and you see the odds",
     local f=street(2,true)
     same(f.circle.near(f.w,f.rt),"ana") same(f.rt.askWho,"ana")
     local t=f.circle.begin(f.w,f.rt)
-    same(t.items[1].note,"34% chance") same(t.items[2].note,"54% chance") assert(f.circle.valid(f.w,f.rt,t))
+    local g=f.S.recruit.grade(7001) local n=f.S.recruit.odds(f.w,{grade=g})
+    same(t.group,f.S.recruit.grades[g].name) same(t.items[1].note,n.."% chance") same(t.items[2].note,(n+10).."% chance") assert(f.circle.valid(f.w,f.rt,t))
     local e=pick(f,t,"join") same(e.joined,true) same(t.node,"yes") same(f.w.pending,500)
     f=street(2,false) t=f.circle.begin(f.w,f.rt)
     e=pick(f,t,"join",true) same(e.joined,false) same(t.node,"no") same(f.paid,true) same(f.w.pending,400)

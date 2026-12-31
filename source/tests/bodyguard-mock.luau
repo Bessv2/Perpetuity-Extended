@@ -2911,8 +2911,9 @@ local function checkCredit(amount)
     advance(1,cfg.key)
     local text=table.concat(drawn," ")
     assert(text:find("Last credit",1,true) and text:find("$"..amount,1,true),text)
-    advance(1,"Q") sees("Operation icons") sees("Last credit")
-    advance(1,"Q") sees("Open News")
+    advance(1,"C") sees("Last credit")
+    advance(1,"C") sees("Now")
+    advance(1,"Q") sees("Gameplay")
     advance(1,"DOWN")
     text=table.concat(drawn," ")
     assert(not text:find("Last credit",1,true) and not text:find("EARNINGS",1,true) and not table.find(drawn,"BuckMe"))
@@ -3032,7 +3033,7 @@ end
 local function PIC() end
 local function hire()
     local q=S.identity(w,"Civilian")
-    assert(S.crew.hire(w,{uid=q.uid,name=q.name,owner="Civilian",role="Local",status="Met"}))
+    assert(S.crew.hire(w,{uid=q.uid,name=q.name,owner="Civilian",role="Local",status="Met",grade=3}))
     return (S.crew.find(w,q.uid))
 end
 local first,second=hire(),hire()
@@ -3043,14 +3044,15 @@ first.trait,first.trust="Bold",3
 first.outfit=12345
 assert(S.change(w,1,World.player,w.bases[1].head.uid,"Dispute"))
 local initial=ids
-tap("F3") tap("RB")
+tap("F3") for _=1,3 do tap("RB") end
 assert(view.team.tab==2 and view.team.n==3 and view.team.rows[3].tag=="Foreman" and view.team.budget.count==2)
 assert(view.team.title==first.name and view.primary=="Manage" and not S.guard.active())
 sees("Maximum accuracy")
-tap("DPAD_RIGHT") tap("DPAD_RIGHT")
-assert(view.team.cursor==4 and view.team.tab==4 and not view.naming)
+tap("DPAD_RIGHT") tap("DPAD_LEFT") assert(view.team.tab==2,"the D-pad left the section")
+for _=1,4 do tap("RT") end
+assert(view.section==5 and view.team.tab==4 and not view.naming)
 sees("Current name")
-tap("B")
+tap("RT") assert(view.team.tab==2 and view.section==1)
 tap("A")
 assert(view.team.at==2 and view.team.compare and view.primary=="Assign" and ids==initial)
 do
@@ -3110,7 +3112,7 @@ assert(blips[shieldID]==shield,"bodyguard marker replaced while on duty")
 assert(not S.crew.assign(w,first.uid,1) and not S.crew.release(w,first.uid))
 tap("B")
 assert(view.team.tab==2 and not view.team.posting and #w.crew==2)
-tap("DPAD_RIGHT") tap("DPAD_LEFT") tap("B") tap("DPAD_UP")
+tap("RT") tap("LT") tap("DPAD_UP")
 assert(view.team.deployed and view.team.title==first.name)
 entities[h].fighting=true
 tap("ENTER") assert(member==h and S.guard.active()==first.uid)
@@ -3532,7 +3534,7 @@ advance(7)
 assert(not member and not S.guard.active() and first.fallen and not S.crew.find(w,first.uid))
 assert(not findMarker("Bodyguard - "),"dead bodyguard left a marker")
 assert(entities[h] and entities[h].dead and S.crew.find(w,second.uid)==second and not changedGroup)
-tap("F3") for _=1,4 do tap("RB") end
+tap("F3") for _=1,5 do tap("RB") end
 local seen=0
 for _,row in ipairs(view.people) do
     if row.uid==first.uid then

@@ -82,7 +82,7 @@ return function(paint)
     end
     local function sheet(v)
         local t=v.team
-        return table.concat({tostring(v.tab),tostring(v.page),tostring(t and t.tab),
+        return table.concat({tostring(v.tab),tostring(v.page),tostring(t and t.tab),tostring(v.section),if v.help then "h" else "",
             if v.naming then "n" else "",if v.order then "o" else "",if v.legend then "l" else "",if v.tree then "t" else "",if v.atlas then "a" else "",
             if v.ops then "s" else "",if v.inspect then "i" else "",if v.featureGroups then "f" else "",if t and t.cash then "c" else "",
             if t and t.posting then "p" else "",if t and t.manage then "m" else ""},"/")

@@ -1,7 +1,6 @@
--- The tab rail: a symbol, a name and one live line for every tab, with one
--- moving selection. Narrow screens keep the symbols and put the names under them.
+-- The tab symbols and the row of tabs along the top.
 local Theme=Theme or require("./theme")
-local N={wide=331,narrow=132}
+local N={}
 -- Also used by the cards on the Options page, so x and y are the middle.
 function N.symbol(i,x,y,c,bg,rect,dot,line)
     local function stroke(a,b,d,e) line(x+a,y+b,x+d,y+e,c,2.4) end
@@ -39,6 +38,8 @@ function N.symbol(i,x,y,c,bg,rect,dot,line)
             stroke(-13,k*9,13,k*9)
             dot(x+a,y+k*9,4.5,c) dot(x+a,y+k*9,2,bg)
         end
+    elseif i==8 then
+        stroke(-14,0,0,-13) stroke(0,-13,14,0) box(-10,-2,20,15,2) rect(x-3,y+4,6,9,c,1)
     elseif i=="screen" then
         box(-15,-12,30,20,3) stroke(0,8,0,13) stroke(-7,13,7,13)
     elseif i=="jobs" then
@@ -54,48 +55,38 @@ function N.symbol(i,x,y,c,bg,rect,dot,line)
         dot(x,y,14,c) dot(x,y,11.6,bg) dot(x,y-6,2,c) rect(x-1.6,y-2,3.2,10,c,1)
     end
 end
+-- The tabs across the top, between the two buttons that change them.
 function N.draw(v,tabs,order,k)
     local c=Theme.colors
-    local rect,dot,line,label,face,width=k.rect,k.dot,k.line,k.label,k.face,k.width
-    local span=k.rail
-    local slim=span==N.narrow
-    local x=-span
-    local top,pitch,h=if slim then 74 else 77,if slim then 107 else 93,if slim then 100 else 87
-    local function row(i) return top+pitch*((table.find(order,i) or 1)-1) end
-    local old=v.previous or v.tab
+    local rect,label,face,width=k.rect,k.label,k.face,k.width
+    local y,h=-31,62
+    local left,right=204,1351
+    local pitch=(right-left)/#order
+    local here=if v.tab==6 then 8 else v.tab
+    local old=if v.previous==6 then 8 else v.previous or here
+    local function column(i) return left+pitch*((table.find(order,i) or 1)-1) end
     local p=if v.previous then (1-(v.slide or 1))^3 else 0
-    local y=row(v.tab)+(row(old)-row(v.tab))*p
-    -- The rail only turns coral while it is what Enter acts on.
-    local fill=if v.tabs then c.main else c.tile
-    rect(x+(if slim then 8 else 14),y,span-(if slim then 16 else 28),h,fill,16)
-    if not v.tabs then rect(x+(if slim then 8 else 14),y+16,6,h-32,c.accent,3) end
+    local x=column(here)+(column(old)-column(here))*p
+    rect(x+3,y,pitch-6,h,c.tile,14)
+    rect(x+22,y+h-6,pitch-44,5,c.accent,2.5)
+    for _,s in ipairs({{k.keys[1],left-46},{k.keys[2],right+10}}) do
+        rect(s[2],y+13,36,36,c.tile,9) label(s[1],s[2],y+20,36,c.white,face(18,true),.5)
+    end
     for _,i in ipairs(order) do
-        local at,on=row(i),i==v.tab
+        local on=i==here
         local info=v.rail and v.rail[i] or {}
-        local name=if on and v.tabs then c.onMain else c.white
-        local quiet=if on then (if v.tabs then c.onMain else c.body) else c.muted
-        local back=if on then c.ink else c.panel
-        local mark=if on then c.accent else c.muted
-        if slim then
-            N.symbol(i,x+span/2,at+34,if on and v.tabs then c.onMain else mark,if on then fill else c.ink,rect,dot,line)
-            label(tabs[i],x+10,at+60,span-20,name,face(20,true),.5)
-        else
-            rect(x+30,at+18,51,51,back,12)
-            N.symbol(i,x+55.5,at+43.5,mark,back,rect,dot,line)
-        end
-        local room=span-95-26
-        if info.badge then
-            local f=face(18,true)
-            local w=math.max(31,width(info.badge,f)+20)
-            local bx,by=x+span-26-w,at+28
-            if slim then bx,by=x+span-14-w,at+6 end
-            rect(bx,by,w,31,if info.hot then c.scarlet else c.gold,15.5)
-            label(info.badge,bx,by+6,w,if info.hot then c.cap else c.onGold,f,.5)
-            room-=w+8
-        end
-        if not slim then
-            label(tabs[i],x+95,at+13,room,name,face(29,2))
-            label(info.line,x+95,at+49,room,quiet,face(18))
+        local f=face(29,2)
+        local name=width(tabs[i],f)
+        local badge=info.badge
+        local bf=face(18,true)
+        local bw=if badge then math.max(27,width(badge,bf)+16) else 0
+        local all=34+name+(if badge then bw+8 else 0)
+        local a=column(i)+(pitch-all)/2
+        N.symbol(i,a+13,y+30,if on then c.accent else c.muted,if on then c.tile else c.ink,rect,k.dot,k.line)
+        label(tabs[i],a+34,y+14,name+2,if on then c.white else c.body,f)
+        if badge then
+            rect(a+42+name,y+18,bw,27,if info.hot then c.scarlet else c.gold,13.5)
+            label(badge,a+42+name,y+22,bw,if info.hot then c.cap else c.onGold,bf,.5)
         end
     end
 end

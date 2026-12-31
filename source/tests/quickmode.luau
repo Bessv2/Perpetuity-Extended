@@ -5,7 +5,7 @@ local S=require("../src/sim")(C,cfg)
 local Options=require("../src/options")
 local Chat=require("../src/chat")
 local pad={bind=function(k) return k or "PAGEDOWN" end,bindPad=function(p) return p end}
-local lists={nameRanges={75,100},nameSizes={80,90,100},nameHeights={1,2,3}}
+local lists={reserves={500000,1000000},nameRanges={75,100},nameSizes={80,90,100},nameHeights={1,2,3}}
 local function test(name,f) local ok,e=pcall(f) assert(ok,name.." : "..tostring(e)) print("PASS "..name) end
 local function same(a,b,m) if a~=b then error((m or "").." expected "..tostring(b)..", got "..tostring(a),2) end end
 local function game(quick) local w=S.new(41) w.options={quick=quick} Options.load(w,pad,lists) S.retime(w) return w end

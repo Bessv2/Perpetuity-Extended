@@ -59,6 +59,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
             local hp=ped("GET_PED_MAX_HEALTH","h->i32",h)
             if hp and hp>max and hp<=goal then setHP(h,hp) end
         end
+        if S.crew.perk and not S.crew.perk(who) then return end
         if t=="Cautious" then
             ped("_SET_TOTAL_PED_DAMAGE_MODIFIER","h,f32->",h,.5)
         elseif t=="Hotheaded" then
@@ -588,7 +589,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
                 end
             elseif a.needsAid and not was and not a.usedAid and not a.warned then
                 a.warned=true
-                speak(who,"down","Down. Get close, then Crew / Roster for first aid.")
+                speak(who,"down","Down. Get close, then Crew / People for first aid.")
             end
             recall(a)
             return

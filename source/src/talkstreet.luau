@@ -25,8 +25,9 @@ return function(o)
             return (t.told or 0)<most and (S.knows(w,p,owner,topic,o.history(t.uid) or {}))~=nil
         end
         if t.recruit then
-            c.fill.odds=S.recruit.odds(w,{met=t.met}).."%"
-            c.fill.better=S.recruit.odds(w,{met=t.met,paid=true}).."%"
+            local grade=S.recruit.grade(t.uid)
+            c.fill.odds=S.recruit.odds(w,{met=t.met,grade=grade}).."%"
+            c.fill.better=S.recruit.odds(w,{met=t.met,grade=grade,paid=true}).."%"
         end
         function c.has(kind,value)
             if kind=="topic" then

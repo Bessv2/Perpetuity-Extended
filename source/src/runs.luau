@@ -13,6 +13,7 @@ local cycle=600 -- seconds in which one site makes `perSite`
 local perSite=4
 local loan,loanSize,loanGap=300,10,1800
 local buyerTime=1500
+local shipGap,shipMost,shipShare=1200,10,.75 -- a manager sends spare product out once the store is this full
 local function named(label,list) for _,s in ipairs(list) do if label:find(s,1,true) then return true end end return false end
 local function number(x,low,high) return type(x)=="number" and x==x and x>=low and x<=high end
 return function(o)
@@ -66,6 +67,7 @@ return function(o)
         if t and not (type(t)=="table" and spot[t.at] and o.groups[t.owner] and table.find(kinds,t.kind) and number(t.n,1,most) and number(t.ends,0,1e12)) then r.tip=nil end
         if not number(r.tipAt,0,1e12) then r.tipAt=w.t+1200 end
         if not number(r.creditAt,0,1e12) then r.creditAt=0 end
+        if not number(r.shipAt,0,1e12) then r.shipAt=w.t+300 end
         checked=r
         return r
     end
@@ -92,6 +94,21 @@ return function(o)
         for i in pairs(what) do if what[i]==kind and works(w,i) then n+=1 end end
         return n
     end
+    -- Whoever runs a site for you, while the site has its crew.
+    local function boss(w,i)
+        local p=w.bases[i].head
+        return if o.staffed and o.staffed(w) and p and not p.due then p else nil
+    end
+    function R.rate(w,kind)
+        local n=0
+        for i in pairs(what) do
+            if what[i]==kind and works(w,i) then
+                local p=boss(w,i)
+                n+=perSite*(if p and o.pace then o.pace(p) else 1)
+            end
+        end
+        return n
+    end
     function R.cap(w,kind)
         local n=count(w,kind)
         if n==0 then return 0 end
@@ -103,7 +120,7 @@ return function(o)
         local r,rows=state(w),{}
         for _,k in ipairs(kinds) do
             local i=R.source(w,k)
-            table.insert(rows,{kind=k,name=names[k],unit=units[k],have=r.stock[k],cap=R.cap(w,k),place=i and o.sites[i].label,sites=count(w,k)})
+            table.insert(rows,{kind=k,name=names[k],unit=units[k],have=r.stock[k],cap=R.cap(w,k),rate=R.rate(w,k),place=i and o.sites[i].label,sites=count(w,k)})
         end
         return rows
     end
@@ -283,6 +300,8 @@ return function(o)
             local c=r.crew[i]
             local here=false
             for _,p in ipairs(w.crew or {}) do if p.uid==c.uid and not R.busy(p.uid) then here=true end end
+            -- A manager's load is out as long as the site is still yours.
+            if c.site and w.bases[c.site] and works(w,c.site) then here=true end
             if not here then
                 table.remove(r.crew,i)
                 r.stock[c.kind]+=c.n
@@ -301,6 +320,32 @@ return function(o)
                     r.last={name=c.name,text=names[c.kind].." to "..c.to,pay=c.pay-back}
                     o.say(w,"Run complete",c.name.." sold the "..names[c.kind]:lower().." at "..c.to..". $"..(c.pay-back).." goes to BuckMe.")
                 end
+            end
+        end
+    end
+
+    -- A manager sells what the store has no room for, and leaves you the rest.
+    local function ship(w,r)
+        for _,k in ipairs(kinds) do
+            local cap=R.cap(w,k)
+            if cap==0 or r.stock[k]<cap*shipShare or (r.active and r.active.kind==k and r.active.stage=="collect") then continue end
+            for i in ipairs(o.sites) do
+                local p=what[i]==k and works(w,i) and boss(w,i)
+                if not p then continue end
+                local out=false
+                for _,c in ipairs(r.crew) do if c.uid==p.uid then out=true end end
+                if out then continue end
+                local best
+                local n=math.min(shipMost,math.floor(r.stock[k]/2))
+                for _,label in ipairs(list(w,k,o.sites[R.source(w,k)],o.sites[R.source(w,k)].label)) do
+                    local b=quote(w,r,k,label,o.sites[i],n)
+                    if not best or b.odds<best.odds then best=b end
+                end
+                if not best then return end
+                local t=R.crewTerms(best)
+                r.stock[k]-=n
+                table.insert(r.crew,{uid=p.uid,name=o.name(p),kind=k,n=n,to=best.label,pay=t.pay,odds=t.odds,back=w.t+t.time,site=i})
+                return
             end
         end
     end
@@ -336,7 +381,7 @@ return function(o)
     end
 
     -- Rival shipments ------------------------------------------------------------
-    local function ship(w,r)
+    local function rival(w,r)
         local makers={}
         for i,k in pairs(what) do
             local owner=w.bases[i].owner
@@ -375,7 +420,7 @@ return function(o)
         local r=state(w)
         if not o.on(w) then
             -- Hold the clocks, so switching back on does not settle everything at once.
-            r.tipAt+=dt r.creditAt+=if r.creditAt>w.t then dt else 0
+            r.tipAt+=dt r.shipAt+=dt r.creditAt+=if r.creditAt>w.t then dt else 0
             for _,c in ipairs(r.crew) do c.back+=dt end
             r.tip=nil
             return
@@ -393,7 +438,7 @@ return function(o)
             end
             local cap=R.cap(w,k)
             if r.stock[k]<cap then
-                r.made[k]+=dt*n*perSite/cycle
+                r.made[k]+=dt*R.rate(w,k)/cycle
                 local whole=math.floor(r.made[k])
                 r.made[k]-=whole
                 r.stock[k]=math.min(cap,r.stock[k]+whole)
@@ -406,6 +451,10 @@ return function(o)
             r.tip,r.tipAt=nil,w.t+1500+roll(r,900)
         elseif not r.tip and not r.active and w.t>=r.tipAt then
             r.tipAt=w.t+1200
+            rival(w,r)
+        end
+        if o.staffed and o.staffed(w) and w.t>=r.shipAt then
+            r.shipAt=w.t+(if o.calm and o.calm(w) then shipGap else shipGap/2)
             ship(w,r)
         end
     end

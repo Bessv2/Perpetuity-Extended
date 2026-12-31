@@ -3,10 +3,10 @@ return function(input,cfg,call,log)
     local c={key=(cfg.key:upper():gsub(" ","")),keyName=cfg.key,hotkeys=cfg.menuKeys,pads=cfg.menuPads}
     local held,wait,neutral,first,age=nil,0,false,nil,0
     local directions={"DPAD_LEFT","DPAD_RIGHT","DPAD_UP","DPAD_DOWN"}
-    local xbox={accept="A",back="B",tabs="LB / RB",ask="X",stick="RS",mode="X",hide="Y",focus="LT"}
-    local playstation={accept="Cross",back="Circle",tabs="L1 / R1",ask="Square",stick="R3",mode="Square",hide="Triangle",focus="L2"}
-    local nintendo={accept="B",back="A",tabs="L / R",ask="Y",stick="RS",mode="Y",hide="X",focus="ZL"}
-    local generic={accept="A/Cross",back="B/Circle",tabs="L1/R1",stick="R3",mode="X/Square",hide="Y/Triangle",focus="LT/L2"}
+    local xbox={accept="A",back="B",tabs="LB / RB",sections="LT / RT",ask="X",stick="RS",mode="X",hide="Y",focus="LT"}
+    local playstation={accept="Cross",back="Circle",tabs="L1 / R1",sections="L2 / R2",ask="Square",stick="R3",mode="Square",hide="Triangle",focus="L2"}
+    local nintendo={accept="B",back="A",tabs="L / R",sections="ZL / ZR",ask="Y",stick="RS",mode="Y",hide="X",focus="ZL"}
+    local generic={accept="A/Cross",back="B/Circle",tabs="L1/R1",sections="L2/R2",stick="R3",mode="X/Square",hide="Y/Triangle",focus="LT/L2"}
     -- VISE ui_kit_game menu, script pad and frontend bindings, plus the
     -- script/menu right-stick click and dedicated left-stick controls.
     local aliases={
@@ -16,13 +16,13 @@ return function(input,cfg,call,log)
         DPAD_RIGHT={0x65F9EC5B,0x82A9B758,0xDEB34313,0x5BDBE841},
         A={0x43DBF61F,0x37933367,0xC7B5340A},
         B={0x308588E6,0x22A3B800,0x156F7119},
-        -- These buttons are tracked only for release before returning to GTA.
         X={0xFBD7B3E6,0xA4DB0458,0x6DB8C62F},
         Y={0xD596CFB0,0x771D6E13,0x7C0162C0},
         LB={0xCBD5B26E,0xE624C062,0xE885EF16},
         RB={0x110AD1D2,0x91E9231C,0x17BEC168},
         RS={0x89EA3FA5,0xD04E9FE2,0x9959A6F0},
         LT={0x2B314A1E,0xF84FA74F,0xF8982F00,0xC13A6564},
+        RT={0x26E9CD17,0x07B8BEAF}, -- INPUT_SCRIPT_RT, INPUT_CONTEXT_RT
     }
     local down,edge,seen,keys,muted,pulse={},{},{},{},{},{}
     local mirrors={A="ENTER",B="BACKSPACE",DPAD_UP="UP",DPAD_DOWN="DOWN",DPAD_LEFT="LEFT",DPAD_RIGHT="RIGHT",RB="Q"}
@@ -103,6 +103,8 @@ return function(input,cfg,call,log)
                 if c.pad~="DPAD_DOWN" then sample(c.pad,3,car) end
             end
             sample("LT")
+            -- LT + Y talks. Y alone stays GTA's, and in a car both are.
+            if down.LT and not car then sample("Y") else down.Y=false edge.Y=false end
             return
         end
         for b in pairs(aliases) do sample(b) end

@@ -58,6 +58,6 @@ local function drawKey(a,rect,dot,line,label,face,colors,night,white,body,muted,
     row("Encounter","Encounter","Move closer to find out more.",8)
     row("Leader","Site leader","A mask in their crew's color.",9)
     row("Pinned","Tracked site","Your selected destination.",10)
-    row("Bodyguard","Bodyguard","Gold cross when down. Aid in Roster.",11)
+    row("Bodyguard","Bodyguard","Gold cross when down. Aid in Crew.",11)
 end
 return drawKey

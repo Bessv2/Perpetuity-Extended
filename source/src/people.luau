@@ -587,7 +587,7 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     local target=buffer.create(16)
     local function managed(h)
         if rt.guard and rt.guard.h==h then return true end
-        if rt.scene and rt.scene.roster[h] then return true end
+        if rt.scene and (rt.scene.roster[h] or rt.scene.hands and rt.scene.hands[h]) then return true end
         if rt.enc and (rt.enc.h==h or rt.enc.peer==h) then return true end
         if rt.visit then for _,a in ipairs(rt.visit.actors) do if a.h==h then return true end end end
         return false
@@ -1299,7 +1299,8 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
     function P.open(t) talks.open(t) end
     -- Somebody ordinary: no gang, no badge, no part in a scene or the story.
     function P.stranger(h)
-        if h==zero or not P.subject(h) or managed(h) or dead(h)~=false or call("PED::_IS_PED_A_COP","h->b",h)==true then return end
+        if h==zero or not P.subject(h) or managed(h) or dead(h)~=false then return end
+        if call("PED::_IS_PED_A_COP","h->b",h)==true then return nil,"Not with the police." end
         local model=norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))
         local known=affiliation(h,model)
         if model=="" or known and known.owner~="Civilian" then return end
@@ -1307,7 +1308,10 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
         local a=transient[h]
         if not a or a.model~=model then a=encounter(h,"Civilian",model) end
         local p=a.identity
-        if a.owner~="Civilian" or a.nativeName or a.post or a.down or a.injured or a.lastState=="Dead"
+        if a.down or a.injured then return nil,"They're hurt." end
+        if a.nativeName then return nil,p.name.." has nothing to say to you." end
+        if S.hostile(p.uid) then return nil,"They don't want to talk to you." end
+        if a.owner~="Civilian" or a.post or a.lastState=="Dead"
             or S.hostile(p.uid) or S.crew.find(w,p.uid) or w.job and w.job.uid==p.uid then return end
         -- GTA doesn't name everyone. They tell you when you ask.
         if p.name=="Stranger" or p.name=="Club dancer" then
@@ -1315,6 +1319,29 @@ local function people(C,S,w,journal,rt,call,exists,dead,pos,hit,closest,modelRol
             a.nameAt=nil
         end
         a.h=h a.t=w.t
+        return a
+    end
+    -- A gang member who isn't fighting, wherever they stand.
+    function P.rival(h)
+        if h==zero or not P.subject(h) or dead(h)~=false then return end
+        local model=norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))
+        if model=="" then return end
+        local s,a=rt.scene,nil
+        if s and s.roster[h] then
+            a=s.roster[h]
+            if not a.identity and a.staff then P.site(s,a,false,false) end
+        elseif managed(h) then return
+        else
+            for _,x in ipairs(rt.actors) do if x.h==h then a=x break end end
+            local spec=not a and affiliation(h,model)
+            if spec and w.families[spec.owner] and spec.owner~=C.player then
+                a=transient[h]
+                if not a or a.model~=model then a=encounter(h,spec.owner,model) end
+                a.t=w.t
+            end
+        end
+        if not a or not a.identity or a.owner==C.player or not w.families[a.owner] or a.nativeName or a.down or a.injured
+            or a.identity.fallen or w.job and w.job.uid==a.identity.uid then return end
         return a
     end
     function P.reply(t,gamepad) return talks.choose(t,gamepad) end

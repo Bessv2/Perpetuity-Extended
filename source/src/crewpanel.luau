@@ -1,7 +1,8 @@
 local Theme=Theme or require("./theme")
 -- Crew uses a segmented picker. Selecting a person or a site opens the
 -- same staffing comparison, with the selected property kept by identity.
-local tabs={"Recruit","Roster","Assignments","Name","Funds"}
+local heads={{"People who could join","Your odds and their price are shown before you ask."},{"Your people","What each one does and what they earn you."},
+    {"Your sites","Who runs each one and what it brings in."},{"Crew name","How your crew shows up on the map."},{"Crew money","Reserves pay for wages, weapons and raids."}}
 local function signed(n,cash)
     return (if n<0 then "-" elseif n>0 then "+" else "")..(if cash then "$" else "")..math.abs(n)
 end
@@ -46,10 +47,11 @@ return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
         label(info,1077,y,299,lilac,sm,1)
     end
     if a.manage or a.posting then
-        label(if a.operation then "Assign Crew" elseif a.manage then "Assignments" else "Roster",48,133,592,pink,sm)
+        label(if a.operation then "Assign Crew" elseif a.manage then "Your sites" else "Your people",48,133,592,pink,sm)
         label(a.manage or a.title,48,160,595,white,face(28,true))
     else
-        kit.pills(40,132,tabs,a.tab,a.cursor~=nil,true)
+        local q=heads[a.tab]
+        label(q[1],43,132,595,white,face(29,2)) label(q[2],43,169,595,muted,face(18))
     end
     if a.cash then return funds.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,atTabs) end
     if a.tab==4 then
@@ -58,7 +60,7 @@ return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
     elseif a.n==0 then
         label(if a.operation then "Nobody is free" elseif a.tab==1 then "Nobody to hire yet" elseif a.tab==2 then "No crew yet" elseif a.tab==3 then "No sites yet" else "Nothing here yet",43,226,590,white,face(31,2))
         paragraph(if a.operation then "Hire someone, or recall a manager from another site."
-            elseif a.tab==1 then "Without a weapon, hold aim on anyone in the street to ask them to join. John's prospects show up here."
+            elseif a.tab==1 then "Look at anyone in the street, hold L2 / LT and press Triangle / Y to ask them to join. John's prospects show up here."
             elseif a.tab==2 then "People you hire in Recruit are listed here with what they do and what they earn you."
             elseif a.tab==3 then "Take out a site's leader and hold the ground. Then choose who runs it here."
             else "There is nothing to choose right now.",43,274,560,lilac,sm,28,4)
@@ -204,7 +206,7 @@ return function(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
     elseif a.trust then
         local role=if a.guardChoice or a.deployed then "Bodyguard" elseif a.managing then "Manager" else "Reserve"
         label(role,724,218,300,if a.managing then mint else pink,bold)
-        label(a.trait,1030,218,361,lilac,bold,1)
+        label(a.kind or a.trait,1030,218,361,lilac,bold,1)
         local last=paragraph(a.hint,724,256,666,lilac,sm,25,3)
         local progress=if a.trust==5 then "Maximum" elseif a.guardChoice or a.deployed then "+1 per job nearby"
             elseif not a.managing then "Duty or contracts" else "Next in "..a.cycles..(if a.cycles==1 then " cycle" else " cycles")

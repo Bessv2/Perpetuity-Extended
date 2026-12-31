@@ -24,7 +24,7 @@ function G.buy(w,S,p,id)
     if not s or not p or p.fallen or not S.crew.find(w,p.uid) then return false,"This weapon isn't available." end
     if p.gear==id then return false,"They already carry it." end
     local f=w.families.Crew
-    if f.funds<s.cost then return false,"Short by $"..math.ceil(s.cost-f.funds)..". Add money in Crew > Funds." end
+    if f.funds<s.cost then return false,"Short by $"..math.ceil(s.cost-f.funds)..". Add money in Crew > Money." end
     S.bank.post(f,-s.cost,"Crew weapon")
     p.gear=id
     return true,(if S.displayName then S.displayName(p) else p.name).." now carries a "..s.name.."."

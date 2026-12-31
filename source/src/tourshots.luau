@@ -11,12 +11,12 @@ return {
         {at="me",far=7,high=2.4,title="Get clear and get paid.",text="The money reaches BuckMe at 9 AM. With money you can fund a crew, and a crew can hold territory. You can do all of it from your phone and the map. If you don't like a job, answer Not now and John asks again later."},
     }},
     {id="menu",name="The menu",offer="Take a short look at what each page of the menu is for.",shots={
-        {tab=1,title="Contracts: John's files.",text="John texts you every job, so you never need this page to play one. Look here to read his letters again and see what past jobs paid."},
+        {tab=8,title="Home: what needs you.",text="The menu opens here. Pick something on the left to see what you can do about it. LB and RB change the tab, LT and RT the section inside it. On a keyboard that's Q and E, then Z and C. News is the second section."},
+        {tab=1,title="Jobs: John's files.",text="John texts you every job, so you never need this page to play one. Look here to read his letters again and see what past jobs paid."},
         {tab=3,title="Crew: the people you hire.",text="See who works for you, put them in charge of sites, call a bodyguard and set money aside for raids."},
-        {tab=4,title="Map: who holds what.",text="Press Down to pick a gang, then choose one of its sites to see its income, set a route or order a raid."},
+        {tab=4,title="Map: who holds what.",text="Your sites, your rivals' sites and every site have a section each. Pick one to see its income, set a route or order a raid."},
         {tab=2,title="Runs: sell what your sites make.",text="Choose a product and a buyer, then drive it there or send a recruit. Rival shipments show up here too."},
         {tab=5,title="People: everyone you've met.",text="Rivals, crew, targets and bystanders keep their own history here, including who remembers you."},
-        {tab=6,title="News: what happened without you.",text="Gangs fight, take sites and bury their dead whether or not you're there. The stories turn up here."},
         {tab=7,title="Options: make it yours.",text="Switch features off, change the colors, arrange the screen, pick your menu key and see these walkthroughs again."},
     }},
     {id="territory",name="Taking territory",offer="This site belongs to a gang. See how to take it from them.",shots={
@@ -36,9 +36,9 @@ return {
         {tab=2,title="Runs: pick a product and a buyer.",text="Buyers who are far away or on rival ground pay more. Drive it yourself for full pay, or send a free recruit for about half. No site yet? A supplier John knows may lend you a first load."},
     }},
     {id="crew",name="Your crew",offer="You have your first recruit. See what they can do for you.",shots={
-        {at="me",far=7,high=2.4,title="You're not alone anymore.",text="Recruits wait in Crew, under Roster. They remember what happens to them, and they get better as they earn trust."},
+        {at="me",far=7,high=2.4,title="You're not alone anymore.",text="Recruits wait in Crew, under People. They remember what happens to them, and they get better as they earn trust."},
         {at="own",far=70,high=38,title="Put someone in charge.",text="A site you hold runs under a local foreman until you send a manager. Managers earn trust while they run it, and you can move or recall them."},
-        {at="me",far=9,high=3,title="Bring a bodyguard.",text="Choose a recruit under Roster, then Manage, then Bring as bodyguard. If they go down, stand next to them and give first aid from the same page."},
-        {at="map",title="Money for a fight.",text="Under Funds, set aside part of your BuckMe earnings. Raids are paid from these reserves, and a crew with more money sends help sooner."},
+        {at="me",far=9,high=3,title="Bring a bodyguard.",text="Choose a recruit under People, then Manage, then Bring as bodyguard. If they go down, stand next to them and give first aid from the same page."},
+        {at="map",title="Money for a fight.",text="Under Money, set aside part of your BuckMe earnings. Raids are paid from these reserves, and a crew with more money sends help sooner."},
     }},
 }

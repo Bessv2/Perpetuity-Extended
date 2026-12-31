@@ -1097,7 +1097,7 @@ local function campaign(C, cfg)
             end
             local f=w.families[winner]
             f.wins+=1
-            bank.post(f,95,"Takeover")
+            bank.post(f,95,"Takeover",if winner==CREW then bank.limit(w) else nil)
             if old==CREW then f.heat=math.max(0,f.heat-2) end
         end
         city.track(w,i)

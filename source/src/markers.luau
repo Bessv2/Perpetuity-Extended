@@ -639,7 +639,7 @@ local function mapMarkers(vise,Nav,C,log,S,cfg,show)
         local fallback=if role=="Bodyguard" then "Bodyguard" elseif a.aidCheck then "Checking recovery"
             elseif a.usedAid then "Down, aid used" else "Bodyguard down"
         local detail=fallback.." - "..name
-        if role=="Aid" and not a.usedAid then detail..=" / Crew > Roster > First aid" end
+        if role=="Aid" and not a.usedAid then detail..=" / Crew > People > First aid" end
         local title=guardLabel(detail,fallback)
         if not escort then
             local opts=badge(role)

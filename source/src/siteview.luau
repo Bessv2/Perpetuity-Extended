@@ -120,11 +120,11 @@ end
 local function findPin(pins,id)
     for k,p in ipairs(pins) do if p.id==id then return k end end
 end
-function M.familyInput(ui,w,S,C,rt,dx,dy,enter,action,leave)
+function M.familyInput(ui,w,S,C,rt,dx,dy,enter,action)
     if dx==0 and dy==0 and not enter then return end
     ui.routeWarning=nil
     if dx<0 then
-        if ui.treeFocus then ui.treeFocus=false else leave() end
+        ui.treeFocus=false
         return
     end
     local id=S.teams[ui.fam]
@@ -139,8 +139,7 @@ function M.familyInput(ui,w,S,C,rt,dx,dy,enter,action,leave)
         local pins=M.pins(C,land)
         local k=findPin(pins,ui.familySite)
         if not k then return end -- never route a confirmation to a different site
-        if enter then rt.gpsSite={id=ui.familySite,owner=id}
-        else ui.familySite=pins[(k-1+dy)%#pins+1].id end
+        if dy~=0 then ui.familySite=pins[(k-1+dy)%#pins+1].id end
     end
 end
 function M.familySites(v,ui,w,S,C,rt,map,land,dist,timeLeft)
@@ -169,11 +168,13 @@ function M.familySites(v,ui,w,S,C,rt,map,land,dist,timeLeft)
     info.warning=ui.routeWarning
     if not ui.treeFocus then
         v.nav="Site "..k.." / "..#pins
-        v.primary="Set GPS"
+        v.primary="Actions"
     end
 end
 function M.requestedSite(request,ui,w,S,operations)
-    if not request or not ui.open or ui.tab~=4 or ui.tabs then return end
+    if not request or not ui.open then return end
+    if type(request)=="table" and request.free then return request.id end
+    if ui.tab~=4 then return end
     if type(request)=="number" then
         if not ui.fam and operations[ui.ops]==request then return request end
     elseif ui.fam and not ui.treeFocus and S.teams[ui.fam]==request.owner and ui.familySite==request.id then

@@ -2913,8 +2913,9 @@ local function checkCredit(amount)
     advance(1,cfg.key)
     local text=table.concat(drawn," ")
     assert(text:find("Last credit",1,true) and text:find("$"..amount,1,true),text)
-    advance(1,"Q") sees("Operation icons") sees("Last credit")
-    advance(1,"Q") sees("Open News")
+    advance(1,"C") sees("Last credit")
+    advance(1,"C") sees("Now")
+    advance(1,"Q") sees("Gameplay")
     advance(1,"DOWN")
     text=table.concat(drawn," ")
     assert(not text:find("Last credit",1,true) and not text:find("EARNINGS",1,true) and not table.find(drawn,"BuckMe"))
@@ -2983,7 +2984,9 @@ local site=1
 for i,p in ipairs(World.sites) do if p.label=="Casa Guardia" then site=i break end end
 local other=if site==2 then 5 else 2
 claim(site) claim(other)
-tap("F3") tab(4) tap("DOWN") tap("LEFT") tap("ENTER")
+tap("F3") tab(4) assert(view.section==1)
+local function section(n) for _=1,9 do if view.section==n then return end tap("C") end error("no section "..n) end
+section(3)
 local function current() return view.ops[view.selected] end
 local function pick(i)
     for _=1,#World.sites do if view.first+view.selected==2 then break end tap("UP") end
@@ -3030,29 +3033,17 @@ sees("Order raid")
 tap("UP") assert(view.siteAction==3) sees("Territory history")
 -- Walk to a setting the way a player would, by its name and never its number.
 local function setting(page,name)
-    if not view.settings then tap("Q") end
-    if view.page and view.page~=page then tap("BACKSPACE") end
-    if view.tabs then tap("ENTER") end
-    local function pick(want)
-        if view.cards then -- two to a row
-            local n for i,r in ipairs(view.settings) do if r[1]==want then n=i end end
-            for _=1,4 do local a,b=math.ceil(view.selected/2),math.ceil(n/2) if a>b then tap("UP") elseif a<b then tap("DOWN") end end
-            if view.selected<n then tap("RIGHT") elseif view.selected>n then tap("LEFT") end
-            assert(view.selected==n and not view.tabs) return
-        end
-        for _=1,30 do if view.settings[view.selected][1]==want then return end tap("DOWN") end
-        for _=1,30 do if view.settings[view.selected][1]==want then return end tap("UP") end
-        error(want.." is not on this page")
-    end
-    if not view.page then pick(({screen="Look and screen",jobs="Jobs and alerts",controls="Controls",compat="Compatibility",about="About and restart"})[page]) tap("ENTER") end
-    assert(view.page==page)
-    pick(name)
-    return view.settings[view.selected]
+    for _=1,9 do if view.tab==7 then break end tap("Q") end
+    for _=1,9 do if view.page==page then break end tap("C") end
+    assert(view.tab==7 and view.page==page,"could not reach "..page)
+    for _=1,30 do if view.settings[view.selected][1]==name then return view.settings[view.selected] end tap("DOWN") end
+    for _=1,30 do if view.settings[view.selected][1]==name then return view.settings[view.selected] end tap("UP") end
+    error(name.." is not on this page")
 end
-tab(7) tap("DOWN")
+tab(7)
 setting("screen","Map Key") assert(view.primary=="Open")
 local keyRow=view.selected
-tap("A") assert(view.legend and not view.tabs and view.back=="Options" and view.primary=="Done")
+tap("A") assert(view.legend and not view.tabs and view.back and view.primary=="Done")
 sees("Map Key") sees("Turf war") sees("Takeover") sees("John's jobs") PIC("mapkey")
 tap("B") assert(view.settings and view.selected==keyRow)
 tap("ENTER") tap("ENTER") assert(view.settings and view.selected==keyRow)
@@ -3071,11 +3062,11 @@ print("PASS operation assignment, confirmation, transfer, recall, rival-site act
 local crew=w.families[World.player]
 local opening,wallet=crew.funds,bank
 w.pending=3000
-tab(3) tap("DOWN")
+tab(3)
 assert(view.team.tab==2)
-tap("DPAD_LEFT") tap("DPAD_LEFT")
-assert(view.team.cursor==5 and view.team.cash)
-tap("A") assert(view.team.cash.add and view.primary=="Choose amount")
+section(4)
+assert(view.team.tab==5 and view.team.cash)
+assert(view.team.cash.add and view.primary=="Choose amount")
 tap("A") assert(view.team.cash.delta==100 and view.primary=="Review")
 tap("A") assert(view.team.cash.confirm and view.primary=="Confirm")
 tap("B") assert(view.team.cash.picking and not view.team.cash.confirm)
@@ -3101,7 +3092,7 @@ assert(motel and w.bases[motel].owner~=World.player)
 local owner=w.bases[motel].owner
 local price=S.bank.raidCost(crew)
 assert(price==390)
-tab(4) tap("DPAD_DOWN")
+tab(4) section(4)
 for _=1,#view.atlas.order do
     if view.atlas.selectedOwner==owner then break end
     tap("DPAD_DOWN")
@@ -3113,7 +3104,9 @@ for _=1,#view.tree.pins do
     tap("DPAD_DOWN")
 end
 assert(view.tree.operation.site=="La Cascara Motel")
-tap("DPAD_LEFT")
+-- From the family, A opens the same actions the site list has.
+tap("A") assert(view.siteAction==1 and view.back=="Family")
+for _=1,3 do tap("DPAD_DOWN") end tap("A")
 local function review()
     assert(view.order.site==World.sites[motel] and view.order.owner==owner)
     assert(view.order.price==price and view.order.funds==reserves and not view.order.message)
@@ -3122,10 +3115,13 @@ local function review()
 end
 review()
 tap("B")
-assert(not view.order and view.tree.operation.id==motel and not w.war and crew.funds==reserves)
-tap("B") tap("LEFT") tap("ENTER") pick(motel)
+assert(not view.order and not w.war and crew.funds==reserves)
+assert(view.siteAction==4,"cancelling the raid lost the actions")
+tap("B") assert(view.tree and view.tree.operation.id==motel,"back lost the family")
+tap("B") section(3) pick(motel)
 local function order()
-    tap("A") tap("DPAD_DOWN") tap("DPAD_DOWN") tap("DPAD_DOWN")
+    if not view.siteAction then tap("A") end
+    while view.siteAction<4 do tap("DPAD_DOWN") end
     assert(view.siteAction==4 and not current().owned)
     sees("Order raid")
     tap("A")

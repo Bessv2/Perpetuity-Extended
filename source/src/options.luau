@@ -24,9 +24,10 @@ function M.load(w,padInput,C)
     w.options.sounds=o.sounds~=false
     w.options.light=o.light==true
     w.options.quick=o.quick==true
+    w.options.reserve=C.reserves[table.find(C.reserves,o.reserve) or 1]
     w.options.gamePrompt=o.gamePrompt==true
     -- Anything missing here is forgotten on the next load.
-    for _,k in ipairs({"motion","talkFocus","talkCamera","routines","watchers","wages","addedJobs","recruit"}) do w.options[k]=o[k]~=false end
+    for _,k in ipairs({"motion","talkFocus","talkCamera","routines","watchers","wages","addedJobs","recruit","staff"}) do w.options[k]=o[k]~=false end
     local key,mark=o.menuKey,nil
     if padInput.choose then key,mark=padInput.choose(o) end
     if padInput.bindPad then w.options.menuPad=padInput.bindPad(o.menuPad) end
@@ -59,12 +60,14 @@ M.brief={
     light="Do less work each second.",motion="Pages fade and slide instead of snapping.",names="Names above people's heads.",who="Whose names you see.",
     opacity="How solid the names look.",nameRange="How close someone has to be.",nameSize="How big the names are.",
     nameHeight="How far above the head they sit.",sites="Gang sites on GTA's map.",legend="What every crest and marker means.",
-    searchTips="Your next step, on screen and in Contracts.",route="Sets the way as soon as you say yes.",
+    searchTips="Your next step, on screen and in Jobs.",route="Sets the way as soon as you say yes.",
     summary="What you earned, and which bonus you missed.",easy="Marks the search area, then the target.",
     texts="Get and answer jobs on GTA's phone.",chat="Jobs, tips, or whatever is on his mind.",gamePrompt="Adds GTA's own Talk button beside people.",addedJobs="Jobs that other mods bring along.",
     quick="More raids, jobs, encounters and messages.",
+    reserve="The most your crew can set aside.",
     routines="Targets move around, and guards warn you first.",watchers="Shows who can see you.",
     recruit="Keep holding aim on a stranger to ask.",
+    staff="Guards and workers at the sites you hold.",
     talkFocus="Hold aim on someone, without a weapon, to talk.",talkCamera="Looks over your shoulder while you talk.",
     alerts="Jobs, disputes and takeovers.",receipts="Every BuckMe deposit as it arrives.",sounds="Short sounds for the menu, conversations and big news.",
     diagnostics="Extra numbers for tracking down a problem.",discovered="Which places John can send you to.",
@@ -72,15 +75,6 @@ M.brief={
     offers="Offer each tour once, when it's useful.",version="What you are running.",shared="One campaign for all your story saves.",wages="Whether hired crew cost money.",campaign="This story save's own campaign.",
     restart="Start the mod again without leaving GTA.",fresh="Begin again in this story.",
 }
--- The first page has two cards to a row. Nil means the move leaves the page.
-function M.step(n,i,dx,dy)
-    local column=(i-1)%2
-    if dx<0 then return if column==0 then nil else i-1 end
-    if dx>0 then return if column==0 and i<n then i+1 else i end
-    if dy<0 then return if i<=2 then nil else i-2 end
-    if dy>0 then return if i+2<=n then i+2 elseif math.ceil(i/2)<math.ceil(n/2) then n else i end
-    return i
-end
 -- choose: pick a value, then apply it. open: go somewhere. toggle: flip it now.
 function pages.screen(c)
     local o,a=c.o,c.x.arrange
@@ -108,7 +102,7 @@ end
 function pages.jobs(c)
     local o,S,w,cfg=c.o,c.S,c.w,c.cfg
     local rows={
-        {id="searchTips",kind="toggle",name="Job guidance",value=on(o.searchTips~=false),about="Show what to do next in Contracts and on screen, with a reminder when you enter a contract area."},
+        {id="searchTips",kind="toggle",name="Job guidance",value=on(o.searchTips~=false),about="Show what to do next in Jobs and on screen, with a reminder when you enter a contract area."},
         {id="route",kind="toggle",name="GPS when you take a job",value=on(o.route~=false),about="Set the route as soon as you accept a contract, and again after you die during one."},
         {id="summary",kind="toggle",name="Job summary",value=on(o.summary~=false),about="After a job, show what you earned and why you missed a bonus."},
         {id="easy",kind="toggle",name="Easy contract mode",value=on(o.easy),about="Show the crosshair as soon as you accept a contract. It points to the search area from a distance and follows the target once they appear."},
@@ -122,8 +116,10 @@ function pages.jobs(c)
         {id="recruit",kind="toggle",name="Ask people to join",value=on(o.recruit~=false),about="Without a weapon, keep holding L2 / LT or the right mouse button on anyone in the street for about a second. You can ask them to join your crew. Your reputation sets the odds. Off leaves that hold to GTA."},
         {id="talkCamera",kind="toggle",name="Conversation camera",value=on(o.talkCamera~=false),about="Look over your shoulder while you talk. Off keeps the camera where you left it."},
         {id="wages",kind="toggle",name="Crew wages",value=on(o.wages~=false),about="Hired crew cost a signing fee and wages, paid from what your operations earn. Off: everyone works for free. Your own money is never used."},
+        {id="staff",kind="toggle",name="Site crew",value=on(o.staff~=false),about="Guards and workers come to every site you hold, with work lights after dark. A foreman or manager has them make product faster and sends spare loads out on their own. Off: sites make product slowly and nothing leaves without you."},
+        {id="reserve",kind="choose",name="Crew reserve limit",value=if o.reserve==1000000 then "$1,000,000" else "$500,000",about="How much your crew can set aside in Crew > Money. Lowering it never takes money away. Rival families still hold up to $25,000, and more than that does not make your crew any stronger in a raid."},
         {id="alerts",kind="toggle",name="Brief alerts",value=on(o.alerts),about="Show jobs, disputes and takeovers. At hostile sites, see whether the place can be taken and who is still in the way."},
-        {id="receipts",kind="toggle",name="Last credit",value=on(o.receipts),about="Show each BuckMe deposit when it arrives, and the latest one in the corner of Contracts."},
+        {id="receipts",kind="toggle",name="Last credit",value=on(o.receipts),about="Show each BuckMe deposit when it arrives, and the latest one in the corner of Jobs."},
         {id="sounds",kind="toggle",name="Menu and event sounds",value=on(o.sounds~=false),about="Play a short sound when you open the menu, receive a contract or hear major news."},
         {id="diagnostics",kind="toggle",name="Site diagnostics",value=on(o.diagnostics),about="Show nearby ownership, GTA objectives, regrouping and guard counts. Leave it off unless you are looking for a problem."},
     }
@@ -173,22 +169,7 @@ end
 M.pages=pages
 local function build(ui,w,S,cfg,padInput,x)
     local rows
-    if ui.page and pages[ui.page] then
-        rows=pages[ui.page]({ui=ui,w=w,S=S,cfg=cfg,o=ui.setting or w.options,pad=padInput,x=x,draft=ui.lookDraft})
-    else
-        rows={}
-        for i,r in ipairs(index) do rows[i]={id=r.id,kind="open",name=r.name,value="Open",about=r.about} end
-        local o=w.options
-        local seen,bad=0,0
-        for _,t in ipairs(x.tours.list) do if x.tours.done(t.id) then seen+=1 end end
-        for _,r in ipairs(x.checks()) do if r.good==false then bad+=1 end end
-        local live,all=Features.count(w)
-        for id,s in pairs({gameplay=live.." of "..all.." features on",screen=x.arrange.theme.." theme",
-            jobs=if o.texts~=false then cfg.broker.." texts you" else "Texts are off",controls=tostring(padInput.keyName),
-            tours=seen.." of "..#x.tours.list.." watched",compat=if bad==0 then "Nothing to fix" elseif bad==1 then "1 thing to check" else bad.." things to check",
-            about="Version "..extended}) do find(rows,id).now=s end
-        find(rows,"compat").warn=bad>0
-    end
+    rows=pages[pages[ui.page] and ui.page or "screen"]({ui=ui,w=w,S=S,cfg=cfg,o=ui.setting or w.options,pad=padInput,x=x,draft=ui.lookDraft})
     -- Older callers read a row as name, value, description.
     for _,r in ipairs(rows) do
         r[1],r[2],r[3]=r.name,r.value,r.about
@@ -207,7 +188,6 @@ function M.view(v,w,S,cfg,ui,padInput,x)
     v.settings=rows
     v.page,v.pageTitle=ui.page,M.title(ui.page)
     for _,r in ipairs(index) do if r.id==ui.page then v.pageAbout=r.about end end
-    v.cards=not ui.page
     v.editing=ui.setting~=nil or ui.lookDraft~=nil
     v.title="Options" v.slot=x.campaign v.version=extended
     v.hotkeys,v.activeKey=padInput.hotkeys,padInput.keyName
@@ -216,10 +196,10 @@ function M.view(v,w,S,cfg,ui,padInput,x)
     ui.option=math.clamp(ui.option,1,#rows)
     v.selected=ui.option
     local r=rows[ui.option]
-    v.nav=if ui.page then "Setting" else "Page"
+    v.nav="Setting"
     v.primary=if r.kind=="fresh" then (if ui.freshConfirm then "Confirm" else "Start over") elseif r.kind=="restart" then (if ui.restartConfirm then "Confirm" else "Restart") elseif r.kind=="open" then "Open"
         elseif r.kind=="choose" then "Choose" elseif r.kind=="toggle" or r.kind=="offers" then (if r.value=="On" then "Turn off" elseif r.value=="Off" then "Turn on" else "Change") elseif r.kind=="tour" then "Start" else nil
-    if ui.page then v.back="Options" end
+    v.back="Close"
     if v.editing then v.nav="Value" v.primary="Apply" v.back="Cancel" end
     if ui.restartConfirm or ui.freshConfirm then v.back="Cancel" end
     v.lookProblem=ui.lookProblem
@@ -232,7 +212,6 @@ function M.back(ui,x)
         x.theme.apply(x.arrange.theme,x.arrange.accent)
     elseif ui.setting then ui.setting=nil
     elseif ui.restartConfirm or ui.freshConfirm then ui.restartConfirm=nil ui.freshConfirm=nil
-    elseif ui.page and not ui.tabs then ui.option=ui.pageRow or 1 ui.page=nil ui.restartError=nil ui.freshError=nil
     else return false end
     ui.lookProblem=nil
     return true
@@ -295,15 +274,8 @@ function M.input(ui,w,S,cfg,dy,dx,enter,padInput,C,action,x)
             elseif r.id=="menuPad" then t.menuPad=cycle(padInput.pads,t.menuPad,dx)
             else t[r.id]=cycle(C[r.id.."s"],t[r.id],dx) end
         end
-    elseif not ui.page and (dx~=0 or dy~=0) then
-        local to=M.step(#rows,ui.option,dx,dy)
-        if to then ui.option=to else ui.tabs=true padInput.gate() end
-    elseif dy<0 and ui.option==1 or dx<0 then ui.tabs=true padInput.gate()
     elseif dy~=0 then ui.option=math.clamp(ui.option+dy,1,#rows)
     elseif not enter then return
-    elseif not ui.page then
-        if r.id=="gameplay" then ui.features=1 else ui.pageRow=ui.option ui.page=r.id ui.option=1 end
-        padInput.gate()
     elseif r.id=="arrange" then x.arrange.open() padInput.gate()
     elseif r.id=="legend" then ui.legend=true padInput.gate()
     elseif r.kind=="offers" then x.tours.offers(not x.tours.offering())

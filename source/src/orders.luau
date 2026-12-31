@@ -32,7 +32,7 @@ local function blocked(q,w,S,C,rt)
         end
     end
     if not source then return "Take an operation before sending a raid." end
-    if f.funds<q.price then return "Short by "..dollars(q.price-f.funds)..". Add money in Crew > Funds." end
+    if f.funds<q.price then return "Short by "..dollars(q.price-f.funds)..". Add money in Crew > Money." end
     if q.price~=S.bank.raidCost(f) then return "The deployment cost changed. Reopen the order to review it." end
 end
 function M.view(v,q,w,S,C,rt,dist)

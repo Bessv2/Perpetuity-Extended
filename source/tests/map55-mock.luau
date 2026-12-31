@@ -2911,8 +2911,9 @@ local function checkCredit(amount)
     advance(1,cfg.key)
     local text=table.concat(drawn," ")
     assert(text:find("Last credit",1,true) and text:find("$"..amount,1,true),text)
-    advance(1,"Q") sees("Operation icons") sees("Last credit")
-    advance(1,"Q") sees("Open News")
+    advance(1,"C") sees("Last credit")
+    advance(1,"C") sees("Now")
+    advance(1,"Q") sees("Gameplay")
     advance(1,"DOWN")
     text=table.concat(drawn," ")
     assert(not text:find("Last credit",1,true) and not text:find("EARNINGS",1,true) and not table.find(drawn,"BuckMe"))
@@ -2961,17 +2962,22 @@ local view,draw=nil,Interface.draw
 Interface.draw=function(ui,v) view=v draw(ui,v) end
 local function tap(k) advance(1,k) advance(1) end
 tap("F3")
-for _,tab in ipairs({1,3,4,2,5,6,7}) do
+for _,tab in ipairs({8,1,4,3,2,5,7}) do
     assert(view.tab==tab and not view.tabs,"a new page should be ready to use")
     assert(not table.find(drawn,"Families"))
+    -- Nothing on the D-pad may leave the tab or its section.
+    local part=view.section
+    for _,k in ipairs({"UP","LEFT","UP","DOWN","RIGHT","LEFT","UP"}) do tap(k) assert(view.tab==tab and view.open~=false,k.." left tab "..tab) end
+    if tab~=4 then assert(view.section==part,"the section moved in tab "..tab) end
+    for k=1,#view.sections do tap("RT") end
+    assert(view.tab==tab and view.section==part,"sections do not come around in tab "..tab)
+    tap("H") assert(view.help and #view.help.text>40) sees("Buttons on every page") tap("H") assert(not view.help)
     tap("E")
 end
-assert(view.tab==1)
--- The rail works on its own too: Left from the jobs reaches it, Up and Down move along it.
-tap("LEFT") tap("LEFT") assert(view.tabs)
-tap("DOWN") tap("DOWN")
-assert(view.tab==4 and view.tabs and view.atlas and not view.atlas.selectedOwner)
-tap("ENTER")
+assert(view.tab==8)
+tap("E") tap("E") assert(view.tab==4 and not view.atlas)
+for _=1,4 do if view.section==4 then break end tap("C") end
+assert(view.section==4 and view.atlas)
 local owners=view.atlas.order
 assert(view.atlas.selectedOwner==World.player)
 local n=0
@@ -2987,7 +2993,7 @@ for _,id in ipairs(owners) do
     if #land>0 then
         local first=view.tree.operation.id
         local visited={}
-        assert(view.primary=="Set GPS" and #view.tree.pins==#land)
+        assert(view.primary=="Actions" and view.gps and #view.tree.pins==#land)
         for k=1,#land do
             local op=view.tree.operation
             assert(not visited[op.id] and table.find(land,op.id) and view.tree.pins[op.index].id==op.id)
@@ -3021,22 +3027,20 @@ for _,id in ipairs(owners) do
     assert(view.atlas.selectedOwner==id)
 end
 assert(n==World.siteCount)
-tap("LEFT")
+-- Every site has its place in the list, and the two halves add up.
+tap("C") assert(view.section==1) local yours=view.total
+tap("C") assert(view.section==2) local rivals=view.total
+tap("C") assert(view.section==3 and view.total==n and yours+rivals==n,yours.." + "..rivals.." is not "..n)
 local seen={}
-for k=1,n do
-    local site=view.atlas.selectedSite
-    assert(site and not seen[site] and view.atlas.selectedOwner==w.bases[site].owner)
-    seen[site]=true
-    if k==1 then
-        tap("ENTER") assert(view.ops[view.selected].id==site)
-        tap("BACKSPACE") assert(view.atlas.selectedSite==site)
-    end
+for _=1,n do
+    local row=view.ops[view.selected]
+    assert(row and not seen[row.id] and row.owner==w.bases[row.id].owner)
+    seen[row.id]=true
     tap("DOWN")
 end
-local site=view.atlas.selectedSite
-tap("RIGHT") assert(view.atlas.selectedOwner==w.bases[site].owner)
-tap("LEFT") assert(view.atlas.selectedSite==site)
-tap("BACKSPACE") tap("BACKSPACE") assert(view.tabs and view.atlas)
+local last=view.ops[view.selected].id tap("DOWN") assert(view.ops[view.selected].id==last)
+tap("ENTER") assert(view.siteAction==1) tap("BACKSPACE") assert(not view.siteAction and view.ops[view.selected].id==last)
+tap("C") assert(view.section==4 and view.atlas)
 print("PASS Map / all owners / all officer and site routes",n)
 
 -- Counts use verified roster identities and then the frozen takeover roster.
@@ -3127,7 +3131,6 @@ for k,pin in ipairs(pins) do
         assert(x*x+y*y>12*12,"overlapping pins")
     end
 end
-if view.tabs then tap("ENTER") end
 tap("DOWN") tap("ENTER")
 local id=view.tree.id
 local target=view.tree.operation.id
@@ -3161,14 +3164,14 @@ for i=2,ix do tap("DOWN") end
 tap("ENTER")
 assert(view.tree.id==id)
 refuseGPS=true
-tap("ENTER")
+tap("X")
 assert(view.open and view.tree.operation.warning and gpsCalls==0)
 refuseGPS=false
 tap("DPAD_DOWN")
 local op=view.tree.operation
 assert(not op.warning and op.leader=="Officer unidentified" and not w.seek)
 w.options.sites=false
-tap("A")
+tap("X")
 local b=blips[selectedIcon]
 assert(gpsCalls==1 and b and b.x==World.sites[op.id].x and b.y==World.sites[op.id].y and not w.seek)
 print("PASS family GPS / selected operation / hidden blips / takeover / failed route retry")

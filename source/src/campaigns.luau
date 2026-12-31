@@ -6,7 +6,7 @@ local messages={
     unread="VISE couldn't read this story save. Load it again to start your campaign.",
     unavailable="This VISE can't read story saves. Update VISE, then restart the game.",
     frozen="VISE can't open the mod's data file. Run Setup, then restart the game. If this message stays, the file may be damaged: restore scripts/.data/PerpetuityExtended.json from your backup.",
-    full="There's no room for another campaign. Load a save that has one and turn on Options > About and restart > Use for every save.",
+    full="There's no room for another campaign. Load a save that has one and turn on Options > About > Use for every save.",
     storage="VISE's storage limit is too low. Run Setup, or set max_storage_bytes = 1048576 in vise.ini.",
 }
 local nearly=900000 -- bytes. VISE never allows more than 1 MB.

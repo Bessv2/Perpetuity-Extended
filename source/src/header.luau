@@ -1,37 +1,47 @@
--- The band across every page: its name, what it is for and the number that
--- matters there. Below it, the keys that work right now.
+-- The band across every page: its sections and the number that matters there.
+-- Below the page, the keys that work right now.
 local Theme=Theme or require("./theme")
-local H={top=-38,height=146,bottom=846,foot=909}
+local H={top=-38,band=38,height=146,bottom=846,foot=909}
 function H.draw(v,k)
     local c=Theme.colors
     local rect,label,face,width,gradient=k.rect,k.label,k.face,k.width,k.gradient
-    local y,h=H.top,H.height
+    local y,h=H.band,H.top+H.height-H.band
     if Theme.gradient then
-        rect(1392,y,48,h,c.headD,24) rect(1392,y+48,48,h-48,c.headD)
+        rect(1392,y,48,h,c.headD)
         gradient(0,y,360,h,c.headA,c.headB)
         gradient(360,y,600,h,c.headB,c.headC)
         gradient(960,y,456,h,c.headC,c.headD)
     else k.line(0,y+h,1440,y+h,c.rule) end
     local head=v.head
     if not head then return end
-    local side=0
-    if v.alert or v.conflict or head.number then
-        local number,unit=head.number,head.unit
-        local ink=c.headEnd
-        if v.alert then number,unit=nil,nil end
-        if v.alert then
-            rect(1010,-10,387,88,c.ink,16)
-            k.paragraph(v.alert,1030,6,350,c.red,face(20,true),27,2)
-            side=400
-        else
-            local f=face(37,2)
-            side=math.max(width(number or "",f),width(unit or "",face(20)))+30
-            label(number,1397-460,0,460,ink,f,1)
-            label(unit,1397-460,46,460,ink,face(20),1)
+    local x=40
+    if v.sections then
+        local f=face(18,true)
+        local function key(name)
+            local w=math.max(36,width(name,f)+18)
+            rect(x,y+17,w,36,c.tile,9) label(name,x,y+24,w,c.white,f,.5)
+            return w
         end
+        x+=key(k.sections[1])+10
+        x=k.kit.pills(x,y+11,v.sections,v.section,false,true)+4
+        x+=key(k.sections[2])
     end
-    label(head.title,43,-22,1354-side,c.headText,face(59,2))
-    label(head.about,43,57,1354-math.min(side,460),c.headText,face(23))
+    local room=1397-x-24
+    if v.alert then
+        local f=if width(v.alert,face(20,true))<=room-32 then face(20,true) else face(18)
+        local w=math.min(room,width(v.alert,f)+32)
+        rect(1397-w,y+13,w,44,c.ink,14) label(v.alert,1397-w+16,y+24,w-32,c.red,f)
+        return
+    end
+    if not head.number then return end
+    local f,g=face(26,2),face(18)
+    local n=width(head.number,f)
+    if n>room then f=face(23,2) n=math.min(room,width(head.number,f)) end
+    local u=head.unit and width(head.unit,g) or 0
+    if n+12+u<=room and u>0 then
+        label(head.unit,1397-u-2,y+27,u+2,c.headEnd,g)
+        label(head.number,1397-u-14-n-2,y+20,n+2,c.headEnd,f)
+    else label(head.number,1397-n-2,y+20,n+2,c.headEnd,f) end
 end
 -- hints: {key, verb}. primary: {key, verb, hot}, drawn from the right.
 function H.keys(hints,primary,note,k)

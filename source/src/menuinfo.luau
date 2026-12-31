@@ -1,14 +1,6 @@
--- The live line under every tab and the band across every page.
+-- The badge on every tab and the number beside the sections.
 -- Reads the campaign, never changes it, apart from remembering the last story read.
-local about={
-    {"Contracts","Every job John texted you, and what it paid. You can answer him here or on your phone."},
-    {"Runs","Turn product into cash. Pick what to sell, pick a buyer, then drive it or send crew."},
-    {"Crew","Hire people, give them a site to run and choose who rides with you."},
-    {"Map","See who holds every site in Leonida, then plan your next move."},
-    {"People","Everyone you have met, hurt or lost. Open someone to see what happened."},
-    {"News","What Leonida is saying about you and the families."},
-    {"Options","Make Extended play and look the way you want. Changes save by themselves."},
-}
+local titles={"Jobs","Runs","Crew","Map","People","News","Options","Home"}
 local function count(n,one,many) return n.." "..(if n==1 then one else many) end
 return function(v,o)
     local w,rt=o.w,o.rt
@@ -48,19 +40,19 @@ return function(v,o)
     rail[7]=if rt.noSave then {line="Saving is paused",badge="!",hot=true} else {line=on.." of "..all.." features on"}
     v.rail=rail
 
-    local head={title=about[v.tab][1],about=about[v.tab][2]}
-    if v.tab==1 then head.number,head.unit=o.dollars(w.pending).." on its way","BuckMe pays "..o.payTime(w)
+    rail[8]={}
+    local head={title=titles[v.tab]}
+    if v.tab==1 or v.tab==8 then head.number,head.unit=o.dollars(w.pending).." on its way","BuckMe pays "..o.payTime(w)
     elseif v.tab==2 and o.enabled(w,"runs") then
         local heat=o.heat(w)
-        head.number,head.unit="Heat is "..heat,if heat=="low" then "Fewer ambushes on the road" else "Expect ambushes on the road"
+        head.number,head.unit="Heat is "..heat,if heat=="low" then "fewer ambushes" else "expect ambushes"
     elseif v.tab==3 then head.number,head.unit=hired.." of "..o.limit,"people hired"
     elseif v.tab==4 then head.number,head.unit=count(held,"site","sites").." held","of "..o.sites.." in Leonida"
     elseif v.tab==5 then head.number,head.unit=tostring(o.people),if o.people==1 then "person on record" else "people on record"
     elseif v.tab==7 then
         if v.featureGroups then
-            head.title,head.about="Gameplay","Choose which parts of Extended run in this campaign. Your progress stays when one is off."
-            head.number,head.unit=on.." of "..all.." on","Saved with this campaign"
-        elseif v.page then head.title,head.about=v.pageTitle,v.pageAbout
+            head.title="Gameplay"
+            head.number,head.unit=on.." of "..all.." on","in this campaign"
         elseif v.version then head.number,head.unit="Extended "..v.version,v.slot end
     end
     local e=v.conflict

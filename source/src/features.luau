@@ -85,7 +85,7 @@ function F.view(v,ui,w)
     v.settings={}
     v.featureGroups,v.featureStarts=groups,starts
     v.selected=ui.features
-    v.tabs=false v.nav="Feature" v.back="Options"
+    v.nav="Feature" v.back="Close"
     for i,row in ipairs(rows) do
         local reason=locked(w,row) or busy(w,row[1])
         v.settings[i]={row[2],if F.on(w,row[1]) then "On" else "Off",row[3],reason,short=brief[row[1]]}

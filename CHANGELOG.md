@@ -2,6 +2,81 @@
 
 Newest first. Extended is built on [Perpetuity](https://github.com/wShimp/Perpetuity) 0.5.16 by wShimp.
 
+## 1.0.0 RC28: A menu made for the controller
+
+December 31, 2026
+
+The menu is rebuilt around the controller. Every page now uses the same buttons, and it opens on a list of what needs you.
+
+### The same buttons on every page
+- LB / RB change the tab, LT / RT change the section, the D-pad or left stick moves, A opens the actions and B goes back one step.
+- X sets your GPS to the site, job or run you have selected. Y explains the page you are on.
+- The D-pad never throws you out to the tabs or into another section.
+- On a keyboard: Q / E for tabs, Z / C for sections, the arrow keys, Enter, Backspace, X for the GPS and H for help.
+- PlayStation controllers use the matching buttons: L1 / R1, L2 / R2, Cross, Circle, Square and Triangle.
+
+### Home, a new first page
+- Home lists what is waiting for you, most urgent first: turf wars, planned raids, a bodyguard who is down, a run in progress, John's job, sites with nobody in charge, stores that are nearly full, John's prospects and choosing your first Home.
+- You can take John's job there, or go straight to the page that deals with the rest.
+- News is Home's second section.
+
+### Pages that moved
+- The tabs run along the top, with each tab's sections below them.
+- Contracts is now Jobs, split into Current and Finished.
+- Map is split into Yours, Rivals, All sites and Gangs. A site's actions now include Make this Home.
+- Crew is split into People, Recruit, Sites, Money and Name. These were Roster, Recruit, Assignments, Funds and Name.
+- Runs has a section for what is on the road. Options opens on Gameplay, and its cards are now sections.
+
+Your campaign, colors, fonts, themes and the way you open the menu haven't changed.
+
+### Known problems
+- The new menu passes our simulated tests but hasn't been used in the game yet. Please report anything that feels wrong.
+- RC27's changes, including the fix for RC26's stutter, haven't been played in the game yet either.
+
+## 1.0.0 RC27: Talk to anyone you look at
+
+December 31, 2026
+
+The sites you hold now have guards and workers in them, starting a conversation is one button press, and people on the street vary from terrible to very good. The door search behind a stutter in RC26 runs far less often.
+
+### Your sites have people in them
+- Guards and workers now come to every site you hold: up to three workers, and guards at its posts. They come even if the foreman can't be brought in.
+- Workers check stock, take notes and move around while someone is in charge. Without a foreman or manager they stand about. They carry no weapon, don't count in a raid and run when one starts. One who dies is replaced after 30 minutes.
+- A foreman or manager has a site make product 15% to 75% faster, and Trust adds a little more. Rarity decides how much.
+- When a product's store is three quarters full, a manager sends up to 10 units to the safest buyer and leaves you at least half. It pays what sending crew pays, and a load can be lost. At most one load leaves every 20 minutes, or every 10 in Quick mode.
+- Work lights hang over your workers after dark and indoors, because GTA leaves cleared sites dark.
+- To turn all of this off, use **Options → Jobs and alerts → Site crew**.
+
+### Talk to anyone you look at
+- Hold L2 / LT and press Triangle / Y, or hold the right mouse button and press U, to talk to the person nearest the middle of your screen within 10 m. It no longer depends on who GTA has focused.
+- It works on people in the street, calm gang members, your bodyguard and John's targets. You can let go of the trigger once the talk is open.
+- If someone can't talk, a message says why, such as a weapon in your hand or a full crew.
+- Holding L2 / LT alone now reaches people on the street up to 10 m away. It was 3.5 m.
+
+### People off the street
+- Everyone you ask on the street is now Common, Uncommon, Rare or Elite. You see which before you ask.
+- Most are Common, and they're bad at the job: normal health, poor aim, and as a manager they usually cost more than they bring in. Only 3 in 100 are Elite, who are better than anyone you could hire before.
+- Far fewer say yes. At reputation 2 it's 19% for a Common person and 5% for an Elite one. Paying $100 adds 10 points.
+- Common and Uncommon people don't get the strength of their temperament until Trust 5.
+- John's prospects are always Rare, with the same odds as before. People already in your crew keep their stats.
+
+### Crew reserves
+- Your crew can now set aside up to $500,000. It was $25,000. For $1,000,000, change **Options → Jobs and alerts → Crew reserve limit**.
+- Lowering the limit never takes money away. Rival families still hold up to $25,000, and more than that doesn't make your crew stronger in raids.
+
+### Fixed
+- People at your own sites were there but invisible and motionless. GTA creates them unseen, and the mod refused the ones GTA had marked as script characters before it showed them.
+- Guards at your sites carried no weapon.
+- A talk could close at once when something passed between you and the other person.
+- You couldn't talk to anyone while a takeover was waiting to be decided.
+- The game stuttered at sites the mod was keeping open. RC26 searched every door in the game several times a second. It now searches far less often. This fix hasn't been confirmed in the game yet.
+
+### Known problems
+- RC27 passes our simulated tests but hasn't been played in the game yet. Please report what you see.
+- GTA's own lights and furniture inside a site can't be switched by the mod. The work lights are the mod's own.
+- Shipments your managers send are not driven through the world. You see them under **Working for you** on the Runs page.
+- GTA's own greeting also uses L2 / LT, so the person may answer both of you.
+
 ## 1.0.0 RC26: John Dog, rewritten, and sites that stay open
 
 December 30, 2026

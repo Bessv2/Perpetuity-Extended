@@ -1,2 +1,2 @@
-9e8d38115b32f43a2219e40c216e84a454204f2a7f5dbc665cb8bbf60c1158dc  Perpetuity-Extended-1.0.0-RC26.zip
+655ac2c126076425db6923cbfe6311cf74b435b1de81f2e9f8b5c69c6bbc64fb  Perpetuity-Extended-1.0.0-RC28.zip
 558e6100d6870f48cb593255ac53f6ceeeaad51509549ade4aa62f5b392a80aa  Perpetuity-Extended-Setup.cmd

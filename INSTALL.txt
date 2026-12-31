@@ -1,4 +1,4 @@
-PERPETUITY EXTENDED   /   1.0.0 RC26
+PERPETUITY EXTENDED   /   1.0.0 RC28
 GTA VI Story Mode   /   Windows x64   /   Game build 1.0.2.1
 
 A standalone mod built on Perpetuity 0.5.16 by wShimp. You don't need the
@@ -83,11 +83,11 @@ YOUR CAMPAIGN
 
 Each story save remembers its own campaign. Copies of a save share one, and a
 save the mod hasn't seen before starts a new one. To play one campaign from
-every save, turn on Options > About and restart > Use for every save. If you quit before the game
+every save, turn on Options > About > Use for every save. If you quit before the game
 saves, the campaign continues on the next save without one.
 
 Choosing New Game in the pause menu keeps your old campaign. To start over,
-use Options > About and restart > Start a new campaign, then save the game.
+use Options > About > Start a new campaign, then save the game.
 
 Campaigns are stored in scripts\.data\PerpetuityExtended.json. Back it up
 together with your story saves. Updating and uninstalling both keep it.

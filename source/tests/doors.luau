@@ -102,4 +102,17 @@ test("a site changing hands counts as yours, and distance and cars matter",funct
     g=place(C.player,{flags=1,obeys=true}) g.rt.x+=200 g.run(3) assert(#g.asks==0)
     g=place(C.player,{flags=1,obeys=true}) g.rt.car=true g.run(3) assert(#g.asks==0)
 end)
+test("searching for doors stays cheap",function()
+    local ms,searches,stood=0,0,nil
+    local w={t=0,bases={[target]={owner=C.player}}}
+    local rt={me="P",x=site.x,y=site.y,z=site.z,scene={i=target,center=site,owner=C.player}}
+    local D=guide.doors({now=function() return ms end,log=function() end,notify=function() end,player=C.player,call=function(k)
+        if k=="VISE::_DOOR_FIND_NEAREST" then ms+=18 searches+=1 return "0x0000000000000000" end
+        error(k)
+    end})
+    for _=1,600 do w.t+=.1 D.tick(w,rt,80) end
+    assert(searches==5,"standing still kept searching: "..searches) searches=0
+    for _=1,600 do w.t+=.1 rt.x+=.1 D.tick(w,rt,80) end
+    assert(searches<=34 and searches>=10,searches)
+end)
 print(n.." door and reopening tests")

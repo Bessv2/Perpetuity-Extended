@@ -56,6 +56,12 @@ return function(v,k)
     end
     if r.owed>0 and y<818 then label("You owe the supplier "..r.debt,43,816,320,gold,small) end
 
+    if r.road and not r.active then
+        label("Nothing in your car",394,138,900,white,face(29,2))
+        kit.card(394,180,1003,150)
+        paragraph(r.note or "The people out selling for you are on the left, with how long until they're back.",422,208,940,body,face(23),31,3)
+        return
+    end
     if not r.steps then
         label("Choose a buyer",394,138,900,white,face(29,2))
         kit.card(394,180,1003,150)

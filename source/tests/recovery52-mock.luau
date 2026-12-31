@@ -2912,8 +2912,9 @@ local function checkCredit(amount)
     advance(1,cfg.key)
     local text=table.concat(drawn," ")
     assert(text:find("Last credit",1,true) and text:find("$"..amount,1,true),text)
-    advance(1,"Q") sees("Operation icons") sees("Last credit")
-    advance(1,"Q") sees("Open News")
+    advance(1,"C") sees("Last credit")
+    advance(1,"C") sees("Now")
+    advance(1,"Q") sees("Gameplay")
     advance(1,"DOWN")
     text=table.concat(drawn," ")
     assert(not text:find("Last credit",1,true) and not text:find("EARNINGS",1,true) and not table.find(drawn,"BuckMe"))
@@ -2988,31 +2989,15 @@ Interface.draw=function(ui,v) view=v draw(ui,v) end
 local function enter(k) advance(1,k) advance(1) end
 -- Walk to a setting the way a player would, by its name and never its number.
 local function setting(page,name)
-    if not view.settings then enter("Q") end
-    if view.page and view.page~=page then enter("BACKSPACE") end
-    if view.tabs then enter("ENTER") end
-    local function pick(want)
-        if view.cards then -- two to a row
-            local n for i,r in ipairs(view.settings) do if r[1]==want then n=i end end
-            for _=1,4 do local a,b=math.ceil(view.selected/2),math.ceil(n/2) if a>b then enter("UP") elseif a<b then enter("DOWN") end end
-            if view.selected<n then enter("RIGHT") elseif view.selected>n then enter("LEFT") end
-            assert(view.selected==n and not view.tabs) return
-        end
-        for _=1,30 do if view.settings[view.selected][1]==want then return end enter("DOWN") end
-        for _=1,30 do if view.settings[view.selected][1]==want then return end enter("UP") end
-        error(want.." is not on this page")
-    end
-    if not view.page then pick(({screen="Look and screen",jobs="Jobs and alerts",controls="Controls",compat="Compatibility",about="About and restart"})[page]) enter("ENTER") end
-    assert(view.page==page)
-    pick(name)
-    return view.settings[view.selected]
+    for _=1,9 do if view.tab==7 then break end enter("Q") end
+    for _=1,9 do if view.page==page then break end enter("C") end
+    assert(view.tab==7 and view.page==page,"could not reach "..page)
+    for _=1,30 do if view.settings[view.selected][1]==name then return view.settings[view.selected] end enter("DOWN") end
+    for _=1,30 do if view.settings[view.selected][1]==name then return view.settings[view.selected] end enter("UP") end
+    error(name.." is not on this page")
 end
-enter("F3")
-assert(view.pane=="actions" and not view.tabs,"the menu should be ready to use")
-enter("LEFT")
-assert(view.pane=="list")
-enter("RIGHT")
-assert(view.pane=="actions")
+enter("F3") enter("E")
+assert(view.pane=="actions","the menu should be ready to use")
 sees("Take the job")
 assert(view.enclosure:find(j.name,1,true) and view.enclosure:find(h.label,1,true))
 assert(view.contract.tier==1 and view.contract.group=="2 guards")
@@ -3072,9 +3057,7 @@ if recovery then
     player.z=h.z-5
     local begin=ids
     advance(35)
-    enter("F3")
-    if view.tabs then enter("ENTER") end
-    if view.pane=="list" then enter("RIGHT") end
+    enter("F3") enter("E")
     assert(view.retrySpawn and view.pane=="actions")
     sees("Retry spawn")
     enter("RIGHT") assert(view.choice==1)

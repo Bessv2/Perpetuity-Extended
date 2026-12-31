@@ -2,7 +2,7 @@ local Theme=Theme or require("./theme")
 -- Move posted earnings between two ledgers in the same campaign save.
 -- The normal BuckMe settlement is the only path to the story bank.
 local M={}
-local presets={25,50,100,250,500,1000,2500,5000,10000,15000,20000}
+local presets={25,50,100,250,500,1000,2500,5000,10000,25000,50000,100000,250000,500000}
 local function money(n)
     local digits=tostring(math.abs(n)):reverse():gsub("(%d%d%d)","%1,"):reverse():gsub("^,","")
     return (if n<0 then "-$" else "$")..digits
@@ -13,13 +13,13 @@ local function limits(w,S,C,rt)
     if w.transfer then return 0,0,"Wait for the current BuckMe payment to clear." end
     local available=w.pending
     for _,c in ipairs(w.johnCredits or {}) do available-=c.amount end
-    return math.max(0,math.floor(math.min(available,S.bank.cap-f.funds))),math.floor(f.funds)
+    return math.max(0,math.floor(math.min(available,S.bank.limit(w)-f.funds))),math.floor(f.funds)
 end
 local function quote(w,S,C,rt,add)
     local incoming,outgoing,why=limits(w,S,C,rt)
     if why then return 0,why end
     if add then
-        if outgoing>=S.bank.cap then return 0,"Crew reserves are full." end
+        if outgoing>=S.bank.limit(w) then return 0,if S.bank.limit(w)<1000000 then "Crew reserves are full. Raise the limit in Options > Jobs." else "Crew reserves are full." end
         if incoming<1 then return 0,"Earn money from a contract or operation before adding funds." end
         return incoming
     end
@@ -41,7 +41,6 @@ function M.input(t,w,S,C,rt,dy,enter,save)
     t.cashReceipt=nil
     local q=t.funds
     if not q then
-        if dy<0 and t.at==1 then t.cursor=5 return end
         t.at=math.clamp(t.at+dy,1,2)
         if not enter then return end
         local add=t.at==1
@@ -80,7 +79,7 @@ function M.input(t,w,S,C,rt,dy,enter,save)
     end
     local delta=if q.add then amount else -amount
     local change,reason=f.change,f.reason
-    S.bank.post(f,delta,if q.add then "Added from BuckMe" else "Moved to BuckMe")
+    S.bank.post(f,delta,if q.add then "Added from BuckMe" else "Moved to BuckMe",S.bank.limit(w))
     w.pending-=delta
     if not save(true) then
         w.pending=approved.pending
@@ -93,7 +92,7 @@ end
 
 function M.view(v,t,w,S,C,rt)
     local a=v.team
-    local pick=t.preview or t
+    local pick=t
     local q=pick.funds
     local f=w.families[C.player]
     local incoming,outgoing=limits(w,S,C,rt)
@@ -105,14 +104,13 @@ function M.view(v,t,w,S,C,rt)
     if msg and w.t>=msg.untilTime then msg=nil end
     if amount and amount>limit and not why then why="The balance changed. Choose a smaller amount." end
     local cash={
-        incoming=incoming,outgoing=outgoing,cap=S.bank.cap,pending=w.pending,reserves=f.funds,
+        incoming=incoming,outgoing=outgoing,cap=S.bank.limit(w),pending=w.pending,reserves=f.funds,
         reason=f.reason,change=f.change,pay=if rt.noClock then "Waiting for clock" else S.payTime(w),
         add=add,picking=q~=nil,confirm=q and q.confirm~=nil,amounts=q and q.amounts,index=q and q.index,
         delta=if amount and not why then (if add then amount else -amount) else 0,
         message=if msg then msg.text else why,success=msg and msg.ok,limit=limit
     }
     a.cash=cash
-    if t.cursor or v.tabs then return end
     if q then v.back=if q.confirm then "Amount" else "Cancel" end
     v.primary=if why then nil elseif cash.confirm then "Confirm" elseif q then "Review" else "Choose amount"
 end
@@ -121,7 +119,7 @@ local main,onMain,tile,fill,amber=Theme.colors.main,Theme.colors.onMain,Theme.co
 function M.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,white,muted,pink,mint,lilac,rail,listRow,width,atTabs)
     local c=a.cash
     local small,bold=face(20),face(22,true)
-    local focused=not a.cursor and not atTabs
+    local focused=true
     label("Transfer",60,219,350,muted,small)
     label("Available",424,219,202,muted,small,1)
     local function action(y,add,title,detail,amount)
@@ -172,8 +170,9 @@ function M.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
     if c.delta~=0 then
         label((if c.delta>0 then "+" else "")..money(c.delta),1060,272,333,if c.add then mint else amber,face(28,true),1)
     end
-    local filled=670*math.min(projected,c.reserves)/c.cap
-    local change=670*math.abs(c.delta)/c.cap
+    local full=math.max(c.cap,c.reserves)
+    local filled=670*math.min(projected,c.reserves)/full
+    local change=670*math.abs(c.delta)/full
     rect(723,321,670,11,rule,5)
     if filled>0 then rect(723,321,filled,11,mint,5) end
     if change>0 then rect(723+filled,321,change,11,if c.add then pink else amber,3) end

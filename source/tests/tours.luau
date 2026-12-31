@@ -137,7 +137,7 @@ test("the menu walkthrough opens real tabs and never touches the camera",functio
     local f=setup() f.t.start("menu",f.w,f.rt,f.ui) f.run() same(f.ui.open,true)
     local seen={}
     while f.t.running() do seen[f.ui.tab]=true local v={} f.t.view(v) same(v.tour.map,false) f.t.next(f.w,f.rt,f.ui) f.run() end
-    for _,n in ipairs({1,2,3,4,5,6,7}) do assert(seen[n],"tab "..n) end
+    for _,n in ipairs({1,2,3,4,5,7,8}) do assert(seen[n],"tab "..n) end
     same(f.calls["CAMERA::CREATE_CAMERA_WITH_PARAMS"],nil)
 end)
 

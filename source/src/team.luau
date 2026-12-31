@@ -1,7 +1,7 @@
 -- Crew. Build a bounded list on entry and after a decision.
+-- 1 Recruit, 2 People, 3 Sites, 4 Name, 5 Money. menunav.luau puts them in order.
 -- Commit by campaign identity, never by a moving list position.
 local Team={naming=4}
-local tabs={"Recruit","Roster","Assignments","Name","Funds"}
 local function stage(w,i)
     if w.war and w.war.site==i then return 1 end
     if w.plan and w.plan.site==i then return 2 end
@@ -120,6 +120,10 @@ function Team.open(w,S,C,journal)
     refresh(t,w,S,C,journal,S.guard and S.guard.active())
     return t
 end
+function Team.show(t,tab,w,S,C,journal)
+    t.tab=tab t.at=1 t.posting=nil t.manage=nil t.prior=nil t.msg=nil t.confirm=nil t.funds=nil
+    refresh(t,w,S,C,journal,if tab==2 and S.guard then S.guard.active() else nil)
+end
 function Team.forSite(w,S,C,journal,i)
     if not w.bases[i] or w.bases[i].owner~=C.player then return end
     local t={at=1,tab=3,manage=i,operation=true}
@@ -127,7 +131,6 @@ function Team.forSite(w,S,C,journal,i)
     return t
 end
 function Team.back(t)
-    if t.cursor then t.cursor=nil t.preview=nil return true end
     if t.confirm then t.confirm=nil t.msg=nil return true end
     if t.operation then return false end
     if t.manage then
@@ -140,26 +143,7 @@ function Team.back(t)
 end
 function Team.input(t,w,S,C,journal,dx,dy,enter)
     if (dx~=0 or dy~=0) and t.confirm then t.confirm=nil t.msg=nil end
-    if dx~=0 and not t.posting and not t.manage then
-        t.cursor=((t.cursor or t.tab)-1+dx)%#tabs+1
-        -- Keep the original rows and selection intact until the player enters a section.
-        t.preview=nil
-        if t.cursor~=t.tab then
-            t.preview={tab=t.cursor,at=1}
-            refresh(t.preview,w,S,C,journal,if t.cursor==2 and S.guard then S.guard.active() else nil)
-        end
-    elseif t.cursor then
-        if (enter or dy>0) and t.cursor~=Team.naming then
-            if t.preview then
-                local row=t.preview.rows[t.preview.at]
-                t.tab=t.cursor t.at=t.preview.at t.msg=nil
-                refresh(t,w,S,C,journal,row and row.id)
-            end
-            t.cursor=nil t.preview=nil
-        end
-    elseif dy<0 and t.at==1 and not t.posting and not t.manage then
-        t.cursor=t.tab
-    elseif dy~=0 then
+    if dy~=0 then
         t.at=math.clamp(t.at+dy,1,math.max(1,#t.rows)) t.msg=nil t.confirm=nil
     elseif enter then
         local r=t.rows[t.at]
@@ -261,6 +245,10 @@ function Team.input(t,w,S,C,journal,dx,dy,enter)
         return ok
     end
 end
+local function kind(S,p)
+    local g=S.recruit.label(p)
+    return if g then p.trait.."   /   "..g else p.trait
+end
 local function comparison(w,S,C,p,i,from)
     local M=S.crew
     local recall=i==0
@@ -289,8 +277,6 @@ local function comparison(w,S,C,p,i,from)
     return c
 end
 function Team.view(v,t,w,S,C,journal)
-    local cursor=t.cursor
-    t=t.preview or t
     local active=S.guard and S.guard.active()
     if t.seq~=w.seq or t.active~=active or t.tab==3 and (t.raid~=(w.war and w.war.site) or t.plan~=(w.plan and w.plan.site)) then
         local row=t.rows[t.at]
@@ -306,11 +292,11 @@ function Team.view(v,t,w,S,C,journal)
     if state~=t.guardState and r and r.id==active and t.tab==2 and not t.posting then t.msg=nil end
     t.guardState=state
     t.aidId=if state=="down" then active else nil
-    local a={name=C.groups[C.player].label,tab=t.tab,cursor=cursor,posting=t.posting,rows={},n=#t.rows,at=t.at,
+    local a={name=C.groups[C.player].label,tab=t.tab,posting=t.posting,rows={},n=#t.rows,at=t.at,
         count=t.total.." / "..t.limit,home=w.hq and C.sites[w.hq].label,
         msg=t.msg,good=t.good and not t.confirm,confirm=t.confirm,active=active,wait=M.homeWait(w)}
     v.team=a a.manage=t.manage and C.sites[t.manage].label a.operation=t.operation
-    v.back=if t.confirm then "Cancel" elseif t.operation then "Actions" elseif t.posting then "Roster" elseif t.manage then "Assignments" else "Tabs"
+    v.back=if t.confirm then "Cancel" elseif t.operation then "Actions" elseif t.posting then "People" elseif t.manage then "Sites" else "Close"
     if t.tab==5 then return end
     local first=math.clamp(t.at-3,1,math.max(1,#t.rows-6))
     a.first=first
@@ -365,11 +351,11 @@ function Team.view(v,t,w,S,C,journal)
                 local _,extra=M.role(p)
                 if p.uid~=active then
                     row.tag=if i>0 then "MANAGER" else "RESERVE"
-                    if i==0 then row.detail=p.trait end
+                    if i==0 then row.detail=kind(S,p) end
                 end
                 row.flow=(if i>0 then extra else 0)-a.budget.wage
             end
-            row.note=if u.prospect then "John's prospect   /   "..S.recruit.odds(w,{prospect=true}).."% chance" elseif t.tab==1 then (if p.originCrew=="Civilian" then "Local" else C.groups[p.originCrew].label)
+            row.note=if u.prospect then "John's prospect   /   Rare   /   "..S.recruit.odds(w,{prospect=true}).."% chance" elseif t.tab==1 then (if p.originCrew=="Civilian" then "Local   /   "..(S.recruit.label(p) or "Rare") else C.groups[p.originCrew].label)
                 elseif i>0 then C.sites[i].label..(if i==w.hq then "   /   Home" else "")
                 elseif p.uid==active then (if state=="down" then "Down   /   First aid" elseif state=="spent" then "Down   /   Aid used"
                     elseif state=="treating" then "Receiving first aid" elseif state=="calling" then "On the way" else "On duty") else "Reserve"
@@ -386,8 +372,8 @@ function Team.view(v,t,w,S,C,journal)
         a.title=if t.tab==3 then "No operations yet" elseif t.tab==2 then "Build your crew"
             elseif t.total==t.limit then "Crew at capacity" else "No recruits yet"
         a.hint=if t.tab==3 then "Once your crew takes over a site, make it Home to prevent raids and double the manager's Trust growth. You can move Home once per in-game day."
-            elseif t.tab==2 then "Move left to Recruit to see who is willing to join."
-            elseif t.total==t.limit then "Recall a manager if needed, then release a reserve from Roster to free a place."
+            elseif t.tab==2 then "Recruit, the next section, shows who is willing to join."
+            elseif t.total==t.limit then "Recall a manager if needed, then release someone in reserve to free a place."
             else "Without a weapon, hold L2 / LT or the right mouse button on anyone in the street and ask. John also passes on names. A former rival can also join after a peaceful reunion, once they are off duty and free of senior posts."
         return
     end
@@ -403,11 +389,13 @@ function Team.view(v,t,w,S,C,journal)
         a.title=name(S,p)
         a.trait,a.income,a.defense=M.role(p)
         a.defense+=M.personal(w,p,true)
-        a.trust=p.trust a.perk=perks[p.trait] a.managing=i>0 and not t.posting
+        a.kind=kind(S,p)
+        a.trust=p.trust a.perk=if not M.perk(p) then "None until Trust 5" elseif p.trait=="Loyal" and p.grade and p.grade~=3 then "Extra health" else perks[p.trait] a.managing=i>0 and not t.posting
         a.health=M.guardHealth(p)
         a.cycles=math.ceil((4-(p.trustProgress or 0))/(if i>0 and i==w.hq then 2 else 1))
         a.owner=if t.tab==1 and not t.posting then p.originCrew else C.player
-        a.source=if a.owner=="Civilian" then "Local" else C.groups[a.owner].label
+        local rare=S.recruit.label(p)
+        a.source=if a.owner=="Civilian" then "Local"..(if rare then "   /   "..rare else "") else C.groups[a.owner].label
     end
     if t.manage and r.kind~="Home" then
         a.compare=comparison(w,S,C,p,if r.kind=="Recall" then 0 else i,if r.kind=="Recall" then i else r.from)

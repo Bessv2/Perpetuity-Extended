@@ -88,7 +88,7 @@ return function(C,S)
         local preview=table.clone(p)
         preview.originCrew=r.owner
         preview.trust=trust
-        if r.owner=="Civilian" then preview.name=r.name end
+        if r.owner=="Civilian" then preview.name=r.name preview.grade=r.grade or S.recruit.grade(p.uid) end
         return preview
     end
     local function reserve(w,p,why)
@@ -109,6 +109,7 @@ return function(C,S)
         else p.name=r.name p.female=r.female or p.female end
         S.forgetLocal(w,p.uid)
         p.originCrew=r.owner
+        if r.owner=="Civilian" then p.grade=r.grade or S.recruit.grade(p.uid) end
         p.trust=trust
         p.trustProgress=nil
         if p.look then p.guardModel=p.look end
@@ -268,30 +269,37 @@ return function(C,S)
         end
     end
 
+    -- Rarity: Common, Uncommon, Rare, Elite. No rarity counts as Rare.
+    local health,aim,share={1,1.5,2,2.5},{25,42,60,75},{.3,.6,1,1.4}
+    -- What a temperament is good for. Common and Uncommon people have to earn it.
+    function M.perk(p) return (p.grade or 3)>=3 or (p.trust or 1)>=5 end
+    -- How much faster a site makes product with this person in charge.
+    function M.pace(p)
+        return ({1.15,1.3,1.5,1.75})[p.grade or 3]+(math.clamp(p.trust or 1,1,5)-1)*.05
+    end
     -- Shared by the Crew preview and the one-time bodyguard spawn.
     function M.guardHealth(p)
-        local base=if p.trait=="Loyal" then 3 else 2
+        local base=(health[p.grade] or 2)+(if p.trait=="Loyal" and M.perk(p) then 1 else 0)
         return base+(math.clamp(p.trust or 1,1,5)-1)*.25
     end
     function M.guardAim(p)
-        return if p.trait=="Bold" then 100 else 60+7*(math.clamp(p.trust or 1,1,5)-1)
+        return if p.trait=="Bold" and M.perk(p) then 100 else math.min(100,(aim[p.grade] or 60)+7*(math.clamp(p.trust or 1,1,5)-1))
     end
     -- Income per cycle and extra defense points in off-screen disputes only.
     function M.role(p)
         local level=(p.trust or 1)-1
-        if p.trait=="Resourceful" then
-            return p.trait,15+level,level
-        elseif p.trait=="Cautious" or p.trait=="Loyal" then
-            return p.trait,10+level,4+level
-        end
-        return p.trait,5+level,8+level
+        local money,defense=5,8
+        if p.trait=="Resourceful" then money,defense=15,0
+        elseif p.trait=="Cautious" or p.trait=="Loyal" then money,defense=10,4 end
+        local k=share[p.grade] or 1
+        return p.trait,math.floor(money*k+.5)+level,math.floor(defense*k+.5)+level
     end
     -- The foreman's actual contribution also includes experience and recent injuries.
     function M.personal(w,p,defending)
         if not p or p.due then return 0 end
         local n=math.min(4,p.wins or 0)
-        if p.trait=="Bold" then n+=2 end
-        if defending and p.trait=="Loyal" then n+=4 end
+        if p.trait=="Bold" and M.perk(p) then n+=2 end
+        if defending and p.trait=="Loyal" and M.perk(p) then n+=4 end
         if p.hurtAt and not p.lastWin and w.t-p.hurtAt<300 then n-=4 end
         return n
     end

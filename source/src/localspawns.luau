@@ -371,10 +371,12 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
         -- A director asks once before queueing, then again at each poll.
         -- Refuse ambiguous matches, stale actors and a missing initial census.
         rt.staffCandidates=function(model)
-            local before,invalid,new=nil,false,nil
+            local before,invalid=nil,false
+            local told={}
             return function(x,y,z,r)
                 if invalid then return {} end
-                local rows=rt.candidates(x,y,z,r+1)
+                -- Remember a wider circle first, so nobody can walk in and pass for new.
+                local rows=rt.candidates(x,y,z,if before then r+1 else r+5)
                 -- Someone just created can be found by a nearest-person search
                 -- one tick before they are on the list. Look both ways.
                 if rows then
@@ -387,23 +389,29 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
                     for _,h in ipairs(rows) do before[h]=true end
                     return rows
                 end
-                local found
+                local found,best=nil,math.huge
                 for _,h in ipairs(rows or {}) do
                     if before[h] or h==rt.me or (rt.guard and h==rt.guard.h)
                         or (rt.scene and rt.scene.roster[h]) or (rt.outside and rt.outside[h])
                         or not exists(h) or dead(h)~=false
                         or norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h))~=norm(model) then continue end
                     local u,v,k=pos(h)
-                    if not k or (x-u)^2+(y-v)^2+(z-k)^2>r*r then continue end
-                    if new and new~=h then invalid=true return {} end
-                    new=h
+                    if not k then continue end
+                    local d=math.sqrt((x-u)^2+(y-v)^2+(z-k)^2)
+                    if d>r then continue end
                     local mission=call("ENTITY::IS_ENTITY_A_MISSION_ENTITY","h->b",h)
                     local player=call("PED::IS_PED_A_PLAYER","h->b",h)
                     local cop=call("PED::_IS_PED_A_COP","h->b",h)
-                    if mission==true or player==true or cop==true or (rt.namedResident and rt.namedResident(h)) then invalid=true return {} end
-                    -- No answer yet while they load is neither a yes nor a no.
-                    if mission~=false or player~=false or cop~=false then continue end
-                    found=h
+                    if player==true or cop==true then continue end
+                    -- GTA can mark the person we asked for as a script character, or give
+                    -- them a name of their own. Refusing them left an unseen, motionless
+                    -- body at the post. On the very spot we asked for, they are ours.
+                    local marked=mission~=false or player~=false or cop~=false or (rt.namedResident and rt.namedResident(h))
+                    if marked and d>1.25 then
+                        if not told[h] then told[h]=true log(string.format("Crew arrival passed over / %.1f m off / script %s",d,tostring(mission))) end
+                        continue
+                    end
+                    if d<best then found,best=h,d end
                 end
                 return if found then {found} else {}
             end

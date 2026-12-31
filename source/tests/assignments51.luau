@@ -52,7 +52,7 @@ local function manage(site)
 end
 
 -- Start from Recruit. An empty tab must never commit a Home change.
-press(1,0) press(1,0) press(0,0,true)
+Team.show(t,3,w,S,C,journal)
 assert(t.tab==3 and #t.rows==0 and not view().primary)
 assert(not press(0,0,true) and not w.hq)
 for _,i in ipairs({2,3,4,5,7,8,10,11,16}) do

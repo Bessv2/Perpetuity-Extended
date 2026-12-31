@@ -1,4 +1,4 @@
-# Perpetuity Extended 1.0.0 RC26
+# Perpetuity Extended 1.0.0 RC28
 
 Perpetuity Extended is an unofficial, modified version of Perpetuity 0.5.16
 by wShimp and Perpetuity contributors, used under the MIT license. It also

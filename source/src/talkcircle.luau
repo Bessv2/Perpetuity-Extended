@@ -4,12 +4,14 @@ local Known=Known or require("./known")
 local Scenes=Scenes2 or require("./scenecircle")
 local Asks=Asks or require("./scenerecruit")
 local day=86400
+local far=10 -- metres, when you pick someone on purpose
 local idle={Hangout=true,Tip=true,Survivor=true,Reunion=true}
 -- Anyone else GTA has you focused on can be asked to join your crew.
--- o: S, groups, open(t), talkable(h), status(uid), stranger(rt)
+-- o: S, groups, open(t), talkable(h), status(uid), stranger(rt), person(h), rival(h)
 return function(o)
     local M={}
     local talked=setmetatable({},{__mode="k"})
+    local spoken={}
     -- The next part of a story, once the last part has had a day to settle.
     local function step(w,parts)
         for i,id in ipairs(parts) do
@@ -58,7 +60,7 @@ return function(o)
         end
         local x=rt.focusHeld and not (w.event and w.event.approached) and w.options.recruit~=false and o.stranger and o.S.recruit.on(w)
             and not o.S.recruit.full(w) and o.stranger(rt)
-        if x and (x.lastState=="Met" or not o.S.recruit.refused(w,x.identity.uid)) and o.talkable(x.h) then
+        if x and (x.lastState=="Met" or not o.S.recruit.refused(w,x.identity.uid)) and o.talkable(x.h,nil,far) then
             return x,nil,Asks[x.identity.trait] or Asks.Cautious,nil,nil,true
         end
         local g=rt.guard
@@ -74,14 +76,12 @@ return function(o)
         rt.askWho=if ask then a.h else nil
         return a and a.h
     end
-    function M.begin(w,rt)
-        local a,v,scene,id,first,ask=who(w,rt)
-        if not a or not scene then return end
+    local function start(w,rt,a,v,scene,id,first,ask)
         local guard=a==rt.guard
         local p=a.identity
         if ask then
             local t={h=a.h,uid=p.uid,actor=a,owner="Civilian",site=0,trait=p.trait,scene=scene,name=p.name,role="Local",
-                circle=true,stands=true,recruit=true,met=a.lastState=="Met"}
+                group=o.S.recruit.grades[o.S.recruit.grade(p.uid)].name,circle=true,stands=true,recruit=true,far=true,met=a.lastState=="Met"}
             o.open(t)
             return t
         end
@@ -94,14 +94,51 @@ return function(o)
         o.open(t)
         return t
     end
+    function M.begin(w,rt)
+        local a,v,scene,id,first,ask=who(w,rt)
+        if a and scene then return start(w,rt,a,v,scene,id,first,ask) end
+    end
+    -- The person you picked with LT + Y, or nil and why not.
+    function M.at(w,rt,h)
+        if not o.talkable(h,nil,far) then return nil,"You can't talk to them right now." end
+        local a,v=visitor(w,rt)
+        if a and a.h==h and a.identity.uid and w.families[a.owner] then return start(w,rt,a,v,calmScene(w,a.identity,a.owner)) end
+        local g=rt.guard
+        if g and g.h==h then
+            local s,id
+            if g.identity and not g.needsAid then s,id=crewScene(w,g.identity) end
+            if not s then return nil,"Your bodyguard has nothing new to tell you." end
+            local t=start(w,rt,g,nil,s,id)
+            t.far=true
+            return t
+        end
+        local r=o.rival and o.rival(h)
+        if r then
+            if spoken[r.identity.uid] then return nil,"They've said all they're going to say." end
+            local s,id,first=calmScene(w,r.identity,r.owner)
+            local t={h=h,uid=r.identity.uid,actor=r,owner=r.owner,site=rt.scene and rt.scene.roster[h] and rt.scene.i or 0,trait=r.identity.trait,
+                scene=s,id=id,first=first,name=if o.S.displayName then o.S.displayName(r.identity) else r.identity.name,circle=true,stands=true,
+                far=true,rival=true,group=o.groups[r.owner] and o.groups[r.owner].label or r.owner,role="Member"}
+            o.open(t)
+            return t
+        end
+        local x,why
+        if o.person then x,why=o.person(h) end
+        if not x then return nil,why or "They have nothing to say." end
+        if w.options.recruit==false then return nil,"Asking people to join is off in Options." end
+        if not o.S.recruit.on(w) then return nil,"They have nothing to say." end
+        if o.S.recruit.full(w) then return nil,"Your crew is full." end
+        if x.lastState~="Met" and o.S.recruit.refused(w,x.identity.uid) then return nil,"They already said no." end
+        return start(w,rt,x,nil,Asks[x.identity.trait] or Asks.Cautious,nil,nil,true)
+    end
     function M.keep(w,t)
         local e,v=t.event,t.visit
         if e then e.ends=math.max(e.ends or 0,w.t+30) end
         if v and v.leaveAt then v.leaveAt=math.max(v.leaveAt,w.t+10) end
     end
     function M.valid(w,rt,t)
-        if rt.car or not o.talkable(t.h,true) then return false end
-        if t.recruit then return true end
+        if rt.car or not o.talkable(t.h,true,if t.far then far else nil,w.t) then return false end
+        if t.recruit or t.rival then return true end
         if t.guard then return rt.guard==t.actor end
         return w.event==t.event
     end
@@ -112,6 +149,7 @@ return function(o)
         if t.visit and (e.act=="truce" or e.act=="enemy") then t.visit.settled=true end
         -- Halfway through, the talk can still be picked up again.
         if not (e.over or e.act or #(e.leads or {})>0) then return end
+        if t.rival then spoken[t.uid]=true end
         if t.guard then Known.crewTalked(w) elseif t.event then talked[t.event]=true end
         if t.id then Known.mark(w,t.id,"done") end
         if t.first then
