@@ -47,6 +47,7 @@ local function campaign(C, cfg)
     S.gear=if personnel then personnel.gear else require("./gear")
     local tactics=if personnel then personnel.tactics else require("./tactics")
     S.tactics=tactics
+    S.upgrades=if personnel then personnel.upgrades else require("./upgrades")
     function S.familyName(id) return C.groups[id].label end
     function S.siteName(i) return C.sites[i].label end
     local CREW = C.player
@@ -495,6 +496,8 @@ local function campaign(C, cfg)
         end
         for i,b in ipairs(w.bases) do
             if type(b)~="table" or not C.groups[b.owner] or type(b.paidAt)~="number" then return false end
+            local n=b.posted
+            if n~=nil and (type(n)~="number" or b.owner~=CREW or not (n>=1 and n<=tactics.most) or n%1~=0) then b.posted=nil end
             if b.tasks and (type(b.tasks)~="string" or not b.tasks:match("^%d+/%d+$") or b.vacantUntil or b.owner==CREW) then return false end
             for _,k in ipairs({"head","next"}) do
                 local p=b[k]
@@ -517,6 +520,11 @@ local function campaign(C, cfg)
             for _,k in ipairs({"nextPush","pushPosts","pushLoss"}) do
                 if r[k]~=nil and (type(r[k])~="number" or r[k]<0) then return false end
             end
+        end
+        if w.war then
+            local n=w.war.backup
+            if n~=nil and (type(n)~="number" or not (n>=1 and n<=tactics.backup) or n%1~=0) then w.war.backup=nil end
+            w.war.called=if w.war.called==true then true else nil
         end
         if w.war and w.war.posts~=nil and (type(w.war.posts)~="number" or w.war.posts<3 or w.war.posts>tactics.posts or w.war.posts%1~=0) then return false end
         if w.claim and (type(w.claim)~="table" or not w.bases[w.claim.site] or w.bases[w.claim.site].head.uid~=w.claim.uid) then return false end
@@ -1054,7 +1062,7 @@ local function campaign(C, cfg)
         if w.claim and w.claim.site==i then return false end
         local old=b.owner
         city.track(w,i)
-        b.tipUid=nil
+        b.tipUid=nil b.posted=nil
         if w.seek==b.head.uid then w.seek=nil end
         if S.onDisplaced then S.onDisplaced(i) end
         if old==CREW then crew.lost(w,i) end
@@ -1718,10 +1726,12 @@ local function campaign(C, cfg)
                 return score
             end
             local attack=strength(f,from)+(a.support or 0)
-            local defense=strength(other,a.site,true)+crew.defense(w,a.site)+2+3*(a.extra or 0)
+            local defense=strength(other,a.site,true)+crew.defense(w,a.site)+2+3*(a.extra or 0)+tactics.defense(w,a.site,a)+(if b.owner==CREW then S.upgrades.power(w) else 0)
             if a.leaderDown then defense-=15 end
             local odds=math.clamp(50+attack-defense+18*(a.lost-a.defeated)+S.territoryEdge(w,a),5,92)
             result=pick(w,100)<=odds
+            -- A fight you weren't at still costs one of the people you hired.
+            if b.posted then b.posted=if b.posted>1 then b.posted-1 else nil end
         end
         if a.support==nil then bank.post(f,-140,"Raid") end -- Older saves paid at resolution.
         f.supply=math.max(0,f.supply-8)

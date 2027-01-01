@@ -3051,9 +3051,210 @@ n=made() assert(unseen==1 and n-unseen>=5,"an absent foreman kept the site empty
 print("PASS the crew comes without a foreman too")
 for _,r in pairs(entities) do r.late=nil end
 away() for h,r in pairs(entities) do if r.made then entities[h]=nil end end
+-- The foreman's own people can't be brought in: nothing to
+-- make them from while they are due. The
+-- rest of the crew doesn't wait for them all visit.
+do
+    table.clear(logbook)
+    local base=fake.native.call
+    fake.native.call=function(k,sig,...)
+        if k=="STREAMING::HAS_MODEL_LOADED" then
+            local text=table.concat(logbook,"\n")
+            if text:find("Foreman arrived",1,true) and not text:find("Crew guard given up",1,true) then return false end
+        end
+        return base(k,sig,...)
+    end
+    visit() advance(560)
+    fake.native.call=base
+    local text=table.concat(logbook,"\n")
+    assert(text:find("Foreman arrived",1,true) and text:find("Crew guard given up",1,true),text)
+    assert(made()>=5 and text:find("Site worker arrived",1,true) and text:find("Site guard arrived",1,true),"the site waited for an escort: "..made().." / "..text)
+    print("PASS an escort that can't come doesn't keep the site empty")
+    away() for h,r in pairs(entities) do if r.made then entities[h]=nil end end
+end
 -- After dark there are lights, and only at your own site.
 lamps=0 visit() w.options.staff=true advance(500) local day=lamps
 w.options.staff=false away() local count=ids lamps=0 visit() advance(200)
 local extra=0 for h,r in pairs(entities) do if r.made and poses[h] and not r.armed then extra+=1 end end
 assert(extra==0 and lamps==0,"switched off, but still staffed")
 print("PASS Site crew off / lights by day "..day)
+-- GTA brings the first gang back after a restart. They are kept out, and the
+-- ones who were there already are neutral and dressed as your crew.
+w.options.staff=true away() for h,r in pairs(entities) do if r.made then entities[h]=nil end end
+table.clear(logbook)
+local chapter=0x8C74960F
+local model,offsets=next(require("../src/residents")[i])
+for id,v in pairs(require("../src/residents")[i]) do if World.members and #v>=3 then model,offsets=id,v break end end
+local function spawnAt(dx,dy,dz) return hook({source="game_hook",model=model,original_model=model,x=op.x+dx,y=op.y+dy,z=op.z+dz}) end
+visit()
+assert(spawnAt(offsets[1]/10,offsets[2]/10,offsets[3]/10)=="block","an old guard came back to his post")
+assert(spawnAt(40,-22,0)=="block" and spawnAt(-60,30,1)=="block","the old gang came back between posts")
+assert(spawnAt(300,0,0)~="block","blocked far outside the site")
+w.war={site=i,attacker="FinalChapter",defender="Crew",ends=w.t+300} assert(spawnAt(40,-22,0)~="block","their own raid was blocked") w.war=nil
+w.bases[i].owner="FinalChapter" assert(spawnAt(40,-22,0)~="block","blocked at their own site") own()
+assert(table.concat(logbook,"\n"):find("Old gang kept out / Farm Fix Meth Lab",1,true))
+print("PASS the first gang is kept out of a whole site you hold, but not out of their raid or their own site")
+do
+    away() table.clear(logbook)
+    local old=string.format("%016d",900001)
+    entities[old]={x=op.x+offsets[1]/10,y=op.y+offsets[2]/10,z=op.z+offsets[3]/10,model=model,team=chapter,scripted=true,male=true}
+    local inView=true
+    local base=fake.native.call
+    local coll,wears,n={},{},0
+    fake.native.call=function(k,sig,...)
+        local a,b=...
+        if k=="PED::SET_PED_RELATIONSHIP_GROUP_HASH" then entities[a].team=b return
+        elseif k=="PED::GET_RELATIONSHIP_BETWEEN_PEDS" then return 3
+        elseif k=="PED::IS_PED_MALE" then return true
+        elseif k=="ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY" and b==old then return inView
+        elseif k=="MISC::_REQUEST_OUTFIT_COLLECTION" then n+=1 return n
+        elseif k=="MISC::_COPY_PED_OUTFIT_TO_COLLECTION" then coll[b]=a return true
+        elseif k=="VISE::_LOAD_OUTFIT_COLLECTION" then return true
+        elseif k=="MISC::_GET_APPEARANCE_OF_OUTFIT_COLLECTION" then return string.format("%016d",a)
+        elseif k=="MISC::_HAS_OUTFIT_REQUEST_LOADED" then return true
+        elseif k=="INVENTORY::_APPLY_INVENTORY_ITEM_TO_PED" then wears[a]=coll[tonumber(b)] return true
+        elseif k=="MISC::_RELEASE_OUTFIT_COLLECTION" then coll[a]=nil return end
+        return base(k,sig,...)
+    end
+    visit() advance(400)
+    local text=table.concat(logbook,"\n")
+    assert(text:find("GTA's own guards still here",1,true),text)
+    assert(entities[old].team==station,"an old guard kept his gang")
+    assert(wears[old] and entities[wears[old]].made,"an old guard kept his gang's clothes / "..text)
+    -- A mission or another save clears the mod's hold. It must come back the same.
+    mission=true advance(12) mission=false advance(60)
+    assert(spawnAt(40,-22,0)=="block","after a mission the old gang is let in again")
+    assert(entities[old],"he vanished in front of you")
+    away() assert(entities[old]==nil or wears[old]==old,"he didn't get his clothes back")
+    print("PASS guards GTA kept are neutral and look like your crew, before and after a mission")
+end
+-- GTA places its gang without asking. They are taken away, workers in the
+-- gang's group too. Story characters, other people and your crew are not.
+do
+    away() for h in pairs(entities) do if h~=player and entities[h].old then entities[h]=nil end end
+    table.clear(logbook)
+    local books={require("../src/residents")[i],require("../src/workers")[i]}
+    local function put(n,id,o,team) local h=string.format("%016d",910000+n)
+        entities[h]={x=op.x+o[1]/10,y=op.y+o[2]/10,z=op.z+o[3]/10,model=id,team=team,scripted=true,male=true} return h end
+    local all={}
+    local function fill() for _,book in ipairs(books) do for id,v in pairs(book) do for k=1,#v,3 do table.insert(all,put(#all+1,id,{v[k],v[k+1],v[k+2]},chapter)) end end end end
+    local function left() local n=0 for _,h in ipairs(all) do if entities[h] then n+=1 end end return n end
+    fill() assert(#all>=30)
+    local stranger=put(900,"0xFD8BE3600D59CC8B",{20,20,0},12345)
+    local base=fake.native.call
+    local stuck,hidden
+    fake.native.call=function(k,sig,...)
+        local a,b=...
+        if k=="PED::DELETE_PED" and buffer.readstring(a,0,16)==stuck then return end
+        if k=="ENTITY::SET_ENTITY_VISIBLE" and a==stuck then hidden=not b return end
+        if k=="ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return false end
+        return base(k,sig,...)
+    end
+    -- On the way there, from 100 m.
+    player.x,player.y,player.z=op.x+140,op.y,op.z advance(240)
+    assert(left()==0,left().." of "..#all.." bikers are still there / "..table.concat(logbook,"\n"))
+    assert(entities[stranger],"a stranger was removed")
+    assert(table.concat(logbook,"\n"):find("Old gang removed / Farm Fix Meth Lab",1,true))
+    visit() advance(560) assert(made()>=5,"your own crew went with them")
+    print("PASS GTA's gang is taken away before you get there / "..#all)
+    -- One GTA won't let go of is hidden, and given back when you leave.
+    stuck=put(950,model,offsets,chapter) advance(200)
+    assert(entities[stuck] and hidden==true,"a biker GTA kept is still in sight")
+    away() assert(hidden==false,"he stayed hidden after you left")
+    print("PASS one GTA keeps is hidden while you are there")
+    -- They belong there when they attack, or hold the site.
+    entities[stuck]=nil stuck=nil table.clear(all) w.bases[i].owner="FinalChapter" fill() visit() advance(120)
+    assert(left()==#all,"their own site was emptied")
+    print("PASS they keep the sites they hold")
+    fake.native.call=base
+end
+-- A raid on your own site. They start outside it, everybody on your side has a
+-- gun and stays, and you can pay for guards before it and backup during it.
+do
+    for h,r in pairs(entities) do if h~=player and (r.made or r.scripted) then entities[h]=nil end end
+    away() table.clear(logbook) own()
+    local base=fake.native.call
+    local gifts,cleared,attributes={},{},{}
+    local runner,fumbled
+    fake.native.call=function(k,sig,...)
+        local a,b,c=...
+        if k=="WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED" then
+            gifts[a]=(gifts[a] or 0)+1
+            -- GTA drops the first gun it is asked for.
+            if gifts[a]>1 then entities[a].armed=true end
+            return
+        elseif k=="WEAPON::IS_PED_ARMED" and entities[a] and entities[a].made then return entities[a].armed==true
+        elseif k=="PED::IS_PED_FLEEING" then return a==runner
+        elseif k=="PED::SET_PED_COMBAT_ATTRIBUTES" then attributes[a]=attributes[a] or {} attributes[a][b]=c return
+        elseif k=="ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY" then return true end
+        return base(k,sig,...)
+    end
+    local T=S.tactics
+    w.families.Crew.funds=5000
+    local saves=0 local function save() saves+=1 return true end
+    assert(T.offer(w,S,i).name=="Hire a guard" and T.pay(w,S,i,save) and w.bases[i].posted==1 and w.families.Crew.funds==4600)
+    assert(not T.pay(w,S,i,function() return false end) and w.bases[i].posted==1 and w.families.Crew.funds==4600,"charged without a save")
+    assert(S.valid(w))
+    visit() advance(700)
+    local text=table.concat(logbook,"\n")
+    local _,came=text:gsub("Site guard arrived","")
+    assert(came==1 and text:find("Crew guard arrived / Farm Fix Meth Lab / 5",1,true),"the hired guard didn't come: "..came.." / "..text)
+    local mine={} for h,r in pairs(entities) do if r.made then mine[h]=true end end
+    local start=ids
+    local starts={}
+    cfg.wars=true
+    w.war={site=i,uid=w.bases[i].head.uid,attacker="FinalChapter",ends=w.t+300,defeated=0,lost=0}
+    local war=w.war
+    for _=1,60 do
+        advance(4)
+        for h,r in pairs(entities) do if r.made and not mine[h] and not starts[h] then starts[h]={r.x,r.y,r.model} end end
+        if w.war~=war then break end
+        if not runner then for h in pairs(mine) do runner=h break end advance(16) runner=nil fumbled=true runner=false end
+    end
+    text=table.concat(logbook,"\n")
+    assert(w.war==war,text)
+    local raiders,nearest=0,1e9
+    for h,p in pairs(starts) do
+        if table.find(World.groups.FinalChapter.models,p[3]) then raiders+=1 nearest=math.min(nearest,math.sqrt((p[1]-op.x)^2+(p[2]-op.y)^2)) end
+    end
+    assert(raiders>=4 and nearest>=40,"raiders started "..nearest.." m from the middle / "..raiders)
+    local _,joined=text:gsub("Worker joins the defense","")
+    local _,hands=text:gsub("Site worker arrived","")
+    assert(joined==hands and hands>=2,"workers stood by: "..joined.." / "..text)
+    for h in pairs(mine) do
+        assert(entities[h].armed,"a defender has no gun / "..text)
+        assert(attributes[h] and attributes[h][5]==true and attributes[h][46]==true and attributes[h][17]==false,"a defender may still run")
+    end
+    assert(fumbled and text:find("Defender rallied",1,true),"a defender ran and nobody stopped them / "..text)
+    assert(war.wave==10,"more defenders brought more raiders: "..war.wave)
+    print(string.format("PASS a raid starts outside your site / %d raiders / nearest %.0f m / everyone armed and staying",raiders,nearest))
+    -- Backup, once, even when every raider is already here.
+    advance(900)
+    assert(w.war==war and war.released==war.wave)
+    local function crew() local n=0 for h,r in pairs(entities) do if r.made and not r.dead and table.find(World.groups.Crew.models,r.model) then n+=1 end end return n end
+    local had,money=crew(),w.families.Crew.funds
+    assert(T.offer(w,S,i).name=="Call backup" and T.pay(w,S,i,save) and w.families.Crew.funds==money-600)
+    assert(not T.pay(w,S,i,save) and w.families.Crew.funds==money-600 and S.valid(w))
+    war.ends=w.t+300
+    advance(200)
+    assert(crew()==had+3 and war.backup==nil,"backup: "..had.." to "..crew())
+    print("PASS backup arrives once, on top of everyone there")
+    -- They win. The workers go back to work.
+    for h,p in pairs(starts) do if entities[h] and table.find(World.groups.FinalChapter.models,p[3]) then entities[h].dead=true end end
+    for h,r in pairs(entities) do if r.made and table.find(World.groups.FinalChapter.models,r.model) then r.dead=true end end
+    advance(60)
+    assert(not w.war and w.bases[i].owner=="Crew","the site was lost")
+    table.clear(poses) advance(300)
+    local back=0 for h in pairs(poses) do if mine[h] then back+=1 end end
+    assert(back==hands,"workers back at work: "..back)
+    print("PASS the site holds and the workers go back to work")
+    -- Away from it: they help the odds, and one of them may fall.
+    away()
+    local before=w.bases[i].posted
+    w.war={site=i,uid=w.bases[i].head.uid,attacker="FinalChapter",ends=w.t,defeated=0,lost=0,called=true}
+    assert(before==1 and T.defense(w,i,w.war)==12)
+    S.resolve(w,nil)
+    assert(w.bases[i].owner~="Crew" or w.bases[i].posted==nil)
+    w.bases[i].posted=9 assert(S.valid(w) and w.bases[i].posted==nil,"a bad number broke the save")
+    fake.native.call=base
+end

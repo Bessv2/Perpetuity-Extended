@@ -3056,8 +3056,8 @@ w.warAt=w.t+3000
 local war={site=i,uid=foreman.uid,attacker="Kolt",ends=w.t+120,defeated=0,lost=0}
 w.war=war
 local before=ids
-player.x=op.x advance(520) -- nine guards plus their foreman need three waves
-assert(w.war==war and war.wave==10 and war.released==10 and ids==before+11,"expected foreman and ten attackers, got "..(ids-before))
+player.x=op.x advance(760) -- a well staffed site doesn't bring more raiders
+assert(w.war==war and war.wave==8 and war.released==8 and ids==before+9,"expected foreman and eight attackers, got "..(ids-before))
 verify(777,"Crew")
 local lead=string.format("%016d",before+1)
 assert(entities[lead].team==777 and not war.absent)
@@ -3077,7 +3077,7 @@ assert(not interrupted,"interrupted a defender targeting a raider")
 fake.native.call=priorCall
 for id=before+2,ids do entities[string.format("%016d",id)].dead=true end
 advance(32)
-assert(not w.war and entities[lead] and ids==before+11 and base.head==foreman)
+assert(not w.war and entities[lead] and ids==before+9 and base.head==foreman)
 verify(777,"Crew")
 player.x+=310 advance(8)
 verify(guard)

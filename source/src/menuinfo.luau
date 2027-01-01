@@ -18,7 +18,7 @@ return function(v,o)
         end
         rail[2]=rail[2] or {line=if o.supplier(w,rt) then "John's supplier is in" else "Nothing to sell yet"}
     end
-    rail[3]={line=hired.." of "..o.limit.." hired"}
+    rail[3]={line=hired.." of "..o.limit(w).." hired"}
     local held=0
     for _,b in ipairs(w.bases) do if b.owner==o.crew then held+=1 end end
     rail[4]=if w.war then {line="Turf war on now",badge=if w.t>=w.war.ends then "Live" else o.clock(w.war.ends-w.t),hot=true}
@@ -46,7 +46,7 @@ return function(v,o)
     elseif v.tab==2 and o.enabled(w,"runs") then
         local heat=o.heat(w)
         head.number,head.unit="Heat is "..heat,if heat=="low" then "fewer ambushes" else "expect ambushes"
-    elseif v.tab==3 then head.number,head.unit=hired.." of "..o.limit,"people hired"
+    elseif v.tab==3 then head.number,head.unit=hired.." of "..o.limit(w),"people hired"
     elseif v.tab==4 then head.number,head.unit=count(held,"site","sites").." held","of "..o.sites.." in Leonida"
     elseif v.tab==5 then head.number,head.unit=tostring(o.people),if o.people==1 then "person on record" else "people on record"
     elseif v.tab==7 then

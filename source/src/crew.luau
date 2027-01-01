@@ -1,6 +1,13 @@
 -- One record per hire. Reserves live in w.crew, managers occupy the actual head post.
 return function(C,S)
     local M={limit=12}
+    function M.capacity(w) return if S.upgrades then S.upgrades.capacity(w) else M.limit end
+    -- On the road with a load. They can't take another post until they are back.
+    local function away(w,id)
+        for _,c in ipairs(type(w.runs)=="table" and w.runs.crew or {}) do if c.uid==id then return "They are out on a delivery. Wait until they are back." end end
+        return nil
+    end
+    M.away=away
     -- Payroll is for named hires only. A posted recruit still earns a wage.
     -- Local scripted guards and the automatic relief manager are not hires.
     local wage,signing=8,50
@@ -70,7 +77,7 @@ return function(C,S)
                 pool,slot=b.vets,n
             end
         end
-        if count>=M.limit then return nil,"Your crew is full." end
+        if count>=M.capacity(w) then return nil,"Your crew is full." end
         for n,p in ipairs(w.displaced or {}) do
             if p.uid~=id then continue end
             if p.family~=owner or pool then return nil,"Still on duty." end
@@ -127,6 +134,7 @@ return function(C,S)
         if not p then return false,"Select a recruit." end
         if not n then return false,"Recall this manager first." end
         if present(id) then return false,"Wait until the encounter ends." end
+        if away(w,id) then return false,away(w,id) end
         table.remove(w.crew,n)
         if S.onCrew then S.onCrew(p,0,"Released") end
         return say(w,name(p).." left your crew.")
@@ -230,6 +238,7 @@ return function(C,S)
         local why=locked(w,i) or (from>0 and locked(w,from))
         if why then return false,why end
         if present(id) then return false,"Let this person leave the scene first." end
+        if away(w,id) then return false,away(w,id) end
         if from>0 then relieve(w,from) else table.remove(w.crew,n) end
         local b=w.bases[i]
         local prior=b.head

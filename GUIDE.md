@@ -1,6 +1,6 @@
 # Perpetuity Extended player guide
 
-For version 1.0.0 RC28. Based on Perpetuity 0.5.16 by wShimp.
+For version 1.1.0. Based on Perpetuity 0.5.16 by wShimp.
 
 GTA VI Story Mode · Windows x64 · VISE 0.9.7 or newer
 
@@ -150,8 +150,12 @@ Install the new version over the old one with the setup file. Your campaign carr
 
 | Version | What it brought |
 |---|---|
+| 1.1.0 | [Upgrades for your whole crew](#upgrades-for-the-whole-crew): better weapons and armor, training, and up to 40 people. Fewer stutters when you walk around a site. |
+| RC31 | You can defend your sites. Raiders come from outside, your crew is armed and holds its ground, workers join in, and you can [hire guards or call backup](#defend-what-you-hold). |
+| RC30 | The gang that used to hold your site is taken away when GTA puts it back there. They go before you arrive, or as soon as you look away. |
+| RC29 | The gang GTA puts back at a site you hold stays calm and changes into your crew’s clothes. Your guards and workers no longer wait all visit for the foreman’s own people. |
 | RC28 | [The menu is easier to use with a controller](#find-your-way-around-the-menu). It opens on a new Home page that lists what needs you. Tabs run along the top, LT / RT change the section, X sets the GPS and Y explains the page, the same everywhere. |
-| RC27 | Hold L2 / LT and press Triangle / Y to talk to whoever you are looking at within 10 m. On a keyboard, hold the right mouse button and press U. People on the street are now Common, Uncommon, Rare or Elite, and most say no. Your crew’s reserves can hold $500,000 or $1,000,000. The game no longer stutters at sites the mod is keeping open. |
+| RC27 | Hold L2 / LT and press Triangle / Y to talk to whoever you are looking at within 10 m. On a keyboard, hold the right mouse button and press U. People on the street are now Common, Uncommon, Rare or Elite, and most say no. Your crew’s reserves can hold $500,000 or $1,000,000. The mod searches for doors far less often, which was behind a stutter in RC26. |
 | RC26 | John Dog has been rewritten: his letters, texts, small talk, place hints and what he says about each target. He now tells you where his names come from, who is being hurt and why they have to be stopped. Sites you could go into stay open after a fight, whoever holds them. |
 | RC25 | A line at the top of the screen says whether a site can be taken. Defenders who are hurt and motionless, or who ran, no longer count. The mod is calmer by default, and [Quick mode](#calm-pace-and-quick-mode) brings the old pace back. An eye marks whoever can see you. You can ask anyone on the street to join your crew, John texts you prospects, and locked doors at your own sites open for you. |
 | RC24 | [In five of the 50 jobs](#when-john-has-half-the-story), the target is the one in danger, and you protect them. |
@@ -476,6 +480,16 @@ If it fails, the family keeps the site but has no leader for a while. **A site w
 | Go to the fight | **Map**, Enter on your crew, Up / Down to the site, Enter for GPS | **Map**, A / Cross on your crew, D-pad to the site, A / Cross for GPS |
 | Answer a warning from John | **Set my GPS** in **Messages**, when he offers it | Same, on GTA’s phone |
 | Question someone who is down | Hold right mouse, or press U | Hold L2 / LT |
+| Hire a guard | **Map → Yours**, Enter on the site, Down to **Hire a guard**, Enter | **Map → Yours**, A / Cross on the site, D-pad Down to **Hire a guard**, A / Cross |
+| Call backup during a raid | **Home**, Enter on the raid, Enter on **Call backup** | **Home**, A / Cross on the raid, A / Cross on **Call backup** |
+
+**Hire guards before a raid.** Each one costs **$400** from crew reserves, up to four per site. They come on top of the site's usual people and stay until they fall. They also help when you aren't there, but each raid you miss costs you one of them. You can hire from **Home** too when a raid is planned. Put money into reserves under **Crew → Money**.
+
+**Call backup during a raid.** For **$600** from reserves, three armed people join the fight at that site. You can do it once per raid. If you aren't there, it improves your crew's odds instead.
+
+**Your people fight.** Guards and the foreman are armed and hold their ground. Workers pick up a gun when a raid starts and go back to work when it ends. Having more defenders doesn't bring more raiders.
+
+**Raiders come from outside.** At your own sites they start beyond the last guard post and walk in, usually 40 to 95 m from the middle. They come closer only if there is no open ground out there. Groups are also further apart than at other sites, up to about 37 seconds.
 
 **Rivals learn.** Each site you take from a family lets it post one more guard, up to three, when you order a raid on it. This wears off after a few game days. The extra guards are no tougher than the others.
 
@@ -506,9 +520,24 @@ When you leave, the campaign can settle the fight as usual. Surviving defenders 
 | Move money | Up / Down to **Add to reserves** or **Withdraw**, Enter, Up / Down for the amount, Enter, Enter | D-pad to **Add to reserves** or **Withdraw**, A / Cross, D-pad for the amount, A / Cross, A / Cross |
 | Review a raid | **Map → Rivals**, Enter on the site, Down to **Order raid**, Enter | **Map → Rivals**, A / Cross on the site, D-pad Down to **Order raid**, A / Cross |
 | Send it | Enter | A / Cross |
+| Buy an upgrade | Down to the upgrade, Enter, then Enter again to buy | D-pad Down to the upgrade, A / Cross, then A / Cross again to buy |
 | Back out for free | Backspace | B / Circle |
 
 In **Crew → Money**, choose **Add to reserves** to set aside pending BuckMe earnings, or **Withdraw** to put money back into your next BuckMe payout. Use **Up / Down** to choose an amount, then **Review** and **Confirm**. Crew reserves hold up to **$500,000**, or **$1,000,000** if you change **Options → Jobs → Crew reserve limit**. Lowering the limit never takes money away. Your crew’s strength in raids stops rising at $25,000. Money already paid into your bank stays there.
+
+### Upgrades for the whole crew
+
+Under **Crew → Money**, below the transfers. You pay once from crew reserves and keep each step, even if you lose every site.
+
+| Upgrade | Steps |
+|---|---|
+| **Crew weapons** | Security **$10,000** (Girardi AZ1200, 8% less damage), FIB **$45,000** (Vom Feuer VF5, 16%), SWAT **$145,000** (Duke 556, 24%), Military **$500,000** (Duke 556, 32%) |
+| **Training** | Range drills **$5,000** (aim 60), Marksmen **$25,000** (75), Sharpshooters **$100,000** (90) |
+| **Crew size** | 20 people **$15,000**, 30 people **$60,000**, 40 people **$200,000** |
+
+Weapons and training go to everyone who defends your sites, from your next visit, and to your bodyguard the next time you call them. A bodyguard keeps a weapon you bought for them, and anyone who already shoots better keeps their own aim. Both also help in raids you miss. Each person still earns a wage.
+
+### Order a raid
 
 Once you have an operating site, pick one under **Map → Rivals** and choose **Order raid** from its actions. The review shows the target, distance, deployment cost and remaining reserves. Back out for free or choose **Send raid** to attack immediately.
 
@@ -600,7 +629,7 @@ The first local visit to a new raid allows at least 60 seconds for two waves or 
 | Choose a person | Up / Down | D-pad Up / Down |
 | Hire them | Enter, then Enter again to confirm | A / Cross, then A / Cross again to confirm |
 
-Your crew can have up to 12 people, managers included. There are four ways to find them:
+Your crew can have up to 12 people, managers included, or up to 40 with [Crew size](#upgrades-for-the-whole-crew). Someone out on a delivery can’t be let go, moved or taken along until they are back. There are four ways to find them:
 
 - **Ask anyone on the street.** Put your weapon away, look at someone within 10 m, then hold L2 / LT and press Triangle / Y, or hold the right mouse button and press U. You see their rarity and your odds before you ask. Most people say no, and better people say no more often. Offering $100 from your crew’s earnings adds 10 points, and you pay it whatever they say. If someone says no, ask somebody else. Turn this off under **Options → Jobs → Ask people to join**.
 - **John’s prospects.** John texts you a name now and then, with what they are good at and your odds. He checks people first, so his are always Rare: 50% plus 2 points for each point of reputation, up to 95%. Answer him, or find the name in **Crew → Recruit** for 45 minutes. He finds someone about every 25 minutes, or every 10 with Quick mode on.
@@ -699,7 +728,7 @@ Each site makes about 4 units every 10 minutes, and 15% to 75% more with a forem
 
 **What your site crew does**
 
-Guards and workers come to every site you hold once your crew has moved in. When a product's store is three quarters full, the foreman or manager sends up to 10 units to the safest buyer and leaves you at least half. It pays what sending crew pays, and the load can be lost on the way. Look under **Working for you** on the Runs page. To keep everything for yourself, turn off **Options → Jobs → Site crew**. That also sends the guards and workers away.
+Guards and workers come to every site you hold once your crew has moved in. The gang that used to be there is removed, unless it is attacking. If you see some of them, look away or walk on and they go. When a product's store is three quarters full, the foreman or manager sends up to 10 units to the safest buyer and leaves you at least half. It pays what sending crew pays, and the load can be lost on the way. Look under **Working for you** on the Runs page. To keep everything for yourself, turn off **Options → Jobs → Site crew**. That also sends the guards and workers away.
 
 **Driving it yourself**
 

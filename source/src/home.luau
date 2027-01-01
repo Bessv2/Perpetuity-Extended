@@ -13,20 +13,25 @@ return function(o)
         local function add(r) table.insert(list,r) end
         local function mine(i) return w.bases[i].owner==o.crew end
         local function see(site) return open("Open the site","Its leader, income and history.",4,if mine(site) then 1 else 2,pick(site,1)) end
+        -- Guards before a raid, backup during one. The reason it can't be done shows on the button.
+        local function defend(site)
+            local q=S.tactics.offer(w,S,site)
+            return {name=q.name,about=q.why or q.about,run=function(ui,c) S.tactics.pay(c,S,site,o.save) end}
+        end
         if w.war then
             local e=w.war
             local own=mine(e.site)
             add({id="war",tab=4,hot=true,site=e.site,name=if own then "Your site is under attack" else "Turf war",line=label(e.site),
                 time=if w.t>=e.ends then "Live" else o.clock(e.ends-w.t),
-                text=if own then C.groups[e.attacker].label.." are trying to take "..label(e.site)..". Get there and help, or leave it to the people you put in charge."
+                text=if own then C.groups[e.attacker].label.." are trying to take "..label(e.site)..". Get there and help, or call backup."
                     else C.groups[e.attacker].label.." are fighting "..C.groups[w.bases[e.site].owner].label.." for "..label(e.site)..".",
-                acts={see(e.site)}})
+                acts=if own then {defend(e.site),see(e.site)} else {see(e.site)}})
         elseif w.plan then
             local e=w.plan
             local own=mine(e.site)
             add({id="plan",tab=4,hot=own,site=e.site,name=if own then "They're coming for your site" else "A raid is planned",line=label(e.site),time=S.raidTime(w),
-                text=C.groups[e.attacker].label.." plan to hit "..label(e.site)..(if own then ". Reserves pay for help, so check your crew's money before they arrive." else "."),
-                acts=if own then {see(e.site),open("Check the money","Reserves pay for raids and wages.",3,4)} else {see(e.site)}})
+                text=C.groups[e.attacker].label.." plan to hit "..label(e.site)..(if own then ". Hire guards now and be there when it starts." else "."),
+                acts=if own then {defend(e.site),see(e.site),open("Check the money","Reserves pay for raids and wages.",3,4)} else {see(e.site)}})
         end
         if S.guard and S.guard.active and S.guard.active() and S.guard.condition and S.guard.condition()=="down" then
             add({id="guard",tab=3,hot=true,name="Your bodyguard is down",line="They need first aid",text="Stand within 3.5 m of them, then give first aid from their page.",
@@ -65,7 +70,7 @@ return function(o)
             end
         end
         local q,r=S.recruit.prospect(w)
-        if q and r and S.crew.offer(w,r) and #S.crew.list(w)<S.crew.limit and #list<6 then
+        if q and r and S.crew.offer(w,r) and #S.crew.list(w)<S.crew.capacity(w) and #list<6 then
             add({id="prospect",tab=3,name="John knows someone",line=S.displayName(r).." might join you",text="John passed on a name. Prospects are always Rare, and they say yes more often than strangers do.",
                 acts={open("See who it is","Their price and your odds.",3,2)}})
         end
@@ -115,7 +120,7 @@ return function(o)
         local held=0
         for _,b in ipairs(w.bases) do if b.owner==o.crew then held+=1 end end
         v.home.facts={{o.dollars(w.pending),"on its way to BuckMe"},{tostring(held),if held==1 then "site is yours" else "sites are yours"},
-            {#S.crew.list(w).." of "..S.crew.limit,"people hired"},{o.dollars(math.floor(w.families[o.crew].funds)),"in crew reserves"}}
+            {#S.crew.list(w).." of "..S.crew.capacity(w),"people hired"},{o.dollars(math.floor(w.families[o.crew].funds)),"in crew reserves"}}
         v.back=if h.act then "Back" else "Close"
         v.nav=if h.act then "Choose" else "Move"
         v.primary=if h.act then list[h.at].acts[h.act].name else "Actions"

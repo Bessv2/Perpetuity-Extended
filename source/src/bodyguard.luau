@@ -51,7 +51,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
         local preset=NPC.LOADOUTS and NPC.LOADOUTS.POLICE_OFFICER
         if preset and NPC.give_loadout then pcall(NPC.give_loadout,h,preset) end
         ped("SET_PED_COMBAT_ABILITY","h,i32->",h,2)
-        ped("SET_PED_ACCURACY","h,i32->",h,S.crew.guardAim(who))
+        ped("SET_PED_ACCURACY","h,i32->",h,(if S.upgrades then S.upgrades.aim(w,S.crew.guardAim(who)) else S.crew.guardAim(who)))
         local max=ped("GET_PED_MAX_HEALTH","h->i32",h)
         if max and max>0 and call("ENTITY::GET_ENTITY_HEALTH","h->i32",h)==max then
             local goal=math.round(max*S.crew.guardHealth(who))
@@ -59,9 +59,12 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
             local hp=ped("GET_PED_MAX_HEALTH","h->i32",h)
             if hp and hp>max and hp<=goal then setHP(h,hp) end
         end
+        local armor=if S.upgrades then S.upgrades.damage(w) else 1
+        if armor<1 then ped("_SET_TOTAL_PED_DAMAGE_MODIFIER","h,f32->",h,armor) end
+        if S.upgrades and not who.gear then S.upgrades.issue(w,call,h) end
         if S.crew.perk and not S.crew.perk(who) then return end
         if t=="Cautious" then
-            ped("_SET_TOTAL_PED_DAMAGE_MODIFIER","h,f32->",h,.5)
+            ped("_SET_TOTAL_PED_DAMAGE_MODIFIER","h,f32->",h,.5*armor)
         elseif t=="Hotheaded" then
             -- Outgoing is per damage type. The total modifier above is incoming.
             for i=0,18 do ped("_SET_DAMAGE_MODIFIER_FOR_DAMAGE_TYPE","h,i32,f32->",h,i,2) end
@@ -243,6 +246,7 @@ return function(C,S,w,rt,call,exists,dead,pos,NPC,people,notify,log,closest,Ambi
         end
         if dir then return false,"The last call is still clearing." end
         if not reserve(p) then return false,"Choose someone in reserve." end
+        if S.crew.away and S.crew.away(w,p.uid) then return false,S.crew.away(w,p.uid) end
         if S.stillHere and S.stillHere(p.uid) then return false,"They are already here." end
         who,me=p,rt.me
         backup=if C.isWoman(p) then C.women[C.player][1] else C.groups[C.player].models[1]

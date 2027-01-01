@@ -178,7 +178,7 @@ do
         assert(a.homePost and a.station and a.role=="guard" and nextScene.roster[a.h]==a)
     end
     local _,defense,_,advanceDefense=visit(18,0,true,nil,0,"Kolt",nil,true)
-    advanceDefense(480)
+    advanceDefense(800) -- groups are further apart at your own site
     assert(defense.raiders==12 and defense.owner==C.player)
 end
 
@@ -247,7 +247,7 @@ for _,owner in ipairs(teams) do
         end
         local state,scene,cast,progress=visit(i,4,owner==C.player,nil,nil,attacker)
         assert(scene.raiders==first[state.war.wave])
-        progress(480)
+        progress(if owner==C.player then 800 else 480)
         assert(scene.raiders==state.war.wave and state.war.released==state.war.wave)
         for _,row in ipairs(cast.actors) do
             assert(row.owner==(if row.role=="raider" then attacker else owner))
@@ -295,7 +295,7 @@ local legacy={site=33,uid=w.war.uid,attacker="Kolt",wave=3,lost=1,defeated=2,end
 local _,old,prior=visit(33,0,false,legacy)
 assert(old.raiders==1 and #prior.actors==3 and not legacy.posts,"upgraded a wave already underway")
 local _,staff,crew,send=visit(33,6,true)
-send(480)
+send(800)
 assert(staff.raiders==12 and crew.focus and #crew.actors==19,"staff displaced the foreman")
 local _,small,guards,wait=visit(30,8,false)
 assert(small.raiders==4)
@@ -316,4 +316,14 @@ do -- the guards a family adds after losing ground are really posted
         visit(30,0,false,war,0,C.player,{x=C.sites[30].x,y=C.sites[30].y,z=C.sites[30].z}) assert(war.posts==posts+extra,war.posts.." posts")
     end
     print("PASS a raid you order meets one more guard for each step of alert")
+end
+do -- backup is three more people, on top of the usual posts, one of them the leader
+    local _,posts=expected(18)
+    local w,s,rt,advance=visit(18,0,true,nil,0,"Kolt",nil,true)
+    w.war.called=true w.war.backup=3
+    advance(1200)
+    local crew=0 for _,a in ipairs(rt.actors) do if a.owner==C.player then crew+=1 end end
+    assert(rt.focus and w.war.backup==nil and crew==posts+3,"backup "..crew.." of "..posts+3)
+    assert(s.raiders==w.war.wave)
+    print("PASS backup comes on top of the usual posts")
 end

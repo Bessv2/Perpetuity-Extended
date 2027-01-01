@@ -12,7 +12,7 @@ local attackers={
 }
 local defense={[6]=3,[8]=5,[10]=6,[12]=6}
 local minGap,maxGap=8,25
-local function pushGap(war) return maxGap-3*math.clamp(war.support or 0,0,3) end
+local crewPause=12 -- extra seconds between groups when it is your site they want
 local source=require
 local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
     local deployment=(factory or source("./deployment"))(rt,walkable,call,exists)
@@ -31,6 +31,7 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
         local interior
         local sent,tries,timeouts=0,0,0
         local missedLook=false
+        local waiting -- since when nobody has come
         local function loss()
             j.escortCount=math.max(0,(j.escortCount or limit)-1)
             rt.dirtyAt=math.min(rt.dirtyAt,w.t+1)
@@ -91,6 +92,7 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
             enlist(s.roster[h])
             tries=0
             sent+=1
+            waiting=w.t
             missedLook=false
             log(title.." arrived / "..s.center.label.." / "..sent)
         end
@@ -121,6 +123,14 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
                 if pending:pending_count()>0 or w.t<nextTry then return end
             end
             if remaining<=0 or timeouts>=2 then s.escort=nil return end
+            -- The rest of your crew waits for the foreman's own people. With no
+            -- clear spot or no model they would wait for the whole visit.
+            waiting=waiting or w.t
+            if staffing and w.t-waiting>12 then
+                log(title.." given up / "..s.center.label.." / "..sent.." arrived / "..tries.." tries")
+                s.escort=nil
+                return
+            end
             local models=C.groups[s.owner].models
             local slot=2+(sent+tries)%(if staffing and rt.independent then #models-1 else 2)
             local alternate=if sent==0 and s.returningGuard then nil else C.pickWoman(s.owner,s.uid*31+sent)
@@ -234,6 +244,9 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
         end
     end
 
+    local function pushGap(war)
+        return maxGap-3*math.clamp(war.support or 0,0,3)+(if rt.scene and rt.scene.keepOut then crewPause else 0)
+    end
     -- Divide the remaining attackers evenly across groups of at most four.
     -- Keep at least one group in reserve on every new raid, even a 2+1.
     local function release(w,s,war,posts)
@@ -275,8 +288,11 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
         -- A live raid still owes its remaining waves after the remote deadline.
         if w.t<(s.nextArrival or 0) then return end
         s.priorLosses=s.priorLosses or war.defeated
+        s.keepOut=s.owner==C.player
+        -- Backup you paid for comes on top of the posts, even once every raider is here.
+        local help=war.wave~=nil and (war.backup or 0)>0 and (s.guardFailures or 0)<6
         local sent=s.raiders+s.priorLosses
-        if war.wave and sent>=war.wave then return end
+        if war.wave and sent>=war.wave and not help then return end
         -- Old saves without released already committed the full attacking force.
         -- Rebuild only surviving members of committed groups before advancing.
         local waiting=war.released and sent>=war.released
@@ -306,26 +322,29 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
         if not war.wave then
             if posts<quota and elapsed<2.5 then return end
             war.posts=quota
-            war.wave=math.clamp(posts+(if lead then 1 else 0),minimum,12)
+            -- More people on your side is your advantage. It never brings more raiders.
+            war.wave=if s.owner==C.player then minimum else math.clamp(posts+(if lead then 1 else 0),minimum,12)
             log("Turf war / "..s.center.label.." / "..defenders.." defenders present, "..quota.." posts")
             release(w,s,war,math.max(quota,posts+(if lead then 1 else 0)))
         end
-        if sent>=war.wave then return end
-        local defending=(posts<quota or lead) and (s.guardFailures or 0)<3
+        if sent>=war.wave and not help then return end
+        local defending=help or (posts<quota or lead) and (s.guardFailures or 0)<3
         -- A missing perimeter post must never starve a committed assault.
         -- Once a defender is present, alternate with the player's arrivals.
         if (s.sendNext and (not waiting or w.t>=war.nextPush)) or (not waiting and war.attacker==C.player and defenders>0 and not lead and s.raiders==0) then
-            defending=false
+            defending=help
         end
         -- On re-entry the defending survivors still need their posts even
         -- when every raider in the previous group has already fallen.
         if waiting and not defending then
-            if w.t<war.nextPush-pushGap(war)+minGap then return end
+            if w.t<war.nextPush-pushGap(war)+(if s.keepOut then minGap+crewPause else minGap) then return end
             if w.t<war.nextPush and war.defeated+(s.foesDown or 0)<=(war.pushLoss or war.defeated)
                 and posts<=(war.pushPosts or posts) then return end
             release(w,s,war,posts)
         end
         lead=lead and defending
+        -- The leader and the site's own posts come first. They don't use up what you paid for.
+        local paid=help and not lead and posts>=quota
         local p=deployment.pick(s,defending)
         if not p then
             if defending then s.sendNext=true end
@@ -399,6 +418,10 @@ local function new(C,NPC,rt,walkable,register,exists,dead,log,call,factory)
             s.retries=nil
             if defending then
                 row.reinforcement=true
+                if paid and war.backup then
+                    war.backup=if war.backup>1 then war.backup-1 else nil
+                    rt.dirtyAt=math.min(rt.dirtyAt,w.t+1)
+                end
                 if lead then s.sentLeader=h end
                 log("Turf war / "..s.center.label.." / "..role.." arrived / "..owner)
             else

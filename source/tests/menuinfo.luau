@@ -5,7 +5,7 @@ local function same(a,b) if a~=b then error("expected "..tostring(b)..", got "..
 local function setup()
     local f={off={}}
     f.w={t=1000,world=0,crew={},bases={{owner="Crew"},{owner="M7"},{owner="M7"}},pending=0,news={},runs={heat=0},options={},rep=0}
-    f.ctx={w=f.w,rt={},ui={},crew="Crew",hired=function(w) return #w.crew end,limit=12,people=0,sites=3,
+    f.ctx={w=f.w,rt={},ui={},crew="Crew",hired=function(w) return #w.crew end,limit=function() return 12 end,people=0,sites=3,
         enabled=function(_,k) return not f.off[k] end,dollars=function(n) return "$"..n end,payTime=function() return "9 AM" end,
         raidTime=function() return "1:20" end,clock=function(s) return "0:"..s end,place=function(i) return "Site "..i end,
         product=function() return f.stock or {} end,supplier=function() return f.supplier end,heat=function() return "low" end,

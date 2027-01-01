@@ -2,6 +2,103 @@
 
 Newest first. Extended is built on [Perpetuity](https://github.com/wShimp/Perpetuity) 0.5.16 by wShimp.
 
+## 1.1.0: Upgrades and a full check-up
+
+January 1, 2027
+
+This version puts everything since RC28 in one download. It comes with upgrades for your whole crew, a full check of the code, and fixes for what turned up.
+
+### Upgrades for your whole crew
+- New under **Crew → Money**. You pay once from crew reserves and keep them, even if you lose every site.
+- **Crew weapons:** four steps, from $10,000 to $500,000. Everyone who defends your sites gets a better gun and takes less damage.
+- **Training:** three steps, from $5,000 to $100,000. Your defenders and your bodyguard shoot better.
+- **Crew size:** up to 20, 30 or 40 people instead of 12.
+- The steps and prices come from wShimp's Perpetuity 0.7.2, used under its MIT license. Thank you, wShimp.
+
+### Fewer stutters
+- Looking for a locked door took the game 16 to 25 ms each time, which you could feel as a stutter. The mod now looks only when you stop, and doesn't search the same spot again for a minute.
+- If an update is ever slow, the log now names the GTA call that took longest.
+
+### Fixed
+- Backup you paid for could arrive one or more people short. You now get all three.
+- Someone out on a delivery could be let go, given a site or taken along, and the delivery was quietly called off. They now finish it first.
+
+### Known problems
+- 1.1.0 passes our simulated tests but hasn't been played yet. The same goes for RC31's raid changes.
+- One freeze of about 1.7 seconds showed up in an RC29 log, and its cause isn't known. The new log line should name it if it happens again.
+- Where there is no open ground outside a site, raiders can still start closer.
+- Some players find the text small at 1440p. There is no setting for the size of the whole menu yet.
+
+## 1.0.0 RC31: Defend your sites
+
+December 31, 2026
+
+In RC30, a raid could take a site from you in under a minute. The raiders started inside it, and defenders ran without guns. RC31 gives you a fair fight and ways to prepare for it.
+
+### Raids come from outside
+- At a site you hold, raiders start beyond its last guard post and walk in. They could start 26 m from the middle before, which is inside a large compound like Farm Fix.
+- Groups come further apart, so you get more time between them.
+- Having more defenders no longer brings more raiders.
+
+### Your crew fights
+- The mod now checks that each defender really has a gun, and tries again if GTA didn't hand one over.
+- Defenders are told to stand and fight. If one runs anyway, they are called back.
+- Workers used to run when a raid started. Now they pick up a gun, join the defense and go back to work afterwards.
+- If a gang raids a site it used to hold, its people who were already standing there are still removed. Only the raiders themselves stay.
+
+### Set up a defense
+- **Hire a guard:** $400 from crew reserves, up to four per site. Use **Map → Yours**, or **Home** when a raid is planned. They stay until they fall.
+- **Call backup:** $600 from reserves, once per raid. Three armed people join the fight. It is the first choice under the raid on **Home**.
+- Both also improve your odds in a raid you can't get to. Each raid you miss costs you one hired guard.
+
+### Confirmed in the game
+- With RC30, most of the old gang was gone from Farm Fix.
+
+### Known problems
+- These changes pass our simulated tests but haven't been used in the game yet.
+- Where there is no open ground outside a site, raiders can still start closer.
+
+## 1.0.0 RC30: The old gang leaves
+
+December 31, 2026
+
+RC29 brought your crew to your sites, but the site's first gang was still standing there with them. RC30 takes that gang away.
+
+### The old gang leaves your sites
+- GTA places that gang itself, without asking the mod, so RC29 couldn't stop them from appearing. RC30 removes them once they are there.
+- Most should be gone before you arrive. Anyone you are looking at stays until you look away, so nobody vanishes in front of you.
+- Lab and shop workers who belong to that gang leave too. Your own workers take over.
+- If GTA won't let go of someone, the mod hides them until you leave the area.
+- Story characters, dogs, strangers and your own crew are left alone. The gang can still attack the site, and still fills the sites it holds.
+
+### Confirmed in the game
+- With RC29, guards, workers and the foreman arrived at an owned site.
+
+### Known problems
+- Removing the old gang passes our simulated tests but hasn't been used in the game yet. Please report anyone who stays or comes back.
+- A site has up to three guards, three workers and its foreman, so a large one can look quieter than it did with the gang in it.
+
+## 1.0.0 RC29: Your sites stay yours
+
+December 31, 2026
+
+GTA was putting a site's first gang back in it after a restart, even when the site was yours. RC29 keeps them out.
+
+### Your sites stay yours after a restart
+- The gang a site started with no longer comes back while your crew holds it. They can still attack it, and they still fill sites they hold themselves.
+- If GTA has already put some of them there, they stay neutral and change into your crew's clothes once one of your people is there to copy.
+- You never lost the site when this happened. It stayed yours in your campaign, but the wrong people were standing in it.
+- GTA's own map card still names the first gang. That text belongs to the game, and the mod can't change it.
+
+### Also fixed
+- Guards and workers could stay away for a whole visit while they waited for the foreman's own people. They now wait 12 seconds at most.
+- After a story mission or loading another save, your sites could follow different rules until you restarted the game. They now work the same all session.
+- Sites that GTA shuts after a fight now reopen all session too. Until now this only happened after a story mission or loading another save.
+
+### Known problems
+- RC29 passes our simulated tests but hasn't been used in the game yet. Please report anything that feels wrong.
+- In the first RC28 session we have a log for, slow updates fell from 525 to about 20. That's a good sign for RC26's stutter, but the sessions differ in length and it's only one.
+
 ## 1.0.0 RC28: A menu made for the controller
 
 December 31, 2026

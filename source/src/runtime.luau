@@ -9,6 +9,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     local function log(text) vise.log("[Perpetuity Extended] "..tostring(text)) end
     local function handle(h) return type(h)=="string" and #h==16 and h~=string.rep("\0",16) end
     local errors={}
+    local spent={} -- GTA calls of a millisecond or more in this update
     local function call(name,sig,...)
         if name=="PED::GET_CURRENT_TARGET_FOR_PED" or name=="PED::GET_MELEE_TARGET_FOR_PED" then
             if errors[name] or not services.targetReady(call,errors,...) then return nil end
@@ -16,6 +17,10 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         local t=vise.perf and vise.perf.now_ms()
         local ok,a,b,c=pcall(vise.native.call,name,sig,...)
         t=t and vise.perf.now_ms()-t
+        if t and t>=1 then
+            local sum=spent[name]
+            if sum then sum.ms+=t sum.n+=1 else spent[name]={ms=t,n=1} end
+        end
         if t and t>=100 then log(string.format("Slow GTA call %.0f ms / %s",t,name)) end
         if ok then return a,b,c end
         if not errors[name] then errors[name]=true log(name.." unavailable: "..tostring(a)) end
@@ -217,6 +222,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         S.upgradeMembers(w,journal.index)
         components.options.load(w,padInput,C)
         for _,r in ipairs(S.crew.list(w)) do S.gear.check(r.person) end
+        S.upgrades.check(w)
         S.finishPayment(w)
         w.requestNo=math.max(w.requestNo or 0,highWater)
         highWater=w.requestNo
@@ -557,6 +563,18 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             -- A street placement is never registered as a defender or target.
             return outside.swap(w,q,placed,spec)
         end
+        -- GTA fills a site with its first gang again after a restart. None of
+        -- them come in while your crew holds it, unless they are attacking.
+        if sites and outside.independent then
+            for k,site in ipairs(C.sites) do
+                if site.owner==spec.owner and not site.retired and w.bases[k].owner==CREW and not w.bases[k].vacantUntil
+                    and (site.x-q.x)^2+(site.y-q.y)^2<90^2 and math.abs(site.z-q.z)<40 then
+                    if w.war and w.war.site==k and w.war.attacker==spec.owner then return end
+                    if own.keptOut~=k then own.keptOut=k log("Old gang kept out / "..site.label.." / "..spec.owner) end
+                    return "block"
+                end
+            end
+        end
         local i=localSite(q.x,q.y,spec.owner)
         if not i then
             if cfg.encounters and enabled(w,"street") and not w.event and not rt.enc and not rt.street and w.t>=w.encounterAt and w.tension>=w.fire
@@ -571,10 +589,6 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         if not sites then return end
         local b=w.bases[i]
         if b.vacantUntil or (b.head.due and not b.tasks and spec.slot==1) then return "block" end
-        if outside.independent and b.owner==CREW then
-            if not (w.war and w.war.site==i and w.war.attacker==spec.owner) and outside.post(q,i,original) then return "block" end
-            return
-        end
         S.discover(w,i)
         local owner=b.owner
         local slot=spec.slot
@@ -1216,7 +1230,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end
         if site then
             local d=distance(p.x,p.y,p.z,site)
-            if not (distance(x,y,z,p)<=25 and d<=cfg.radius-10) then return nil,"bounds" end
+            if not (distance(x,y,z,p)<=25 and d<=(if rt.approach then 98 else cfg.radius-10)) then return nil,"bounds" end
             -- The map pin can be on a raised structure. Accept lower terrain only
             -- if the ground agrees with the proposed position. Never extend the roof limit.
             if not (p.z<=site.z+5 and p.z>=site.z-15) then return nil,"height" end
@@ -1301,7 +1315,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         on=function(d) return enabled(d,"runs") end,say=function(d,...) S.say(d,...) end,name=function(p) return S.displayName and S.displayName(p) or p.name end,
         staffed=function(d) return d.options.staff~=false end,pace=S.crew.pace,calm=S.calm})
     own.runs.busy=function(uid) return S.guard~=nil and S.guard.active()==uid end
-    own.staff=Staff({call=call,NPC=NPC,player=CREW,models=C.groups[CREW].models,workers=components.workers,residents=components.residents,
+    own.staff=Staff({upgrades=S.upgrades,call=call,NPC=NPC,player=CREW,models=C.groups[CREW].models,workers=components.workers,residents=components.residents,
         walkable=walkable,register=register,exists=exists,dead=dead,log=log,makes=function(i) return own.runs.makes[i] end,
         pos=pos,scene=function() return rt.scene end,actors=function() return rt.actors end,cleanup=function(dir) rt.cleanupCast(dir) end,
         matcher=function(model) return if rt.staffCandidates then rt.staffCandidates(model) else rt.asyncCandidates end,
@@ -1309,7 +1323,9 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         show=function(h) call("ENTITY::SET_ENTITY_VISIBLE","h,b->",h,true) call("ENTITY::SET_ENTITY_ALPHA","h,i32,b->",h,255,false) end,
         befriend=function(a,h,i) outside.affinity(a,h,rt.me,i,true,true,false) end,
         duty=function(a) outside.duty(a,rt.me,w.t,NPC,rt.scene.roster,rt.scene.dogs,rt) end,
-        restore=function(h,a) if a.prior or a.baseGroup or a.uniform or a.postBlock then outside.restore(h,a) end end})
+        restore=function(h,a) if a.prior or a.baseGroup or a.uniform or a.postBlock then outside.restore(h,a) end end,
+        former=function(s,h) return outside.former(s,h) end,forget=function(s,h) outside.forget(s,h) end,
+        named=function(h) return people.namedResident(h) end})
     own.field=RunField({runs=own.runs,groups=C.groups,NPC=NPC,call=call,exists=exists,dead=dead,pos=pos,engage=engage,walkable=walkable,log=log,save=save,dollars=steps.dollars,
         hit=function(a,b) return hit(a,b) end,harden=function(...) return people.harden(...) end,keepBody=function(...) rt.keepBody(...) end,
         nearby=function(x,y,z,r) return rt.candidates and rt.candidates(x,y,z,r) or {closest(x,y,z,r)} end,
@@ -2144,7 +2160,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             s.escort=accompany(w,s,rt.focus,staffing)
         end
         if s.escort then s.escort(dt,detail) end
-        if not leaving and not hostile then own.staff.tick(w,s,rt,dt,distance(rt.x,rt.y,rt.z,s.center)<=cfg.spawnRange) end
+        if not leaving and not hostile then own.staff.sweep(w,s,rt) own.staff.tick(w,s,rt,dt,distance(rt.x,rt.y,rt.z,s.center)<=cfg.spawnRange) end
         if (not a or s.owner==CREW) and not w.claim and not leaving and (#rt.actors>0 or rt.guard or s.dogs or next(rt.outside or {})) then
             people.defend(s,s.visitor,engage)
         end
@@ -2168,7 +2184,8 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             end
             local killed=dead(p.h)
             local mine=hit(p.h,rt.me) or hit(p.h,rt.car)
-            if p.onDuty and not p.equipped and killed==false and p.owner==CREW and not p.resident then
+            if p.station and p.owner==CREW and p.role~="raider" and killed==false and not p.resident then own.staff.arm(w,s,p)
+            elseif p.onDuty and not p.equipped and killed==false and p.owner==CREW and not p.resident then
                 -- Only the director's unarmed staffing spawns use this flag.
                 p.equipped=true
                 local preset=NPC.LOADOUTS and NPC.LOADOUTS.POLICE_OFFICER
@@ -2400,7 +2417,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     end
     -- The tabs, their sections and Home. menunav.luau says what is where.
     own.home=guide.home({C=C,S=S,crew=CREW,operations=operations,enabled=enabled,clock=clock,dollars=steps.dollars,
-        runsOn=function() return enabled(w,"runs") end,product=function(d) return own.runs.lines(d) end,
+        save=save,runsOn=function() return enabled(w,"runs") end,product=function(d) return own.runs.lines(d) end,
         accept0=function() return if ui.gamepad then padInput.labels().accept else "Enter" end,
         accept=function(d)
             if not S.accept(d) then return end
@@ -2847,10 +2864,15 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
                         ui.routeWarning=if ok then nil else why
                         if ok then save() end
                         return
+                    elseif ui.siteAction==6 then
+                        local ok,why=S.tactics.pay(w,S,site,save)
+                        ui.routeWarning=if ok then nil else why
+                        padInput.gate()
+                        return
                     else ui.atlas="owners" ui.owner=w.bases[site].owner end
                     ui.routeWarning=nil
                 elseif dx<0 then leaveActions()
-                elseif dy~=0 then ui.siteAction=math.clamp(ui.siteAction+dy,1,if w.bases[site].owner=="Vacant" then 3 elseif owned then 5 else 4) ui.routeWarning=nil end
+                elseif dy~=0 then ui.siteAction=math.clamp(ui.siteAction+dy,1,if w.bases[site].owner=="Vacant" then 3 elseif owned then 6 else 4) ui.routeWarning=nil end
             elseif dy~=0 then ui.ops=list[math.clamp(at+dy,1,#list)] ui.routeWarning=nil
             elseif ui.timeline then
                 if enter then rt.gpsSite=operations[ui.ops] end
@@ -3310,14 +3332,17 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             v.ops={} v.first=first v.total=#list v.selected=at-first+1
             v.nav="Operation" v.primary="Actions"
             v.siteAction=ui.siteAction
+            local offer=S.tactics.offer(w,S,operations[ui.ops])
+            v.defend=offer and offer.name
             if ui.siteAction then
                 v.nav="Action" v.primary="Select" v.back=if ui.returnFam then "Family" else "List"
-                if ui.siteAction==5 and w.bases[operations[ui.ops]].owner~=CREW then ui.siteAction=4 v.siteAction=4 end
+                if ui.siteAction>=5 and w.bases[operations[ui.ops]].owner~=CREW then ui.siteAction=4 v.siteAction=4 end
                 if ui.siteAction==2 then
                     local old=S.city.timeline(w,operations[ui.ops])[2]
                     v.hint=if old then "Previous   /   "..(S.displayName(old) or old.label) else "No earlier leaders recorded."
                 elseif ui.siteAction==3 then
                     v.hint="Campaign totals and changes in ownership across Leonida."
+                elseif ui.siteAction==6 then v.hint=offer and (offer.why or offer.about)
                 elseif ui.siteAction==5 then v.hint=S.crew.homeBlock(w,operations[ui.ops]) or "Rivals can't raid your Home for at least 24 hours. You can move it once a day."
                 elseif ui.siteAction==4 then v.hint=if w.bases[operations[ui.ops]].owner==CREW then "Choose a manager from your roster and compare income and defense." else "Review the deployment cost before sending your crew."
                 end
@@ -3435,7 +3460,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
         end
         return v
     end
-    own.about={crew=CREW,hired=function(c) return #S.crew.list(c) end,limit=S.crew.limit or 12,sites=C.siteCount or #operations,enabled=enabled,dollars=steps.dollars,payTime=S.payTime,clock=clock,
+    own.about={crew=CREW,hired=function(c) return #S.crew.list(c) end,limit=S.crew.capacity,sites=C.siteCount or #operations,enabled=enabled,dollars=steps.dollars,payTime=S.payTime,clock=clock,
         raidTime=function(c) local s=S.raidWait(c,true):gsub("^In ","") return if s=="" then "!" else s end,
         stories=function(c)
             if rt.newest~=c.news[1] or not rt.stories then
@@ -3903,7 +3928,7 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
             or (w.job and w.job.active and w.job.hunt and w.job.hunt.found) or (w.runs and w.runs.active) then S.rest(w) end
         S.update(w,delta,x,y,cal or false,fighting,hour and (hour>=21 or hour<5),liveRaid)
         -- Leave the game compound dormant while the population index is still probing.
-        if sites and not (outside.independent or (vise.story and not rt.asyncCandidates)) and not rt.noClock then outside.reopen(w,S,rt,cal,cfg.leaveRange) end
+        if sites and not (vise.story and not rt.asyncCandidates) and not rt.noClock then outside.reopen(w,S,rt,cal,cfg.leaveRange) end
         S.recruit.tick(w)
         own.doors.tick(w,rt,cfg.radius)
         if not rt.localNews then rt.localNews=content.localNews(S,w,rt,call) end
@@ -4085,12 +4110,16 @@ local function launch(vise,C,cfg,S,Display,Nav,NPC,Input,GameKit)
     vise.on_tick(function(dt)
         local now=vise.perf.now_ms
         local t=now()
+        if next(spent) then table.clear(spent) end
         local ok,reason=pcall(update,dt)
         if ok and rt.ready and rt.scene and own.staff then own.staff.lights(w,rt.scene,rt) end
         local cost=now()-t
         if cost>=20 and t>=(rt.hitchAfter or 0) then
             rt.hitchAfter=t+1500
-            log(string.format("Slow tick %.1f ms / %s",cost,if not w then "load" elseif not rt.ready then "campaign" elseif rt.bootPhase==nil then "population" elseif rt.bootPhase==2 then "site" else "world"))
+            local worst,sum
+            for name,v in pairs(spent) do if not sum or v.ms>sum.ms then worst,sum=name,v end end
+            log(string.format("Slow tick %.1f ms / %s%s",cost,if not w then "load" elseif not rt.ready then "campaign" elseif rt.bootPhase==nil then "population" elseif rt.bootPhase==2 then "site" else "world",
+                if sum then string.format(" / %d x %s %.1f ms",sum.n,worst,sum.ms) else ""))
         end
         if not ok then
             if rt.blocked then

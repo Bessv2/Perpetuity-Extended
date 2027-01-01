@@ -2,17 +2,17 @@
   <img src="assets/perpetuity-extended.png" alt="Perpetuity Extended" width="420">
 </p>
 
-# Perpetuity Extended 1.0.0 RC28
+# Perpetuity Extended 1.1.0
 
 **A standalone Story Mode mod for Grand Theft Auto VI on Windows x64, built on [Perpetuity](https://github.com/wShimp/Perpetuity) by wShimp.**
 
-Extended needs only VISE. You don't need the original mod, and Extended never changes it if you have it. It is based on Perpetuity 0.5.16 and also uses parts of wShimp’s 0.6.0. Please don't report Extended's bugs to the original author.
+Extended needs only VISE. You don't need the original mod, and Extended never changes it if you have it. It is based on Perpetuity 0.5.16 and also uses parts of wShimp’s 0.6.0 and 0.7.2. Please don't report Extended's bugs to the original author.
 
-**[Download RC28](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc28) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
+**[Download 1.1.0](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.1.0) | [Join the beta test](BETA.md) | [Send feedback](../../issues/new?template=beta-feedback.yml) | [Join the Discord](https://discord.gg/AeqJnJYCZU)**
 
 [How to install](INSTALL.txt) | [Player guide](GUIDE.md) ([PDF](docs/Perpetuity-Extended-Player-Guide.pdf)) | [Changelog](CHANGELOG.md) | [Features](beta/features-poster.png) | [Roadmap](beta/roadmap-poster.png) | [The original mod](https://github.com/wShimp/Perpetuity)
 
-> **Beta test build.** RC28 passes our simulated tests but hasn't been played in the game yet. RC24 has, on VODKA and Tequila. Back up your Story Mode saves and campaigns, and use a separate save slot.
+> **Beta test build.** 1.1.0 passes our simulated tests but hasn't been played in the game yet. RC30 has, on Tequila. Back up your Story Mode saves and campaigns, and use a separate save slot.
 
 ## What Extended adds
 
@@ -59,7 +59,7 @@ wShimp’s rules and code for these are now in Extended too: safer payments, tak
 
 ## Install
 
-Get VISE 0.9.7 or newer working in your runner first. Then [download the ZIP and `Perpetuity-Extended-Setup.cmd`](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.0.0-rc28) into the same folder and double-click the setup file. It installs, updates and uninstalls the mod.
+Get VISE 0.9.7 or newer working in your runner first. Then [download the ZIP and `Perpetuity-Extended-Setup.cmd`](https://github.com/Bessv2/Perpetuity-Extended/releases/tag/v1.1.0) into the same folder and double-click the setup file. It installs, updates and uninstalls the mod.
 
 The ZIP also works in VISE Manager and Tequila's mod manager. Afterwards, run the setup file and choose 3 to raise VISE's storage limits, which mod managers don't change. [INSTALL.txt](INSTALL.txt) has the details.
 

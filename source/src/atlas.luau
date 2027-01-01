@@ -5,7 +5,7 @@ local shift={
     [8]={2,-4},[9]={-7,2},[10]={-1,4},[12]={6,-4},[13]={-1,6},
     [15]={-5,-3},[16]={0,-5},[17]={-8,2},[18]={-3,0},[19]={6,1},[29]={4,-2},[30]={-4,2}
 }
-local actions={"GPS site","Site history","Territory history","Assign Crew","Make this Home"}
+local actions={"GPS site","Site history","Territory history","Assign Crew","Make this Home","Hire a guard"}
 local water=Theme.colors.water
 return function(v,rect,dot,line,label,face,heading,colors,landBands,coastline,shore,landColor,night,rule,white,muted,pink,badge,
     paragraph,width,rail,listRow,signalColor,mint,gold,text,locator)
@@ -102,15 +102,16 @@ return function(v,rect,dot,line,label,face,heading,colors,landBands,coastline,sh
                 end
             end
             for index,name in ipairs(actions) do
-                if index==5 and (not row.owned or row.owner=="Vacant") then break end
+                if index>=5 and (not row.owned or row.owner=="Vacant") then break end
                 if index==5 and row.status=="Home" then name="This is your Home" end
+                if index==6 then name=v.defend or name end
                 if index==4 and not row.owned then
                     if row.owner=="Vacant" then break end
                     name="Order raid"
                 end
-                local pitch=if row.owned then 44 else 54
+                local pitch=if row.owned then 37 else 54
                 local y=475+(index-1)*pitch
-                local drop=if row.owned then 7 else 12
+                local drop=if row.owned then 3 else 12
                 local active=v.siteAction==index
                 if active then rect(706,y,348,pitch-3,Theme.colors.main,12)
                 elseif index>1 and v.siteAction~=index-1 then line(718,y-2,1043,y-2,rule) end

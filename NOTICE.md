@@ -1,4 +1,4 @@
-# Perpetuity Extended 1.0.0 RC28
+# Perpetuity Extended 1.1.0
 
 Perpetuity Extended is an unofficial, modified version of Perpetuity 0.5.16
 by wShimp and Perpetuity contributors, used under the MIT license. It also
@@ -6,6 +6,8 @@ includes code and rules from Perpetuity 0.6.0 by wShimp: payments, takeovers,
 betrayals, guard placement, street encounters and story character names. The
 original author does not endorse or support it.
 https://github.com/wShimp/Perpetuity
+The crew upgrades (steps, prices and effects) come from Perpetuity 0.7.2 by
+wShimp, under the same license.
 
 Perpetuity is an independent, unofficial mod for offline Story Mode.
 It contains no game source code from Rockstar Games or Take-Two

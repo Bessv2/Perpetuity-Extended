@@ -9,8 +9,10 @@ return function(o)
     local call=o.call
     local seen,nextAt,last={},0,0
     -- VISE looks through every door in the game for one search, which can take
-    -- long enough to see. One search at a time, and none while you stand still.
+    -- long enough to see. One search at a time, only once you have stopped (a
+    -- locked door stops you), and not again where nothing was locked a minute ago.
     local turn,sx,sy,known,slowest=1,nil,nil,nil,0
+    local lx,ly,here,spots=nil,nil,nil,{}
     local now=o.now or function() return 0 end
     local way,wayUntil,toldAt=nil,0,nil
     local around={{0,0},{step,0},{-step,0},{0,step},{0,-step}}
@@ -56,6 +58,9 @@ return function(o)
         local b=w.bases[s.i]
         if not b or s.center.retired then way=nil return end
         if (rt.x-s.center.x)^2+(rt.y-s.center.y)^2>radius^2 then way=nil return end
+        if here~=s then here=s sx=nil table.clear(spots) end
+        local still=lx~=nil and (rt.x-lx)^2+(rt.y-ly)^2<=.3^2
+        lx,ly=rt.x,rt.y
         -- A rival's own locks are part of the place, unless GTA has shut it.
         if not (b.owner==o.player or b.vacantUntil or s.handoff) and not (o.shut and o.shut(s.i)) then way=nil return end
         if way and (rt.x-way.fx)^2+(rt.y-way.fy)^2>4 then way=nil end
@@ -67,11 +72,21 @@ return function(o)
             if ok==true and type(y)=="number" and (x-rt.x)^2+(y-rt.y)^2<=reach^2 then id=known else known=nil end
         end
         if not id then
-            if not sx or (rt.x-sx)^2+(rt.y-sy)^2>1 then turn=1 sx,sy=rt.x,rt.y end
+            if not still then return end
+            if not sx or (rt.x-sx)^2+(rt.y-sy)^2>1 then
+                turn=1 sx,sy=rt.x,rt.y
+                for n=#spots,1,-1 do
+                    local p=spots[n]
+                    if w.t>=p.ends then table.remove(spots,n)
+                    elseif (rt.x-p.x)^2+(rt.y-p.y)^2<=1 then turn=#around+1 end
+                end
+            end
             local q=around[turn]
             if not q then return end
             turn+=1
             id=call("VISE::_DOOR_FIND_NEAREST","f32,f32,f32,f32->u64",rt.x+q[1],rt.y+q[2],rt.z,reach)
+            -- No door at all within reach of you, so none behind it either.
+            if turn==2 and not (type(id)=="string" and id:find("[1-9a-fA-F]",3)) then turn=#around+1 end
         end
         if type(id)=="string" and id:find("[1-9a-fA-F]",3) then
             local flags=flagsOf(id)
@@ -107,6 +122,10 @@ return function(o)
                     end
                 elseif way and way.id==id then wayUntil=w.t+8 end
             end
+        end
+        if turn>#around and not known and sx then
+            local last=spots[#spots]
+            if not last or last.x~=sx or last.y~=sy then table.insert(spots,{x=sx,y=sy,ends=w.t+60}) end
         end
         -- Never more than about one part in a hundred of your time.
         local cost=now()-began

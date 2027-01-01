@@ -111,8 +111,14 @@ test("searching for doors stays cheap",function()
         error(k)
     end})
     for _=1,600 do w.t+=.1 D.tick(w,rt,80) end
-    assert(searches==5,"standing still kept searching: "..searches) searches=0
-    for _=1,600 do w.t+=.1 rt.x+=.1 D.tick(w,rt,80) end
-    assert(searches<=34 and searches>=10,searches)
+    assert(searches==1,"standing still kept searching: "..searches) searches=0
+    -- Walking past doors is free. Stopping at one looks once, and not again a moment later.
+    searches=0 for _=1,600 do w.t+=.1 rt.x+=.1 D.tick(w,rt,80) end
+    assert(searches==0,"searched while walking: "..searches)
+    for _=1,40 do w.t+=.1 D.tick(w,rt,80) end assert(searches==1,searches)
+    rt.x+=5 for _=1,40 do w.t+=.1 D.tick(w,rt,80) end assert(searches==2)
+    rt.x-=5 for _=1,40 do w.t+=.1 D.tick(w,rt,80) end assert(searches==2,"searched the same place twice")
+    for _=1,600 do w.t+=.1 D.tick(w,rt,80) end
+    rt.x+=5 for _=1,40 do w.t+=.1 D.tick(w,rt,80) end assert(searches==3,"never looked again")
 end)
 print(n.." door and reopening tests")

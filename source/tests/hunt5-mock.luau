@@ -3077,7 +3077,7 @@ do
     enter("F3") enter("Q")
     assert(#view.sections==7 and view.section==1 and view.sections[1]=="Gameplay" and view.featureGroups)
     local r=setting("about","Version")
-    assert(view.version==r[2] and r[2]:find("^1%.0%.0 RC%d+$"),r[2])
+    assert(view.version==r[2] and r[2]:find("^%d+%.%d+%.%d+"),r[2])
     assert(r[3]:find(r[2].." is built on Perpetuity 0.5.16 by wShimp",1,true))
     sees("Playing") sees("Campaign 15")
     enter("DOWN") enter("DOWN")

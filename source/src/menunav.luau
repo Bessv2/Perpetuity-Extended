@@ -127,7 +127,7 @@ return function(o)
         [8]={"Home","Everything that is waiting for you, most urgent first. Choose something on the left and press {A} to see what you can do about it. News is the next section."},
         [1]={"Jobs","The people John wants stopped. Current has the job he is offering or the one you took. Finished has his old letters and what each job paid. You can answer him on your phone too."},
         [4]={"Map","Every site in Leonida. Yours is what you hold, Rivals is what you can take. Press {A} on a site for its actions, such as ordering a raid or making it your Home. Gangs shows who is winning and who runs each one."},
-        [3]={"Crew","People has everyone who works for you. Press {A} on someone to give them a site, buy them a weapon or take them along. Recruit has the people ready to join, Sites shows who runs what, and Money pays for raids and wages."},
+        [3]={"Crew","People has everyone who works for you. Press {A} on someone to give them a site, buy them a weapon or take them along. Recruit has the people ready to join, Sites shows who runs what, and Money pays for raids, wages and upgrades for the whole crew."},
         [2]={"Runs","Pick what to sell, pick a buyer, then drive it there or send someone. On the road shows the load you are driving and the people out selling for you."},
         [5]={"People","Everyone you have met, hurt or lost. Press {A} on someone to look closer. Go up from the first person to sort or filter the list."},
         [7]={"Options","Each section is one group of settings. Press {A} to switch something or to change its value, then left and right to pick. Changes save by themselves."},

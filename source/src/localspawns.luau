@@ -216,7 +216,7 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
         return a.transferred and a.oldPost and a.staff and a.owner==s.owner and a.group
             and not (a.identity and (a.identity.recruited or a.identity.tier))
             and not a.down and not a.prone and not a.uniform and h~=rt.me and h~=rt.focus
-            and not (rt.guard and rt.guard.h==h) and s.roster[h]==a and same(h,a) and dead(h)==false
+            and not (rt.guard and rt.guard.h==h) and (s.roster[h]==a or (s.hold and s.hold[h]==a)) and same(h,a) and dead(h)==false
             and call(current,"h->u32",h)==a.group and call("PED::IS_PED_HUMAN","h->b",h)==true
             and call("PED::IS_PED_A_PLAYER","h->b",h)==false and call("PED::_IS_PED_A_COP","h->b",h)==false
             and (not s.named or not s.named(h))
@@ -366,8 +366,10 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
             call("PED::SET_RELATIONSHIP_BETWEEN_GROUPS","i32,u32,u32->",3,postId,player)
         end
         linked=rt.me L.playerGroup=player
-        if rt.staffCandidates then return end
+        -- L.clear() resets this after a mission or another save. Set it every
+        -- time, or your sites run differently for the rest of the session.
         L.independent=true rt.independent=true
+        if rt.staffCandidates then return end
         -- A director asks once before queueing, then again at each poll.
         -- Refuse ambiguous matches, stale actors and a missing initial census.
         rt.staffCandidates=function(model)
@@ -417,9 +419,6 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
             end
         end
     end
-    function L.post(q,i,original)
-        return authored(Residents,i,original,q.x,q.y,q.z,.75,.75)
-    end
     local function isolate(a,me)
         local h=a.h
         if h==me or not same(h,a) or dead(h)~=false then return false end
@@ -442,6 +441,19 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
         return call(current,"h->u32",h)==id and (not owned
             or call("PED::GET_RELATIONSHIP_BETWEEN_PEDS","h,h->i32",h,me)==3)
     end
+    -- One of the gang a site started with, also after isolate() made them neutral.
+    function L.former(s,h)
+        local owner=C.sites[s.i].owner
+        local row=s.hold and s.hold[h] or assigned[h]
+        return belongs(call(current,"h->u32",h),owner) or belongs(call(default,"h->u32",h),owner)
+            or (row~=nil and (belongs(row.prior,owner) or belongs(row.baseGroup,owner)))
+    end
+    function L.forget(s,h)
+        if s.hold then s.hold[h]=nil end
+        if s.oldPosts then
+            for n=#s.oldPosts,1,-1 do if s.oldPosts[n].h==h then table.remove(s.oldPosts,n) end end
+        end
+    end
     -- Legacy posts already present when loading into a compound stay outside
     -- the combat roster. Don't dress, equip, count or command those actors.
     function L.standby(s,h,me)
@@ -450,6 +462,14 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
         local row={h=h,model=norm(call("ENTITY::GET_ENTITY_MODEL","h->u64",h)),homePost=true}
         s.hold[h]=row
         isolate(row,me)
+        -- GTA kept its own gang here. They stay neutral, and wear your crew's
+        -- clothes as soon as somebody of yours is there to copy.
+        if s.uniformed and s.uniformed[row.model] then
+            row.owner,row.site,row.transferred,row.staff,row.oldPost=s.owner,s.i,true,true,true
+            s.oldPosts=s.oldPosts or {}
+            table.insert(s.oldPosts,row)
+            if not s.kept then s.kept=true log("GTA's own guards still here / "..s.center.label) end
+        end
     end
     function L.allow(a,me,scene,target)
         if not a.station then return true end
@@ -755,7 +775,7 @@ local function localSpawns(C,loaded,call,exists,dead,pos,closest,norm,log)
         local kennelCount=#points-kennelStart
         local kennelTurn=0
         if #points==0 then return end
-        s.named=named
+        s.named=named s.uniformed=roles
         local cursor,reportedPost=0,false
         local nextSweep,offset,cluster=0,0,0
         local dogs=not original and kennels[s.i]

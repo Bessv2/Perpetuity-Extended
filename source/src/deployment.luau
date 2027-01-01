@@ -10,16 +10,18 @@ local function new(rt,walkable,call,exists)
     function D.plan(s)
         if plans[s.i] then return plans[s.i] end
         local site=s.center
-        local x,y,n,spread=0,0,0,0
+        local x,y,n,spread,reach=0,0,0,0,0
         for _,offsets in pairs(authored[s.i] or {}) do
             for k=1,#offsets,3 do
                 local a,b=offsets[k],offsets[k+1]
                 x+=a y+=b n+=1 spread+=a*a+b*b
+                reach=math.max(reach,math.sqrt(a*a+b*b)*.1)
             end
         end
         local axis=if x~=0 or y~=0 then math.atan2(y,x) else math.atan2(site.y,site.x)
         local size=math.clamp(math.sqrt(spread/math.max(1,n))*.1,8,30)
-        local layout={}
+        -- Your own site: they come from outside its last post, never from within.
+        local layout={outer=math.clamp(reach+14,48,72)}
         for _,home in ipairs({true,false}) do
             local side={next=1}
             layout[home]=side
@@ -48,6 +50,7 @@ local function new(rt,walkable,call,exists)
         p.accepted=true
         local side=D.plan(s)[p.home]
         side.next=p.lane%3+1
+        if p.far then s.farMisses=math.min(s.farMisses or 0,10) end
         side.last={x=p.x,y=p.y}
         s.positions=s.positions or {}
         table.insert(s.positions,{x=p.x,y=p.y,z=p.z,home=p.home,h=h})
@@ -58,7 +61,45 @@ local function new(rt,walkable,call,exists)
         s.blocked=s.blocked or {}
         s.blocked[p.home]={x=p.x,y=p.y}
     end
+    -- Raiders on a site you hold start beyond it and walk in. Your defenders get
+    -- to see them coming. Only ground with nothing free that far out lets them closer.
+    local turns={0,-1.04,1.04,-.52,.52,-1.57,1.57,-2.1,2.1,-2.62,2.62,3.14}
+    local function outskirts(s)
+        local site,plan=s.center,D.plan(s)
+        local side=plan[false]
+        local misses=s.farMisses or 0
+        local start=plan.outer
+        local nearest=if misses<10 then start-8 else 34
+        local occupied={}
+        for _,a in ipairs(rt.actors or {}) do
+            if a.down or a.killed or a.role=="raider" or not exists(a.h) then continue end
+            local x,y=call("ENTITY::GET_ENTITY_COORDS","h,b->v3",a.h,true)
+            if type(y)=="number" then table.insert(occupied,{x=x,y=y}) end
+        end
+        -- Four looks a try. Each group keeps to one side of the site.
+        for j=0,3 do
+            local n=misses*4+j
+            local k=(side.next+n-1)%3+1
+            local angle=side[1].angle+turns[n%#turns+1]+(side.next-1)*.12
+            local radius=(if misses<10 then start else 38)+(n//#turns%3)*7
+            local x,y=site.x+radius*math.cos(angle),site.y+radius*math.sin(angle)
+            rt.approach=true
+            local p=walkable(x,y,site.z,site,if j%2==0 then nil else "terrain")
+            rt.approach=nil
+            if not p or type(p.z)~="number" or p.interior or gap(p,site)<nearest^2 or gap(p,site)>98^2
+                or (rt.x and rt.y and gap(p,rt)<25^2) then continue end
+            local clear=true
+            for _,q in ipairs(occupied) do if gap(p,q)<20^2 then clear=false break end end
+            for _,q in ipairs(s.positions or {}) do if gap(p,q)<3.5^2 then clear=false break end end
+            if not clear then continue end
+            p.home=false p.lane=k p.far=true
+            return p
+        end
+        s.farMisses=misses+1
+        return nil
+    end
     function D.pick(s,home,kind,lead)
+        if not home and kind==nil and s.keepOut and (s.farMisses or 0)<20 then return outskirts(s) end
         local site=s.center
         local wave=kind==nil or kind=="kennel"
         -- A barricaded compound may have no usable floor near the pin.

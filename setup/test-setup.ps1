@@ -48,7 +48,7 @@ function World([switch]$NoZip) {
     [IO.Directory]::CreateDirectory($w.downloads) | Out-Null; [IO.Directory]::CreateDirectory($w.home) | Out-Null
     $w.cmd=Join-Path $w.downloads 'Perpetuity-Extended-Setup.cmd'
     [IO.File]::Copy($setup,$w.cmd)
-    if (-not $NoZip) { Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.0.0-RC28.zip') '1.0.0 RC28' }
+    if (-not $NoZip) { Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.1.0.zip') '1.1.0' }
     $w
 }
 function Runner($w,$name='runner',$version='1.2.1',$ini="[vise]`r`nlog = 1`r`n",[switch]$NoVise,[switch]$Native) {
@@ -99,7 +99,7 @@ Test 'install puts the mod in place and raises the storage limits' {
     Setup $w "install `"$r`""
     Check ($code -eq 0) "exit code $code"
     Check (Installed $r) 'files are missing'
-    Check ((Text "$r\scripts\PerpetuityExtended.luau") -match 'RC28') 'wrong version'
+    Check ((Text "$r\scripts\PerpetuityExtended.luau") -match '1\.1\.0') 'wrong version'
     Check (-not (Has "$r\README.txt") -and -not (Has "$r\scripts\README.txt")) 'documents were copied into the runner'
     Check ((Text "$r\vise.ini") -eq "[vise]`r`n${labels}log = 1`r`n`r`n[luau]`r`n$storage") 'vise.ini is wrong'
     Check ((Text "$r\vise.ini.before-perpetuity-extended") -eq "[vise]`r`nlog = 1`r`n") 'no copy of the old vise.ini'
@@ -182,7 +182,7 @@ Test 'check reports the state and changes nothing' {
     Check ((Tree $r) -eq $before) 'changed something'
     Setup $w 'install'; $before=Tree $r
     Setup $w 'check'
-    Check ($out -match 'mod: 1\.0\.0 RC28' -and $out -match 'limits: at the maximum' -and (Tree $r) -eq $before) 'wrong after installing'
+    Check ($out -match 'mod: 1\.1\.0' -and $out -match 'limits: at the maximum' -and (Tree $r) -eq $before) 'wrong after installing'
 }
 # Programs close all the time. One that does while setup looks at it has no path any more.
 Test 'a program that closes during the check does not stop setup' {
@@ -243,7 +243,7 @@ Test 'an update replaces files, drops old ones and keeps campaigns' {
     Put "$r\scripts\lib\perpetuityextended_retired.luau" 'from an older version'
     Put "$r\scripts\.data\PerpetuityExtended.json" '{"campaigns":1}'
     Put "$r\vise.ini" "$(Text "$r\vise.ini")mine = 1`r`n"
-    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.0.0-RC99.zip') '1.0.0 RC99'
+    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.2.0-RC99.zip') '1.2.0 RC99'
     Setup $w "install `"$r`""
     Check ($code -eq 0 -and (Installed $r)) "exit code $code"
     Check ((Text "$r\scripts\PerpetuityExtended.luau") -match 'RC99' -and (Text "$r\scripts\lib\perpetuityextended_crew.luau") -match 'RC99') 'did not take the newest ZIP'
@@ -253,16 +253,17 @@ Test 'an update replaces files, drops old ones and keeps campaigns' {
 }
 Test 'a finished version beats a release candidate' {
     $w=World; $r=Runner $w
-    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.0.0 (1).zip') '1.0.0'
+    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.2.0-RC99.zip') '1.2.0 RC99'
+    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.2.0 (1).zip') '1.2.0'
     Setup $w "install `"$r`""
-    Check ((Text "$r\scripts\PerpetuityExtended.luau") -match 'Extended 1\.0\.0 \|') 'took the candidate'
+    Check ((Text "$r\scripts\PerpetuityExtended.luau") -match 'Extended 1\.2\.0 \|') 'took the candidate'
 }
 Test 'an update leaves a switched-off mod switched off' {
     $w=World; $r=Runner $w
     Put "$r\scripts\.disabled\PerpetuityExtended.luau" 'old'
     Setup $w "install `"$r`""
     Check ($code -eq 0 -and -not (Has "$r\scripts\PerpetuityExtended.luau")) 'switched it on'
-    Check ((Text "$r\scripts\.disabled\PerpetuityExtended.luau") -match 'RC28') 'did not update it'
+    Check ((Text "$r\scripts\.disabled\PerpetuityExtended.luau") -match '1\.1\.0') 'did not update it'
     Check ($out -match 'switched off') 'did not say so'
 }
 Test 'the menu key can be set before launch' {
@@ -429,7 +430,7 @@ Test 'a missing ZIP is explained' {
 Test 'a ZIP with files that are not the mod is refused' {
     foreach ($bad in 'scripts/other_mod.luau','scripts/../../evil.luau','scripts/PerpetuityExtendedAudio/run.cmd','scripts/PerpetuityExtendedArt/run.png.cmd','plugins/extra.asi') {
         $w=World -NoZip; $r=Runner $w; $before=Tree $r
-        Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.0.0-RC28.zip') '1.0.0 RC28' @{$bad='bad'}
+        Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.1.0.zip') '1.1.0' @{$bad='bad'}
         Setup $w "install `"$r`""
         Check ($code -eq 1 -and (Tree $r) -eq $before) "$bad exit code $code"
     }
@@ -437,7 +438,7 @@ Test 'a ZIP with files that are not the mod is refused' {
 Test 'a file in use puts everything back' {
     $w=World; $r=Runner $w
     Setup $w "install `"$r`""
-    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.0.0-RC99.zip') '1.0.0 RC99'
+    Zip (Join-Path $w.downloads 'Perpetuity-Extended-1.2.0-RC99.zip') '1.2.0 RC99'
     $before=Tree $r
     $held=[IO.File]::Open("$r\scripts\PerpetuityExtendedFonts\Inter-Regular.ttf",'Open','Read','Read')
     try { Setup $w "install `"$r`"" } finally { $held.Dispose() }
@@ -448,7 +449,7 @@ Test 'write-protected files are updated, and an old copy never blocks the next u
     Setup $w "install `"$r`""
     foreach ($round in 97,98) {
         Get-ChildItem "$r\scripts" -Recurse -File -Filter '*erpetuity*' | ForEach-Object { $_.IsReadOnly=$true }
-        Remove-Item (Join-Path $w.downloads '*.zip'); Zip (Join-Path $w.downloads "Perpetuity-Extended-1.0.0-RC$round.zip") "1.0.0 RC$round"
+        Remove-Item (Join-Path $w.downloads '*.zip'); Zip (Join-Path $w.downloads "Perpetuity-Extended-1.2.0-RC$round.zip") "1.2.0 RC$round"
         Setup $w "install `"$r`""
         Check ($code -eq 0 -and (Text "$r\scripts\PerpetuityExtended.luau") -match "RC$round") "round $round, exit code $code"
         Check (@(Get-ChildItem $r -Recurse -Filter '*.pe-old').Count -eq 0) 'an old copy was left behind'

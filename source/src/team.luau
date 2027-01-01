@@ -49,7 +49,7 @@ local function refresh(t,w,S,C,journal,selectId)
         end
     end
     if not t.posting then
-        if t.tab==1 and #roster<M.limit then
+        if t.tab==1 and #roster<M.capacity(w) then
             local function consider(r)
                 local p=M.offer(w,r)
                 if p then append(p,0) end
@@ -108,8 +108,8 @@ local function refresh(t,w,S,C,journal,selectId)
             end
         end
     end
-    if t.tab==5 then rows={{id=1},{id=2}} end
-    t.rows=rows t.total=#roster t.limit=M.limit t.seq=w.seq
+    if t.tab==5 then rows={{id=1},{id=2},{id=3},{id=4},{id=5}} end
+    t.rows=rows t.total=#roster t.limit=M.capacity(w) t.seq=w.seq
     t.raid=w.war and w.war.site t.plan=w.plan and w.plan.site
     t.at=math.clamp(t.at,1,math.max(1,#rows))
     for n,r in ipairs(rows) do if r.id==selectId then t.at=n break end end
@@ -121,7 +121,7 @@ function Team.open(w,S,C,journal)
     return t
 end
 function Team.show(t,tab,w,S,C,journal)
-    t.tab=tab t.at=1 t.posting=nil t.manage=nil t.prior=nil t.msg=nil t.confirm=nil t.funds=nil
+    t.tab=tab t.at=1 t.posting=nil t.manage=nil t.prior=nil t.msg=nil t.confirm=nil t.funds=nil t.upgrade=nil
     refresh(t,w,S,C,journal,if tab==2 and S.guard then S.guard.active() else nil)
 end
 function Team.forSite(w,S,C,journal,i)

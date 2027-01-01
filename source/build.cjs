@@ -1,7 +1,7 @@
 // Edit correspondence directly in src/dispatches.luau.
 const fs=require("node:fs"),path=require("node:path");
 // The original release this fork is based on, then our own version.
-const buildVersion="0.5.16",extendedVersion="1.0.0 RC28";
+const buildVersion="0.5.16",extendedVersion="1.1.0";
 const base=path.resolve(__dirname,'release/Extended');
 const read=file=>fs.readFileSync(path.join(__dirname,'src',file+'.luau'),'utf8').replace(/^\uFEFF/,'').trim();
 // Reuse the display strings of the local VISE menu (MIT, see NOTICES.txt).
@@ -55,9 +55,9 @@ const files=[
   {name:'figure',sections:{Figure:'figure'},gives:{figure:'Figure'}},
   {name:'crew',loads:{Drawn:'figure',Look:'look',Said:'dialog'},names:{Lines:'Said.lines',Figure:'Drawn.figure',Theme:'Look.theme'},
     sections:{Economy:'economy',World:'catalog',Districts:'districts',Tips:'tips',Venues:'venues',ScenePlay:'sceneplay',DriveBy:'driveby',Memorials:'memorials',
-      Encounters:'encounters',Ownership:'ownership',Notices:'notices',Journal:'history',GivenNames:'givennames',Gear:'gear',Tactics:'tactics',Bodyguard:'bodyguard',CrewName:'crewname',Crew:'crew'},
+      Encounters:'encounters',Ownership:'ownership',Notices:'notices',Journal:'history',GivenNames:'givennames',Gear:'gear',Upgrades:'upgrades',Tactics:'tactics',Bodyguard:'bodyguard',CrewName:'crewname',Crew:'crew'},
     gives:{economy:'Economy',world:'World',venues:'Venues',districts:'Districts',tips:'Tips',encounters:'Encounters',ownership:'Ownership',notices:'Notices',
-      figure:'Figure',journal:'Journal',given:'GivenNames',bodyguard:'Bodyguard',crewName:'CrewName',crew:'Crew',gear:'Gear',tactics:'Tactics'}},
+      figure:'Figure',journal:'Journal',given:'GivenNames',bodyguard:'Bodyguard',crewName:'CrewName',crew:'Crew',gear:'Gear',upgrades:'Upgrades',tactics:'Tactics'}},
   {name:'places',sections:{Species:'species',Ambient:'ambient',Anchors:'anchors',Residents:'residents',Deployment:'deployment',Workers:'workers',Kennels:'kennels',LocalSpawns:'localspawns',Neighborhoods:'neighborhoods'},
     gives:{species:'Species',ambient:'Ambient',deployment:'Deployment',localSpawns:'LocalSpawns',neighborhoods:'Neighborhoods',residents:'Residents',workers:'Workers'}},
   {name:'people',loads:{Drawn:'figure',Places:'places',Look:'look',Talks:'talks'},names:{StreetTalk:'Talks.street',Figure:'Drawn.figure',Theme:'Look.theme',Species:'Places.species',Ambient:'Places.ambient'},

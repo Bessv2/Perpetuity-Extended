@@ -1,6 +1,6 @@
 name: Beta feedback
 description: Report a bug, a slowdown, something confusing or an idea.
-title: "[RC24] "
+title: "[1.1.0] "
 labels: ["beta"]
 body:
   - type: markdown
@@ -15,7 +15,7 @@ body:
     validations: {required: true}
   - type: input
     id: version
-    attributes: {label: Mod version, description: "Options > About and restart", placeholder: 1.0.0 RC24}
+    attributes: {label: Mod version, description: "Options > About and restart", placeholder: 1.1.0}
     validations: {required: true}
   - type: input
     id: vise

@@ -28,6 +28,7 @@ local function quote(w,S,C,rt,add)
 end
 function M.back(t)
     local q=t.funds
+    if t.upgrade then t.upgrade=nil return true end
     if not q then return false end
     if q.confirm then q.confirm=nil else t.funds=nil end
     return true
@@ -41,8 +42,21 @@ function M.input(t,w,S,C,rt,dy,enter,save)
     t.cashReceipt=nil
     local q=t.funds
     if not q then
-        t.at=math.clamp(t.at+dy,1,2)
+        t.at=math.clamp(t.at+dy,1,2+#S.upgrades.tracks)
+        if dy~=0 then t.upgrade=nil end
         if not enter then return end
+        if t.at>2 then
+            local u=S.upgrades.quote(w,t.at-2)
+            local held=t.upgrade
+            t.upgrade=nil
+            if u.why then return end
+            if rt.noSave then receipt(t,w,"Upgrades paused until the campaign can save.",false) return end
+            -- Payday or a raid can move the balance between the two presses.
+            if not held or held.level~=u.level or held.balance~=u.balance then t.upgrade={level=u.level,balance=u.balance} return end
+            local ok,text=S.upgrades.buy(w,S,u.n,save)
+            receipt(t,w,text,ok)
+            return
+        end
         local add=t.at==1
         local limit,why=quote(w,S,C,rt,add)
         if why then return end
@@ -111,6 +125,20 @@ function M.view(v,t,w,S,C,rt)
         message=if msg then msg.text else why,success=msg and msg.ok,limit=limit
     }
     a.cash=cash
+    cash.ups={}
+    for n in ipairs(S.upgrades.tracks) do cash.ups[n]=S.upgrades.quote(w,n) end
+    if pick.at>2 and not q then
+        local u=cash.ups[pick.at-2]
+        cash.up=u
+        cash.add=nil
+        u.sure=pick.upgrade~=nil
+        u.text=u.item and S.upgrades.effect(u.n,u.item)
+        u.has=u.level>0 and S.upgrades.effect(u.n,u.track[u.level]) or nil
+        cash.message=if msg then msg.text else nil
+        if u.sure then v.back="Cancel" end
+        v.primary=if u.why then nil elseif u.sure then "Buy" else "Review"
+        return
+    end
     if q then v.back=if q.confirm then "Amount" else "Cancel" end
     v.primary=if why then nil elseif cash.confirm then "Confirm" elseif q then "Review" else "Choose amount"
 end
@@ -151,17 +179,44 @@ function M.draw(a,rect,dot,line,label,paragraph,face,heading,colors,night,rule,w
         end
         rail(663,514,242,5,first,#c.amounts)
     else
-        line(60,483,626,483,rule)
-        label("Last reserve transaction",60,510,557,muted,small)
+        label("Upgrades for the whole crew",60,464,557,muted,small)
+        for n,u in ipairs(c.ups) do
+            local y=497+(n-1)*72
+            local on=c.up==u
+            rect(40,y,610,64,if on then main else fill,15)
+            label(u.track.name,64,y+18,210,if on then onMain else white,bold)
+            label(u.now,276,y+20,186,if on then onMain else lilac,small)
+            label(if u.item then money(u.item.price) else "Done",472,y+18,154,if on then onMain elseif u.why then muted else mint,bold,1)
+        end
         if c.reason and c.change then
-            label(c.reason,60,548,370,white,bold)
-            label((if c.change>0 then "+" else "")..money(c.change),438,548,188,if c.change>0 then mint else lilac,bold,1)
-        else
-            label("No transactions yet",60,548,551,lilac,small)
+            label("Last: "..c.reason,60,728,370,muted,small)
+            label((if c.change>0 then "+" else "")..money(c.change),438,728,188,if c.change>0 then mint else lilac,small,1)
         end
     end
 
     label(a.name,722,132,665,mint,bold)
+    local u=c.up
+    if u then
+        label(u.track.name,721,167,662,white,face(37,true))
+        paragraph(u.track.about,723,226,665,lilac,small,28,2)
+        rect(720,304,676,88,fill,18)
+        label("Now",743,319,120,muted,small)
+        label(u.now,870,317,500,white,bold,1)
+        label(u.has or "Nothing extra yet.",743,353,630,lilac,small)
+        if u.item then
+            rect(720,404,676,88,tile,18)
+            label("Next",743,419,120,muted,small)
+            label(u.item.name,870,417,500,mint,bold,1)
+            label(u.text,743,453,630,white,small)
+            label("Price",723,524,200,muted,small)
+            label(money(u.item.price),962,520,429,white,face(28,true),1)
+            label("Reserves",723,566,200,muted,small)
+            label(money(c.reserves),962,564,429,if u.why then amber else white,bold,1)
+        end
+        paragraph(c.message or u.why or (if u.sure then "Pay "..money(u.item.price).." from reserves for "..u.item.name.."?"
+            else "Bought once and kept, even if you lose every site."),723,640,665,if c.message then (if c.success then mint else amber) elseif u.why then amber else white,bold,28,3)
+        return
+    end
     label(if c.confirm then "Review transfer" else "Crew funds",721,167,662,white,face(37,true))
     local projected=c.reserves+c.delta
     label("Reserves",723,239,320,muted,small)

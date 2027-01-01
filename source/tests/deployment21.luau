@@ -107,3 +107,24 @@ do
     assert(gap(escort,other)>=4 and gap(escort,other)<=14 and gap(escort,block.center)>35)
     print("PASS sealed exterior, delayed fallback, bounded search, player clearance, escort stays near foreman")
 end
+-- A site of yours: raiders start outside it, and a closed block can't stall the raid.
+do
+    local near=false
+    local F=factory(rt,function(x,y,z,site) if near and gap({x=x,y=y},site)>45 then return end return {x=x,y=y,z=z} end,coord,exists)
+    for i,site in ipairs(C.sites) do
+        if site.retired then continue end
+        local s={i=i,center=site,keepOut=true}
+        for k=1,10 do
+            local p,tries=nil,0
+            while not p and tries<20 do p=F.pick(s,false) tries+=1 end
+            assert(p and p.far and gap(p,site)>=40 and gap(p,site)<=98,site.label.." raider "..k.." starts at "..(p and gap(p,site) or -1))
+            F.accept(s,p,k)
+        end
+        assert(gap(assert(F.pick(s,true)),site)<=32,"a defender was sent outside")
+    end
+    near=true
+    local s,p,tries={i=28,center=C.sites[28],keepOut=true},nil,0
+    while not p and tries<40 do p=F.pick(s,false) tries+=1 end
+    assert(p and tries>10 and gap(p,s.center)>=34,"fallback "..tries.." / "..(p and gap(p,s.center) or -1))
+    print("PASS raiders start outside every site you can hold, closer only when there is no other ground")
+end

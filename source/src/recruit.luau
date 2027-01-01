@@ -30,7 +30,7 @@ return function(S)
         return w.rng%100+1
     end
     function R.on(w) return S.enabled(w,"sites") end
-    function R.full(w) return #S.crew.list(w)>=S.crew.limit end
+    function R.full(w) return #S.crew.list(w)>=S.crew.capacity(w) end
     -- how: met (they like you already), paid, prospect, grade
     function R.odds(w,how)
         if how.met then return 100 end
